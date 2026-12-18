@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { router, useForm } from '@inertiajs/vue3'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 
 const props = defineProps({ item: { type: Object, required: true } })
 const editing = ref(false)
@@ -46,8 +47,8 @@ function save() {
     })
 }
 
-function remove(label) {
-    if (window.confirm(label + ' – ' + props.item.title + '?')) {
+async function remove(label) {
+    if (await confirmDialog(label + ' – ' + props.item.title + '?')) {
         deletion.delete(route('auth.sport-routes.destroy', props.item.id), { preserveScroll: true })
     }
 }

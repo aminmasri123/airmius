@@ -3,6 +3,7 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 
 defineOptions({ layout: AppLayout })
 
@@ -139,8 +140,8 @@ const selectScenario = () => {
  const preset = presets[form.maintenance_scenario]
  if (preset) [form.maintenance_title, form.maintenance_message] = preset
 }
-const save = () => {
-    if (form.maintenance_enabled && !maintenance.value.enabled && !window.confirm('Wartemodus aktivieren? Benutzer ohne Verwaltungsberechtigung sehen dann die Warteseite.')) return
+const save = async () => {
+    if (form.maintenance_enabled && !maintenance.value.enabled && !(await confirmDialog('Wartemodus aktivieren? Benutzer ohne Verwaltungsberechtigung sehen dann die Warteseite.'))) return
     form.transform(data => ({ ...data, _method: 'put' })).post(route('admin.settings.update'), {
         preserveScroll: true,
         forceFormData: true,

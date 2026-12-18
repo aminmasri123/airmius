@@ -1,5 +1,6 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import { confirmationMissing, pendingSubmission, submissionRetryHint } from '@/utils/pendingSubmission'
 import { ticketChanges } from './ticketChanges.js'
 import { Head, usePage } from '@inertiajs/vue3'
@@ -52,7 +53,7 @@ const hiddenTickets = ref(false)
 const lifecycleBusy = ref(false)
 const ticketLifecycle = async (ticket, action) => {
     if (lifecycleBusy.value) return
-    if (action !== 'restore' && !window.confirm(props.lifecycleCopy[action === 'withdraw' ? 'withdraw_confirm' : 'hide_confirm'])) return
+    if (action !== 'restore' && !(await confirmDialog(props.lifecycleCopy[action === 'withdraw' ? 'withdraw_confirm' : 'hide_confirm']))) return
     lifecycleBusy.value = true
     error.value = ''
     try {

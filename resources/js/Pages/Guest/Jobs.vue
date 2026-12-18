@@ -3,6 +3,7 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import Nav from '@/Components/Guest/Nav.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import Modal from '@/Components/Modal.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
@@ -211,8 +212,8 @@ const openInterestModal = (job) => {
 }
 
 const withdrawing = ref(false)
-const withdraw = (job) => {
-    if (withdrawing.value || !window.confirm(t('guest.jobs.interest.withdraw_application') + ' – ' + job.title + '?\n\n' + t('guest.jobs.interest.withdraw_info'))) return
+const withdraw = async (job) => {
+    if (withdrawing.value || !(await confirmDialog(t('guest.jobs.interest.withdraw_application') + ' – ' + job.title + '?\n\n' + t('guest.jobs.interest.withdraw_info')))) return
     withdrawing.value = true
     withdrawalError.value = null
     interestPageNotice.value = null

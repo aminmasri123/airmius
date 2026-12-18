@@ -1,6 +1,7 @@
 <script setup>
 import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
 import { useClubSwitch } from '@/composables/useClubSwitch'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import ClubMetadataSubjectEditor from '@/Components/Clubs/ClubMetadataSubjectEditor.vue'
@@ -113,7 +114,7 @@ const saveItem = async () => {
 }
 
 const deleteItem = async (item) => {
-    if (!selectedClub.value || saving.value || !window.confirm(tx('club_inventory.confirm_delete', 'Inventargegenstand wirklich löschen?'))) return
+    if (!selectedClub.value || saving.value || !(await confirmDialog(tx('club_inventory.confirm_delete', 'Inventargegenstand wirklich löschen?')))) return
     saving.value = `delete-${item.id}`; errorMessage.value = ''
     try {
         const response = await window.axios.delete(route('api.v1.clubs.inventory.destroy', [selectedClub.value.id, item.id]), { headers: { Accept: 'application/json' } })
@@ -229,7 +230,7 @@ const qrAction = async (item, action) => {
     const confirmFallback = action === 'reissue'
         ? 'QR-Code neu ausstellen? Der alte Code wird danach ungültig.'
         : 'QR-Code widerrufen? Der aktuelle Code kann danach nicht mehr gescannt werden.'
-    if (!window.confirm(tx(confirmKey, confirmFallback))) return
+    if (!(await confirmDialog(tx(confirmKey, confirmFallback)))) return
     saving.value = `qr-${action}-${item.id}`; errorMessage.value = ''
     try {
         const response = await window.axios.post(

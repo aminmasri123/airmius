@@ -3,6 +3,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
 import { roomText } from '@/support/learningRoom'
 import Nav from '@/Components/Guest/Nav.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import PublicGuestForm from '@/Components/Guest/PublicGuestForm.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
@@ -155,10 +156,10 @@ const formatDateTime = (value, includeTime = true) => {
     }).format(date)
 }
 
-const enroll = () => {
+const enroll = async () => {
     if (canUseLearningRoom.value) return openLesson(resume())
     if (props.leftEnrollmentId) {
-        if (window.confirm(ex('resume_hint'))) router.put(route('auth.learning.enrollments.participation',props.leftEnrollmentId),{action:'resume'},{preserveScroll:true, onStart: () => { enrolling.value = true }, onFinish: () => { enrolling.value = false }})
+        if (await confirmDialog(ex('resume_hint'))) router.put(route('auth.learning.enrollments.participation',props.leftEnrollmentId),{action:'resume'},{preserveScroll:true, onStart: () => { enrolling.value = true }, onFinish: () => { enrolling.value = false }})
         return
     }
 

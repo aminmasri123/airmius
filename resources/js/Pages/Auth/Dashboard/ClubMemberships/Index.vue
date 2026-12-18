@@ -1,6 +1,7 @@
 <script setup>
 import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
 import { useClubSwitch } from '@/composables/useClubSwitch'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import ClubSepaBatches from '@/Components/ClubMemberships/ClubSepaBatches.vue'
@@ -2373,7 +2374,7 @@ const createInvoiceRun = async () => {
             'Bei {count} Mitglied(ern) fehlen Daten, die den Rechnungsversand verhindern. Diese Personen erhalten keine Rechnung, E-Mail oder Benachrichtigung. Ergänze die E-Mail- oder SEPA-Mandatsdaten oder ändere die Zahlungsart auf Überweisung beziehungsweise Bar. Möchtest du nur die übrigen Rechnungen erstellen?',
             { count: invoiceRunBlockingCount.value },
         )
-        if (!window.confirm(warning)) return
+        if (!(await confirmDialog(warning))) return
     }
 
     invoiceRunForm.processing = true

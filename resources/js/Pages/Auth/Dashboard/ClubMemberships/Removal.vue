@@ -1,11 +1,12 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 defineOptions({ layout: AppLayout })
 const props = defineProps({ removal: Object })
 const form = useForm({ decision: 'object', message: '' })
-function respond(decision) {
-    if (decision === 'confirm' && !window.confirm('Die Vereinszuordnung jetzt endgültig entfernen?')) return
+async function respond(decision) {
+    if (decision === 'confirm' && !(await confirmDialog('Die Vereinszuordnung jetzt endgültig entfernen?'))) return
     form.decision = decision
     form.post(`/member-removals/${props.removal.id}`)
 }

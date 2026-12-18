@@ -265,7 +265,7 @@ const editRule = (rule) => {
 }
 
 const deactivateRule = async (rule) => {
-    if (!window.confirm(t('teams_profile.messages.deactivate_rule', { title: rule.title }))) return
+    if (!(await confirmDialog(t('teams_profile.messages.deactivate_rule', { title: rule.title })))) return
 
     try {
         await window.axios.delete(route('auth.teams.penalty-rules.destroy', [props.teamProfile.id, rule.id]))
@@ -322,7 +322,7 @@ const refundFee = async fee => {
 }
 
 const cancelFee = async (fee) => {
-    if (!window.confirm(t('teams_profile.messages.cancel_fee'))) return
+    if (!(await confirmDialog(t('teams_profile.messages.cancel_fee')))) return
 
     try {
         await window.axios.post(route('auth.teams.penalty-fees.cancel', [props.teamProfile.id, fee.id]))

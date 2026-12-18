@@ -1,6 +1,7 @@
 ﻿<script setup>
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigation'
@@ -687,8 +688,8 @@ const saveNotificationPreferences = () => {
 }
 
 const withdrawingConsents = ref(false)
-const withdrawPrivacyConsents = () => {
-    if (form.processing || withdrawingConsents.value || !window.confirm(translatePrivacy('privacy.withdraw_confirm'))) return
+const withdrawPrivacyConsents = async () => {
+    if (form.processing || withdrawingConsents.value || !(await confirmDialog(translatePrivacy('privacy.withdraw_confirm')))) return
 
     withdrawingConsents.value = true
     privacyNotice.value = null

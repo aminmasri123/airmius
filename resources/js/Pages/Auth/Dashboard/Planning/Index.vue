@@ -3,6 +3,7 @@ import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
 import { useClubSwitch } from '@/composables/useClubSwitch'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import PlanningFields from '@/Components/Planning/PlanningFields.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import GameLineupBoard from '@/Components/Planning/GameLineupBoard.vue'
 import { competitionLabel, registrationSummary, apiDateTime, localDateTime, planningError, seasonDraft } from '@/Components/Planning/planningState.js'
 import { Head, Link, usePage } from '@inertiajs/vue3'
@@ -143,8 +144,8 @@ const saveSeason = () => {
     const row = seasonForm.value
     return run(() => api(row.id ? 'put' : 'post', `/api/v1/teams/${teamId.value}/season-plans${row.id ? `/${row.id}` : ''}`, { name: row.name, sport_year_period_id: row.sport_year_period_id, goals: row.goals, status: row.status, revision: row.revision, phases: row.phases, event_ids: row.event_ids.filter((id) => seasonEvents.value.some((e) => e.id === id)) }), false)
 }
-const deleteSeason = (row) => { if (window.confirm(l('confirmDelete'))) run(() => api('delete', `/api/v1/teams/${teamId.value}/season-plans/${row.id}`), false) }
-const deleteCompetition = () => { if (window.confirm(l('confirmDelete'))) run(() => api('delete', `/api/v1/competitions/${detail.value.id}`)) }
+const deleteSeason = async (row) => { if (await confirmDialog(l('confirmDelete'))) run(() => api('delete', `/api/v1/teams/${teamId.value}/season-plans/${row.id}`), false) }
+const deleteCompetition = async () => { if (await confirmDialog(l('confirmDelete'))) run(() => api('delete', `/api/v1/competitions/${detail.value.id}`)) }
 const date = (value) => value ? new Date(value).toLocaleString(locale.value) : '-'
 const teamUnavailable = computed(() => ({
     de: 'Dieses Team ist in diesem Verein nicht verfügbar. Bitte wähle einen Verein aus.',

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 
 const { t, locale } = useI18n()
 
@@ -200,9 +201,9 @@ const undo = () => {
     showFeedback('neutral', t('sport_matching.deck.restored'))
 }
 
-const reportCurrent = () => {
+const reportCurrent = async () => {
     const ownerId = currentCard.value?.owner?.id
-    if (!ownerId || !window.confirm(t('sport_matching.deck.report_confirm'))) return
+    if (!ownerId || !(await confirmDialog(t('sport_matching.deck.report_confirm')))) return
     router.post(route('auth.reports.store'), {
         type: 'user',
         id: ownerId,
@@ -215,9 +216,9 @@ const reportCurrent = () => {
     })
 }
 
-const blockCurrent = () => {
+const blockCurrent = async () => {
     const ownerId = currentCard.value?.owner?.id
-    if (!ownerId || !window.confirm(t('sport_matching.deck.block_confirm'))) return
+    if (!ownerId || !(await confirmDialog(t('sport_matching.deck.block_confirm')))) return
     router.post(route('auth.users.block', ownerId), {}, {
         preserveState: true,
         preserveScroll: true,

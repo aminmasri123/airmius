@@ -1,6 +1,7 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import PlanningFields from '@/Components/Planning/PlanningFields.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import { apiDateTime, localDateTime, planningError } from '@/Components/Planning/planningState.js'
 import { Head } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -139,7 +140,7 @@ const saveEntry = () => {
         share_with_team: form.child === 'self' && form.share_with_team === true, team_id: form.child === 'self' && form.share_with_team ? form.team_id : null }
     return run(() => api(form.id ? 'put' : 'post', `/api/v1/family-calendar/entries${form.id ? `/${form.id}` : ''}`, payload))
 }
-const deleteEntry = (entry) => { if (window.confirm(l('confirmDelete'))) return run(() => api('delete', `/api/v1/family-calendar/entries/${entry.id}`)) }
+const deleteEntry = async (entry) => { if (await confirmDialog(l('confirmDelete'))) return run(() => api('delete', `/api/v1/family-calendar/entries/${entry.id}`)) }
 const editResponse = (event) => {
     entryForm.value = null; success.value = ''; error.value = ''
     responseForm.value = { event, status: ['yes', 'no', 'maybe', 'late'].includes(event.response_status) ? event.response_status : 'yes',

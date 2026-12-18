@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import { useWebsiteProjectCopy } from '@/composables/useWebsiteProjectCopy'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 
 const w = useWebsiteProjectCopy()
 const props = defineProps({ projectId: { type: Number, required: true } })
@@ -147,8 +148,8 @@ function selectFiles(event) {
     invalidSelection.value = false
     files.value = chosen; retryBody = null; retryKey = null
 }
-function removeFile(file) {
-    if (!canManageFiles.value || busy.value || !window.confirm(w('Diese Datei aus dem Entwurf entfernen?') + '\n' + file.name)) return
+async function removeFile(file) {
+    if (!canManageFiles.value || busy.value || !(await confirmDialog(w('Diese Datei aus dem Entwurf entfernen?') + '\n' + file.name))) return
     return run(async token => {
         const response = await axios.delete(route('auth.commerce.website-project.draft-attachments.destroy', { websiteRequest: props.projectId, attachment: file.id }))
         if (token !== context) return
@@ -180,8 +181,8 @@ function change(action, payload = {}) {
 function save() {
     change('update', { ...form.value, inspiration_urls: links.value.split('\n').map(v => v.trim()).filter(Boolean) })
 }
-function withdraw() {
-    if (window.confirm(w('Anfrage wirklich zurückziehen? Der Verlauf bleibt erhalten.'))) change('withdraw')
+async function withdraw() {
+    if (await confirmDialog(w('Anfrage wirklich zurückziehen? Der Verlauf bleibt erhalten.'))) change('withdraw')
 }
 onMounted(loadContext)
 watch([() => props.projectId, () => session.props.auth?.user?.id], loadContext, { flush: 'sync' })

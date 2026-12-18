@@ -16,6 +16,7 @@ import { createI18n } from 'vue-i18n';
 
 import sports from './lang/sports';
 import CookiePreferences from './Components/Privacy/CookiePreferences.vue';
+import GlobalConfirmDialog from './Components/GlobalConfirmDialog.vue';
 import { fieldFeedbackDirective, installFormFeedback } from './services/formFeedback';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -564,7 +565,7 @@ createInertiaApp({
         installSessionGuard(router, props.initialPage);
         installFormFeedback({ router, axios: window.axios });
 
-        const mountedApp = createApp({ render: () => [h(App, props), h(CookiePreferences)] })
+        const mountedApp = createApp({ render: () => [h(App, props), h(CookiePreferences), h(GlobalConfirmDialog)] })
             .use(plugin)
             .use(ZiggyVue)
             .use(i18n)

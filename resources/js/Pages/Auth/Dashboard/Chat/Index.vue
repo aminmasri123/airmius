@@ -2,6 +2,7 @@
 import ChatContactPicker from '@/Components/Chat/ChatContactPicker.vue'
 import ChatMessageRequestPanel from '@/Components/Chat/ChatMessageRequestPanel.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import AppButton from '@/Components/UI/AppButton.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
@@ -703,9 +704,9 @@ const updateGroupMemberRole = (member, role) => {
     })
 }
 
-const deleteSelectedGroup = () => {
+const deleteSelectedGroup = async () => {
     if (!props.selectedConversation?.id || !canManageSelectedGroup.value || deleteGroupForm.processing) return
-    if (!window.confirm(tx('chat.ui.delete_group_confirm'))) return
+    if (!(await confirmDialog(tx('chat.ui.delete_group_confirm')))) return
 
     deleteGroupForm.delete(route('auth.conversations.destroy', props.selectedConversation.id), {
         preserveState: false,

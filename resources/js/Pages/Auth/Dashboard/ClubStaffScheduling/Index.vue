@@ -1,6 +1,7 @@
 <script setup>
 import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
 import { useClubSwitch } from '@/composables/useClubSwitch'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import { Head, usePage } from '@inertiajs/vue3'
@@ -225,7 +226,7 @@ const saveShift = async () => {
     finally { saving.value = '' }
 }
 const deleteGroup = async (group) => {
-    if (!window.confirm(t('Diesen Einsatz einschließlich Warteliste und Kommentaren löschen?'))) return
+    if (!(await confirmDialog(t('Diesen Einsatz einschließlich Warteliste und Kommentaren löschen?')))) return
     saving.value = `delete-${group.first.id}`; errorMessage.value = ''
     try {
         await window.axios.delete(api(`/assignments/${group.first.id}`))

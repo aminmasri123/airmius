@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ClubFundingPrograms from './ClubFundingPrograms.vue'
 import Modal from '@/Components/Modal.vue'
+import ConfirmActionModal from '@/Components/ConfirmActionModal.vue'
 import translations from '@/i18n/clubFinanceWorkspaceLocalization.json'
 import { decimalToMinorUnits } from '@/utils/localizedNumber.js'
 import { maskIban } from '@/utils/financePrivacy.js'
@@ -31,6 +32,7 @@ const periodId = ref('')
 const busy = ref(false)
 const error = ref('')
 const modal = ref('')
+const budgetToDelete = ref(null)
 const form = reactive({})
 const creatingPeriod = ref(false)
 const periodBusy = ref(false)
@@ -218,9 +220,20 @@ function open(mode, row = null, extra = null) {
     modal.value = mode
 }
 
-async function deleteBudget(b) {
-    if (!window.confirm(c(`Budget "${b.name}" wirklich löschen?`))) return
-    await action('delete', `budgets/${b.id}`)
+const deleteBudgetMessage = computed(() => (
+    budgetToDelete.value ? c(`Budget "${budgetToDelete.value.name}" wirklich löschen?`) : ''
+))
+
+function deleteBudget(b) {
+    budgetToDelete.value = b
+}
+
+async function confirmDeleteBudget() {
+    if (!budgetToDelete.value) return
+    const ok = await action('delete', `budgets/${budgetToDelete.value.id}`)
+    if (ok) {
+        budgetToDelete.value = null
+    }
 }
 
 const parentBudgetName = parentId => budgets.value.find(b => b.id === parentId)?.name || ''
@@ -495,5 +508,16 @@ defineExpose({ refresh: load })
                 <div class="flex justify-end gap-3"><button type="button" :disabled="busy" class="text-sm text-secondary" @click="modal = ''">{{ c("Abbrechen") }}</button><button type="submit" :disabled="busy" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ c("Speichern") }}</button></div>
             </form>
         </Modal>
+        <ConfirmActionModal
+            :show="!!budgetToDelete"
+            :title="c('Budget löschen')"
+            :message="deleteBudgetMessage"
+            :confirm-label="c('Löschen')"
+            :cancel-label="c('Abbrechen')"
+            :processing="busy"
+            danger
+            @cancel="budgetToDelete = null"
+            @confirm="confirmDeleteBudget"
+        />
     </section>
 </template>

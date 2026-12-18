@@ -3,6 +3,7 @@ import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
 import { useClubSwitch } from '@/composables/useClubSwitch'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import labels from '@/i18n/workAutomation.json'
 import { Head, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
@@ -103,7 +104,7 @@ const showDetails = async (id) => {
     } catch { error.value = tx('error') }
 }
 const retry = async (job) => {
-    if (busy.value || !window.confirm(tx('confirmRetry'))) return
+    if (busy.value || !(await confirmDialog(tx('confirmRetry')))) return
     busy.value = true
     try {
         await window.axios.post(route('api.v1.clubs.work-automation-jobs.retry', [clubId.value, job.id]), { expected_attempts: job.attempts })
@@ -146,7 +147,7 @@ const saveEdit = async () => {
     finally { busy.value = false }
 }
 const remove = async (job) => {
-    if (busy.value || !window.confirm(tx('confirmDelete'))) return
+    if (busy.value || !(await confirmDialog(tx('confirmDelete')))) return
     busy.value = true
     try {
         await window.axios.delete(route('api.v1.clubs.work-automation-jobs.destroy', [clubId.value, job.id]))

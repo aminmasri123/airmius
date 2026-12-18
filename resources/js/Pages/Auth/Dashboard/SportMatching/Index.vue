@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import CountrySelect from '@/Components/CountrySelect.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 import { confirmDialog } from '@/services/dialogService'
@@ -247,8 +248,8 @@ const updateAttendance = (matching, action) => router.put(
     { action },
     { preserveScroll: true },
 )
-const reportNoShow = (matching, targetUserId) => {
-    if (!window.confirm(t('sport_matching.attendance.report_confirm'))) return
+const reportNoShow = async (matching, targetUserId) => {
+    if (!(await confirmDialog(t('sport_matching.attendance.report_confirm')))) return
     router.post(
         route('auth.sport-matching.attendance.no-show', matching.id),
         { target_user_id: targetUserId },

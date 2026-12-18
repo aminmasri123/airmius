@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formTextLimits, textLimitMessage, trimFormText } from '@/utils/formTextLimits'
 import { useDraftLeave } from '@/composables/useDraftLeave'
+import { confirmDialog } from '@/composables/useConfirmDialog'
 import copy from './gymCopy.json'
 import { DAY, LIMIT, asExercise, canSync, clock, count, fromPlan, logPayload, nextSet, recentWorkouts, remaining, replaceExercise, visited, volume } from './gymSession'
 
@@ -204,8 +205,8 @@ function reset() {
     workout.value = null
     dialog.value.close()
 }
-function discard() {
-    if (!sending.value && window.confirm(c.value.confirm)) reset()
+async function discard() {
+    if (!sending.value && await confirmDialog(c.value.confirm)) reset()
 }
 async function sync() {
     const w = workout.value
