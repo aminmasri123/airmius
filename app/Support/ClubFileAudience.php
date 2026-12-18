@@ -97,11 +97,20 @@ final class ClubFileAudience
         }
 
         $member = $club->users()->whereKey($user->id)->first();
+        $rawPivotRoles = $member?->pivot?->roles;
+        if (is_string($rawPivotRoles)) {
+            $decoded = json_decode($rawPivotRoles, true);
+            $rawPivotRoles = is_array($decoded) ? $decoded : [];
+        }
+        $pivotRoles = array_values(array_filter([
+            $member?->pivot?->role,
+            ...(is_array($rawPivotRoles) ? $rawPivotRoles : []),
+        ], 'is_string'));
         $roles = $member
-            ? ClubRoles::normalize($member->pivot?->role, $member->pivot?->roles ?? [])
+            ? ClubRoles::normalize($member->pivot?->role, is_array($rawPivotRoles) ? $rawPivotRoles : [])
             : [];
 
-        if (array_intersect($roles, ['coach', 'trainer', 'head_coach', 'assistant_coach']) !== []) {
+        if (array_intersect([...$roles, ...$pivotRoles], ['coach', 'trainer', 'head_coach', 'assistant_coach', 'academy_manager']) !== []) {
             return true;
         }
 

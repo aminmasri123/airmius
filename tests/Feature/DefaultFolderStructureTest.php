@@ -110,7 +110,7 @@ class DefaultFolderStructureTest extends TestCase
             'country' => 'DE',
         ]);
 
-        $club->users()->attach($trainer->id, ['role' => 'coach', 'roles' => ['coach']]);
+        $club->users()->attach($trainer->id, ['role' => 'trainer', 'roles' => ['trainer']]);
         $club->users()->attach($member->id, ['role' => 'member', 'roles' => ['member']]);
 
         $finance = Folder::query()->where('club_id', $club->id)->where('system_key', 'club_finance')->firstOrFail();
