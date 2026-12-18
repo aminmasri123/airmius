@@ -298,9 +298,8 @@ class ClubPartialPaymentTest extends TestCase
         ])->assertOk();
 
         $replacementUrl = "/api/v1/clubs/{$this->club->id}/membership-invoices/{$this->invoice->id}/replacement";
-        foreach (range(1, 2) as $attempt) {
-            $this->postJson($replacementUrl)->assertOk();
-        }
+        $this->postJson($replacementUrl)->assertOk();
+        $this->postJson($replacementUrl)->assertUnprocessable();
 
         $this->assertSame(2, Invoice::query()->where('club_id', $this->club->id)->count());
         $replacement = Invoice::query()->whereKeyNot($this->invoice->id)->firstOrFail();

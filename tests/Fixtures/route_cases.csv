@@ -517,6 +517,9 @@ POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/finance-entry;api.
 POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/chargeback;api.v1.clubs.bank-transactions.chargeback;App\Http\Controllers\Api\V1\ClubController@bookBankTransactionChargeback;T21-04
 POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/ignore;api.v1.clubs.bank-transactions.ignore;App\Http\Controllers\Api\V1\ClubController@ignoreBankTransaction;T21-04
 POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/reverse;api.v1.clubs.bank-transactions.reverse;App\Http\Controllers\Api\V1\ClubController@reverseBankTransaction;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/sepa-batch;api.v1.clubs.bank-transactions.sepa-batch;App\Http\Controllers\Api\V1\ClubController@settleBankTransactionSepaBatch;T21-04
+GET;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/donation-receipt;api.v1.clubs.bank-transactions.donation-receipt;App\Http\Controllers\Api\V1\ClubController@downloadBankTransactionDonationReceipt;T21-04
+HEAD;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/donation-receipt;api.v1.clubs.bank-transactions.donation-receipt;App\Http\Controllers\Api\V1\ClubController@downloadBankTransactionDonationReceipt;T21-04
 GET;;api/v1/clubs/{club}/billing;api.v1.clubs.billing;App\Http\Controllers\Api\V1\ClubController@billing;T20-13
 HEAD;;api/v1/clubs/{club}/billing;api.v1.clubs.billing;App\Http\Controllers\Api\V1\ClubController@billing;T20-13
 GET;;api/v1/clubs/{club}/billing/invoices/{invoice};api.v1.clubs.billing.invoice;App\Http\Controllers\Api\V1\ClubController@billingInvoice;T20-13
@@ -2022,6 +2025,9 @@ POST;;membership-bank-transactions/{bankTransaction}/finance-entry;auth.club-mem
 POST;;membership-bank-transactions/{bankTransaction}/chargeback;auth.club-memberships.bank-transactions.chargeback;App\Http\Controllers\ClubMembershipController@bookBankTransactionChargeback;T21-04
 POST;;membership-bank-transactions/{bankTransaction}/ignore;auth.club-memberships.bank-transactions.ignore;App\Http\Controllers\ClubMembershipController@ignoreBankTransaction;T21-04
 POST;;membership-bank-transactions/{bankTransaction}/reverse;auth.club-memberships.bank-transactions.reverse;App\Http\Controllers\ClubMembershipController@reverseBankTransaction;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/sepa-batch;auth.club-memberships.bank-transactions.sepa-batch;App\Http\Controllers\ClubMembershipController@settleBankTransactionSepaBatch;T21-04
+GET;;membership-bank-transactions/{bankTransaction}/donation-receipt;auth.club-memberships.bank-transactions.donation-receipt;App\Http\Controllers\ClubMembershipController@downloadBankTransactionDonationReceipt;T21-04
+HEAD;;membership-bank-transactions/{bankTransaction}/donation-receipt;auth.club-memberships.bank-transactions.donation-receipt;App\Http\Controllers\ClubMembershipController@downloadBankTransactionDonationReceipt;T21-04
 PUT;;membership-invoices/{invoice};auth.club-memberships.invoices.update;App\Http\Controllers\ClubMembershipController@updateInvoiceStatus;T20-12
 POST;;membership-invoices/{invoice}/payments;auth.club-memberships.invoices.payments.store;App\Http\Controllers\ClubMembershipController@recordPayment;T20-05,T20-06,T20-07,T20-08
 POST;;membership-invoices/{invoice}/reminder;auth.club-memberships.invoices.reminder;App\Http\Controllers\ClubMembershipController@sendReminder;T20-10
