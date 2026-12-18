@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · 10 Verbesserungen für Verein, Mitglied und Finanzen (UX, UI & Cybersecurity)
+
+- Neu/Geändert: `app/Services/ClubFinanceSecurityService.php`, `app/Services/MemberVisibilityPreviewService.php`, `app/Http/Middleware/FinanceNoStore.php`, `app/Services/ClubInvoiceSearchService.php`, `app/Services/ClubMemberHubService.php`, `app/Services/ClubReceiptExtractionService.php`, `app/Services/ClubOnboardingPreviewService.php`, `app/Support/ClubRolePresets.php`, `app/Services/ClubSepaDryRunService.php`, `app/Http/Controllers/Api/V1/ClubEnhancementsController.php`, `routes/api.php`, `resources/js/utils/financePrivacy.js`, `resources/js/Components/Club/AccessibleFinanceCardList.vue`, `tests/Feature/ClubMemberFinanceEnhancementsTest.php`, `tests/Frontend/financePrivacy.test.mjs`, `public/build/*`.
+- `php -l` für alle 12 neuen/geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `node --test tests/Frontend/financePrivacy.test.mjs`: **bestanden** (3/3 Tests, 0 Fehler).
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 19.60s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubMemberFinanceEnhancementsTest.php` (lokale Windows-PHP-CLI ohne aktivierte `mbstring`-Extension in der Default-CLI; wird in der GitHub-Actions-CI mit PHP 8.3 + `mbstring`/`pdo_sqlite` automatisch ausgeführt). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 18.12.2026 · Ersatzrechnungen: Mehrfach-Auslösung im Web, in der API und in Flutter verhindert
 
 - Geändert: `app/Http/Controllers/ClubMembershipController.php`, `app/Http/Resources/Api/V1/InvoiceResource.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `resources/js/lang/{de,en}.json`, `mobile/airmius_mobile/lib/screens/club_membership_management_screen.dart`, `tests/Feature/ClubInvoiceLedgerRegressionTest.php`, `public/build/*`.
