@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd" bootstrap="vendor/autoload.php" colors="true">
+  <source>
+    <include>
+      <directory>app</directory>
+    </include>
+  </source>
+  <php>
+    <env name="APP_ENV" value="testing" force="true"/>
+    <env name="APP_URL" value="http://localhost" force="true"/>
+    <env name="UPLOAD_URL" value="http://localhost/storage" force="true"/>
+    <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+    <env name="BCRYPT_ROUNDS" value="4"/>
+    <env name="BROADCAST_CONNECTION" value="null"/>
+    <env name="CACHE_STORE" value="array" force="true"/>
+    <env name="DB_CONNECTION" value="sqlite"/>
+    <env name="DB_DATABASE" value=":memory:"/>
+    <env name="DB_URL" value=""/>
+    <env name="MAIL_MAILER" value="array" force="true"/>
+    <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+    <env name="SESSION_DRIVER" value="array" force="true"/>
+    <env name="PULSE_ENABLED" value="false" force="true"/>
+    <env name="TELESCOPE_ENABLED" value="false" force="true"/>
+    <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+  </php>
+  <testsuites>
+    <testsuite name="Shard 2 of 6">
+      <file>tests/Feature/AccessibilitySmokeTest.php</file>
+      <file>tests/Feature/AdminCreatedUserProvisioningTest.php</file>
+      <file>tests/Feature/AdminMarketReportsTest.php</file>
+      <file>tests/Feature/AiCommunicationDraftApiTest.php</file>
+      <file>tests/Feature/AiDocumentAssistantServiceTest.php</file>
+      <file>tests/Feature/ApiPaginationContractTest.php</file>
+      <file>tests/Feature/ApplicationTranslationCatalogTest.php</file>
+      <file>tests/Feature/ChatScheduledDeliveryTest.php</file>
+      <file>tests/Feature/ClubGuardianRelationshipManagementTest.php</file>
+      <file>tests/Feature/ClubInventoryApiTest.php</file>
+      <file>tests/Feature/ClubInvoiceLedgerRegressionTest.php</file>
+      <file>tests/Feature/ClubInvoiceReconciliationAuditTest.php</file>
+      <file>tests/Feature/ClubIsolationRegressionTest.php</file>
+      <file>tests/Feature/ClubMasterDataChangeRequestTest.php</file>
+      <file>tests/Feature/ClubMemberFamilyCalendarReadinessCatalogTest.php</file>
+      <file>tests/Feature/ClubMemberFinanceEnhancementsTest.php</file>
+      <file>tests/Feature/ClubMemberInvitationFlowTest.php</file>
+      <file>tests/Feature/ClubMemberQualificationTest.php</file>
+      <file>tests/Feature/ClubMemberRecordsRegressionTest.php</file>
+      <file>tests/Feature/ClubMemberRelationshipTest.php</file>
+      <file>tests/Feature/ClubMembershipCountsApiTest.php</file>
+      <file>tests/Feature/ClubMembershipTerminationTest.php</file>
+      <file>tests/Feature/ClubMetadataValuesTest.php</file>
+      <file>tests/Feature/ClubPilotAcceptanceContractTest.php</file>
+      <file>tests/Feature/ClubPolicyDocumentReadinessTest.php</file>
+      <file>tests/Feature/ClubProfileSplitPermissionsTest.php</file>
+      <file>tests/Feature/ClubSepaMasterDataTest.php</file>
+      <file>tests/Feature/ClubSoftwareTariffLifecycleContractTest.php</file>
+      <file>tests/Feature/ClubStaffSchedulingTest.php</file>
+      <file>tests/Feature/ClubTariffAuditRegressionTest.php</file>
+      <file>tests/Feature/ClubYearPeriodReportTest.php</file>
+      <file>tests/Feature/CommerceLocalizationContractTest.php</file>
+      <file>tests/Feature/CommunityMediaRulesTest.php</file>
+      <file>tests/Feature/CoreWorkspaceAjaxContractTest.php</file>
+      <file>tests/Feature/DailyMailQuotaTest.php</file>
+      <file>tests/Feature/DashboardDailyFlowTest.php</file>
+      <file>tests/Feature/DefaultFolderStructureTest.php</file>
+      <file>tests/Feature/EditorialListParityTest.php</file>
+      <file>tests/Feature/EventReminderCommandTest.php</file>
+      <file>tests/Feature/FinanceAccountingContractRegressionTest.php</file>
+      <file>tests/Feature/FriendsPostTest.php</file>
+      <file>tests/Feature/GovernanceReadinessTest.php</file>
+      <file>tests/Feature/GuardianChildRelationshipServiceTest.php</file>
+      <file>tests/Feature/GuestMobileMarketplaceTest.php</file>
+      <file>tests/Feature/LearningLocalizationContractTest.php</file>
+      <file>tests/Feature/LearningParticipationTest.php</file>
+      <file>tests/Feature/LegalPagesTest.php</file>
+      <file>tests/Feature/LocalizedLegalGuestPagesTest.php</file>
+      <file>tests/Feature/MailPrivacyRerunTest.php</file>
+      <file>tests/Feature/MobileApiPathSourceTest.php</file>
+      <file>tests/Feature/MobileAuthSecurityTest.php</file>
+      <file>tests/Feature/MobileEditorialSponsorApiTest.php</file>
+      <file>tests/Feature/MobileLearningQualityReviewApiTest.php</file>
+      <file>tests/Feature/MobileSportIntegrationApiTest.php</file>
+      <file>tests/Feature/MobileTeamInvitationApiTest.php</file>
+      <file>tests/Feature/ModerationListsParityTest.php</file>
+      <file>tests/Feature/NutritionDiaryContinuityTest.php</file>
+      <file>tests/Feature/NutritionRecipeSubmissionTest.php</file>
+      <file>tests/Feature/OutfitSubscriptionLocalizationContractTest.php</file>
+      <file>tests/Feature/OutfitSubscriptionModuleTest.php</file>
+      <file>tests/Feature/PaymentDiagnosticsTest.php</file>
+      <file>tests/Feature/PlanFeatureServiceTest.php</file>
+      <file>tests/Feature/PlatformDeliveryRetentionTest.php</file>
+      <file>tests/Feature/PromotedPostDeliveryTest.php</file>
+      <file>tests/Feature/ProviderWebhookAndBankIdempotencyTest.php</file>
+      <file>tests/Feature/PublicCommerceCatalogTest.php</file>
+      <file>tests/Feature/PublicTestDataTest.php</file>
+      <file>tests/Feature/PushBatchTest.php</file>
+      <file>tests/Feature/PushDeliveredStatusTest.php</file>
+      <file>tests/Feature/RideAddressTest.php</file>
+      <file>tests/Feature/RideGeocodingTest.php</file>
+      <file>tests/Feature/RoleExperienceTest.php</file>
+      <file>tests/Feature/ScopedOrganizationPolicyTest.php</file>
+      <file>tests/Feature/SelectiveConsentHandoffTest.php</file>
+      <file>tests/Feature/ServerLocalizationContractTest.php</file>
+      <file>tests/Feature/SponsorAgencyWorkspaceContractTest.php</file>
+      <file>tests/Feature/SponsorContractFileTest.php</file>
+      <file>tests/Feature/SportProfileScoutApiTest.php</file>
+      <file>tests/Feature/StoredIbanEncryptionTest.php</file>
+      <file>tests/Feature/StoryMediaAccessTest.php</file>
+      <file>tests/Feature/SubscriptionLifecycleContractTest.php</file>
+      <file>tests/Feature/SupportInboxFilterTest.php</file>
+      <file>tests/Feature/TeamDailyLifeApiTest.php</file>
+      <file>tests/Feature/TeamIndexApiTest.php</file>
+      <file>tests/Feature/TeamMemberManagementTest.php</file>
+      <file>tests/Feature/TrainerCockpitWeeklyControlTest.php</file>
+      <file>tests/Feature/TrainingExerciseContentTest.php</file>
+      <file>tests/Feature/TrainingPlanApiCrudTest.php</file>
+      <file>tests/Feature/UiAdditionalEntryPointTest.php</file>
+      <file>tests/Feature/UserRoleAssignmentTest.php</file>
+      <file>tests/Feature/WebTeamLeaveTest.php</file>
+      <file>tests/Feature/WebsiteProjectCollaborationTest.php</file>
+      <file>tests/Feature/WelcomePublicTest.php</file>
+      <file>tests/Unit/ClubInventoryWebContractTest.php</file>
+      <file>tests/Unit/ClubMemberCardWebContractTest.php</file>
+      <file>tests/Unit/ClubMembershipSepaServiceTest.php</file>
+      <file>tests/Unit/MandatoryRegressionPhase37ContractTest.php</file>
+      <file>tests/Unit/MarketplacePhase30MobileReadinessContractTest.php</file>
+      <file>tests/Unit/SocialAuthMobileReturnUrlTest.php</file>
+      <file>tests/Unit/SubscriptionPhase31MobileReadinessContractTest.php</file>
+    </testsuite>
+  </testsuites>
+</phpunit>

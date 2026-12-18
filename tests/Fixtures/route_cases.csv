@@ -528,6 +528,7 @@ GET;;api/v1/clubs/{club}/budgets;api.v1.clubs.budgets.index;App\Http\Controllers
 HEAD;;api/v1/clubs/{club}/budgets;api.v1.clubs.budgets.index;App\Http\Controllers\Api\V1\ClubBudgetController@index;T21-06
 POST;;api/v1/clubs/{club}/budgets;api.v1.clubs.budgets.store;App\Http\Controllers\Api\V1\ClubBudgetController@store;T21-06
 PUT;;api/v1/clubs/{club}/budgets/{budget};api.v1.clubs.budgets.update;App\Http\Controllers\Api\V1\ClubBudgetController@update;T21-06
+DELETE;;api/v1/clubs/{club}/budgets/{budget};api.v1.clubs.budgets.destroy;App\Http\Controllers\Api\V1\ClubBudgetController@destroy;T21-06
 PUT;;api/v1/clubs/{club}/budgets/{budget}/approval;api.v1.clubs.budgets.approval.update;App\Http\Controllers\Api\V1\ClubBudgetController@approve;T21-06
 GET;;api/v1/clubs/{club}/competitions;api.v1.competitions.index;App\Http\Controllers\Api\V1\CompetitionPlanningController@index;R30-16
 HEAD;;api/v1/clubs/{club}/competitions;api.v1.competitions.index;App\Http\Controllers\Api\V1\CompetitionPlanningController@index;R30-16
