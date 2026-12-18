@@ -1117,6 +1117,16 @@ class ClubMembershipController extends Controller
         return back()->with('success', __('organization.club.contribution_rule_updated'));
     }
 
+    public function destroyContributionRule(Request $request, Club $club, ClubContributionRule $contributionRule)
+    {
+        abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        abort_unless($contributionRule->club_id === $club->id, 404);
+
+        $contributionRule->delete();
+
+        return back()->with('success', 'Beitragsregel entfernt.');
+    }
+
     public function storeMembershipRequest(Request $request, Club $club)
     {
         $data = $request->validate([

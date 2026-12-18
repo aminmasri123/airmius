@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · ClubMemberships: Dokumente-Tab UX-Optimierung & Beitragsregeln entfernen
+
+- Geändert: `routes/auth.php` (`DELETE /clubs/{club}/membership/contribution-rules/{contributionRule}`), `app/Http/Controllers/ClubMembershipController.php` (`destroyContributionRule` mit `FINANCE_EDIT`- und Vereins-Check), `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (Dokumente-Liste im Tab „Dokumente & Bestätigungen“ nach oben gezogen, „Kategorien verwalten“ einklappbar statt dauerhaft offen / Fehlklick behoben, direkter „Dokumente speichern“-Button, leerer Zustand mit CTA; „Entfernen“-Button mit Bestätigungsdialog an jeder Beitragsregel).
+- `php -l routes/auth.php` und `php -l app/Http/Controllers/ClubMembershipController.php`: **bestanden**.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 17.06s`).
+- Nicht ausgeführt / blockiert: PHPUnit-Feature-Tests (`mbstring` fehlt in der lokalen PHP-Installation), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web entfernen & vollständige Bearbeitungsmaske (`ClubMemberships/Index.vue`)
 
 - Geändert: `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`

@@ -113,6 +113,7 @@ const membershipSettingsForms = ref({})
 const documentSearch = ref('')
 const documentTypeFilter = ref('all')
 const expandedDocumentId = ref(null)
+const showDocumentTypesManager = ref(false)
 const processingJoinRequestIds = ref(new Set())
 const processingClubRequestIds = ref(new Set())
 const savingMemberIds = ref(new Set())
@@ -1706,6 +1707,30 @@ const editMembershipType = (type) => {
         ...Object.fromEntries(applicationFieldDefinitions.value.map((field) => [field.key, field.mode || 'off'])),
         ...(type.application_fields || {}),
     }
+}
+
+const removeContributionRule = async (rule) => {
+    if (!selectedClub.value || !rule?.id) return
+
+    const confirmed = await confirmDialog({
+        title: tx('club_memberships.workspace.remove_rule_title', 'Beitragsregel entfernen'),
+        message: tx('club_memberships.workspace.remove_rule_confirm', 'Möchtest du die Beitragsregel „{name}“ wirklich dauerhaft entfernen?', { name: rule.name }),
+        confirmLabel: tx('club_memberships.workspace.remove', 'Entfernen'),
+        danger: true,
+    })
+
+    if (!confirmed) return
+
+    router.delete(route('auth.club-memberships.contribution-rules.destroy', [selectedClub.value.id, rule.id]), {
+        preserveScroll: true,
+        only: ['clubs', 'flash'],
+        onSuccess: () => {
+            if (editingContributionRuleId.value === rule.id) {
+                editingContributionRuleId.value = null
+                contributionRuleForm.reset()
+            }
+        },
+    })
 }
 
 const editContributionRule = (rule) => {
@@ -3584,52 +3609,42 @@ const removeExternalMember = async (member) => {
                             </div>
                             </div>
                             <div v-show="rulesWizardStep === 5" class="space-y-4">
-                            <div class="rounded-lg border border-border bg-bg p-3 md:col-span-3">
+                            <div class="rounded-xl border border-border bg-bg p-4 md:col-span-3">
                                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
-                                        <p class="text-sm font-semibold text-primary">{{ tx('club_memberships.workspace.documents_confirmations', 'Dokumente & Bestätigungen') }}</p>
+                                        <p class="text-base font-semibold text-primary">{{ tx('club_memberships.workspace.documents_confirmations', 'Dokumente & Bestätigungen') }}</p>
                                         <p class="mt-1 text-xs text-secondary">{{ tx('club_memberships.workspace.documents_hint', 'Verknüpfe Datenschutz, Satzung, Regeln oder Beitragsordnung. Pflichtdokumente müssen Interessenten vor dem Absenden bestätigen.') }}</p>
                                     </div>
-                                    <div class="flex flex-wrap gap-2">
-                                        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-inputBg" @click="addMembershipDocumentType">
-                                            Dokument-Kategorien verwalten
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button
+                                            type="button"
+                                            class="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-inputBg"
+                                            :aria-expanded="showDocumentTypesManager"
+                                            @click="showDocumentTypesManager = !showDocumentTypesManager"
+                                        >
+                                            <i class="las la-tags text-sm" aria-hidden="true"></i>
+                                            {{ tx('club_memberships.workspace.manage_document_types', 'Kategorien verwalten') }} ({{ membershipDocumentTypes.length }})
+                                            <i class="las text-sm text-secondary" :class="showDocumentTypesManager ? 'la-angle-up' : 'la-angle-down'" aria-hidden="true"></i>
                                         </button>
-                                        <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="addMembershipDocument">
+                                        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="addMembershipDocument">
+                                            <i class="las la-plus text-sm" aria-hidden="true"></i>
                                             {{ tx('club_memberships.workspace.add_document', 'Dokument hinzufügen') }}
                                         </button>
                                     </div>
                                 </div>
-                                <div class="mt-3 rounded-xl border border-border bg-bg p-3">
-                                    <div class="flex items-center justify-between gap-3">
-                                        <div>
-                                            <p class="text-sm font-semibold text-primary">{{ tx('club_memberships.workspace.document_types_multilingual_title', 'Dokument-Kategorien in allen Sprachen') }}</p>
-                                            <p class="mt-1 text-xs text-secondary">{{ tx('club_memberships.workspace.document_types_multilingual_body', 'Lege Kategorien wie Datenschutz oder Satzung fest. Dateien lädst du unten im Bereich Dokumente hoch.') }}</p>
-                                        </div>
-                                        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-inputBg" @click="addMembershipDocumentType">{{ tx('club_memberships.workspace.add_type', '+ Typ') }}</button>
-                                    </div>
-                                    <div class="mt-3 space-y-2">
-                                        <div v-for="(type, index) in membershipDocumentTypes" :key="type.value" class="rounded-lg border border-border bg-card p-3">
-                                            <div class="mb-2 flex items-center justify-between gap-3">
-                                                <span class="text-xs font-semibold text-secondary">{{ type.value }}</span>
-                                                <button v-if="!['privacy', 'statutes', 'rules', 'fees', 'sepa', 'other'].includes(type.value)" type="button" class="text-xs font-semibold text-readable-red hover:underline" @click="removeMembershipDocumentType(index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button>
-                                            </div>
-                                            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                                                <label v-for="language in [{key:'de',label:'Deutsch'},{key:'en',label:'English'},{key:'fr',label:'Français'},{key:'ar',label:'العربية'}]" :key="language.key" class="text-xs font-semibold text-primary">{{ language.label }}<input v-model="type.labels[language.key]" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm font-normal text-primary" :placeholder="language.label"></label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+
                                 <div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem_auto]">
                                     <label class="flex items-center gap-2 rounded-lg border border-border bg-inputBg px-3 py-2">
-                                        <i class="las la-search text-lg text-secondary"></i>
+                                        <i class="las la-search text-lg text-secondary" aria-hidden="true"></i>
                                         <input v-model="documentSearch" class="min-w-0 flex-1 bg-transparent text-sm text-primary outline-none" :placeholder="tx('club_memberships.workspace.document_search_placeholder', 'Dokumente durchsuchen ...')">
                                     </label>
                                     <select v-model="documentTypeFilter" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                                         <option value="all">{{ tx('club_memberships.workspace.all_document_types', 'Alle Dokument-Kategorien') }}</option>
                                         <option v-for="type in membershipDocumentTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
                                     </select>
-                                    <span class="flex items-center justify-center rounded-lg bg-bg px-3 py-2 text-xs font-semibold text-secondary">{{ filteredMembershipDocuments.length }} / {{ membershipSettingsFor(selectedClub).membership_application_documents.length }}</span>
+                                    <span class="flex items-center justify-center rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-secondary">{{ filteredMembershipDocuments.length }} / {{ membershipSettingsFor(selectedClub).membership_application_documents.length }}</span>
                                 </div>
+
                                 <div class="mt-3 space-y-2">
                                     <article
                                         v-for="item in filteredMembershipDocuments"
@@ -3649,24 +3664,24 @@ const removeExternalMember = async (member) => {
                                             </span>
                                             <i class="las text-lg text-secondary" :class="expandedDocumentId === item.document.id ? 'la-angle-up' : 'la-angle-down'"></i>
                                         </button>
-                                        <div v-if="expandedDocumentId === item.document.id" class="border-t border-border p-3">
+                                        <div v-if="expandedDocumentId === item.document.id" class="border-t border-border p-4">
                                             <div class="grid gap-3 md:grid-cols-2">
                                                 <label class="block text-sm">
-                                                    <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.type', 'Typ') }}</span>
+                                                    <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.document_title', 'Titel') }}</span>
+                                                    <input v-model="item.document.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.document_title_placeholder', 'z. B. Datenschutzinformation')">
+                                                </label>
+                                                <label class="block text-sm">
+                                                    <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.type', 'Kategorie') }}</span>
                                                     <select v-model="item.document.type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
                                                         <option v-for="type in membershipDocumentTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
                                                     </select>
                                                 </label>
-                                                <label class="block text-sm">
+                                                <label class="block text-sm md:col-span-2">
                                                     <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.applies_to_type', 'Gilt für Mitgliedschaftstyp') }}</span>
                                                     <select v-model="item.document.membership_type_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
                                                         <option :value="null">{{ tx('auto.Alle Typen', 'Alle Typen') }}</option>
                                                         <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
                                                     </select>
-                                                </label>
-                                                <label class="block text-sm">
-                                                    <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.document_title', 'Titel') }}</span>
-                                                    <input v-model="item.document.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.document_title_placeholder', 'z. B. Datenschutzinformation')">
                                                 </label>
                                                 <label class="block text-sm md:col-span-2">
                                                     <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.file_link', 'Link zur Datei oder Seite') }}</span>
@@ -3689,90 +3704,42 @@ const removeExternalMember = async (member) => {
                                             <div class="mt-3 flex items-center justify-between gap-3"><span class="text-xs text-secondary">{{ documentTypeLabel(item.document.type) }}</span><button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeMembershipDocument(item.index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button></div>
                                         </div>
                                     </article>
-                                    <p v-if="!filteredMembershipDocuments.length" class="rounded-lg border border-dashed border-border p-4 text-sm text-secondary">
-                                        {{ documentSearch || documentTypeFilter !== 'all' ? 'Keine Dokumente für diesen Filter gefunden.' : tx('club_memberships.workspace.no_documents', 'Noch keine Dokumente verknüpft.') }}
-                                    </p>
-                                    <!--
-                                        The former always-open editor is intentionally replaced by the compact,
-                                        searchable document list above. Only the selected document is expanded.
-                                    -->
-                                    <!--
-                                    <article
-                                        :key="document.id || index"
-                                        class="rounded-lg border border-border bg-card p-3"
-                                    >
-                                        <div class="grid gap-3 md:grid-cols-2">
-                                            <label class="block text-sm">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.type', 'Typ') }}</span>
-                                                <select v-model="document.type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
-                                                    <option v-for="type in membershipDocumentTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
-                                                </select>
-                                            </label>
-                                            <label class="block text-sm">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.applies_to_type', 'Gilt für Mitgliedschaftstyp') }}</span>
-                                                <select v-model="document.membership_type_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
-                                                    <option :value="null">{{ tx('auto.Alle Typen', 'Alle Typen') }}</option>
-                                                    <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
-                                                </select>
-                                            </label>
-                                            <label class="block text-sm">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.document_title', 'Titel') }}</span>
-                                                <input v-model="document.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.document_title_placeholder', 'z. B. Datenschutzinformation')">
-                                            </label>
-                                            <label class="block text-sm md:col-span-2">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.file_link', 'Link zur Datei oder Seite') }}</span>
-                                                <input v-model="document.url" type="url" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="'https://...'">
-                                            </label>
-                                            <label class="block text-sm md:col-span-2">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.upload_file', 'Oder Datei hochladen') }}</span>
-                                                <input
-                                                    type="file"
-                                                    class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                                    @change="attachMembershipDocumentFile(document, $event)"
-                                                >
-                                                <span v-if="document.file" class="mt-1 block text-xs text-readable-accent">
-                                                    {{ tx('club_memberships.workspace.new_file', 'Neue Datei') }}: {{ document.file.name }}
-                                                </span>
-                                                <a
-                                                    v-else-if="document.file_id"
-                                                    :href="document.url || '#'"
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    class="mt-1 inline-flex text-xs font-semibold text-readable-accent hover:underline"
-                                                >
-                                                    {{ tx('club_memberships.workspace.open_saved_file', 'Gespeicherte Datei öffnen') }}: {{ document.file_name || document.title }}
-                                                </a>
-                                                <span class="mt-1 block text-xs text-secondary">
-                                                    {{ tx('club_memberships.workspace.upload_location', 'Hochgeladene Dateien landen im Vereins-Dateimanager im Ordner „Mitgliedsantrag“.') }}
-                                                </span>
-                                            </label>
-                                            <label class="block text-sm md:col-span-2">
-                                                <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.hint_text', 'Hinweistext') }}</span>
-                                                <textarea v-model="document.description" rows="2" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.hint_placeholder', 'Optionaler Hinweis für Interessenten')"></textarea>
-                                            </label>
-                                            <label class="flex items-start gap-2 rounded-lg border border-border bg-bg p-3 text-sm text-primary">
-                                                <input v-model="document.is_visible" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
-                                                <span>
-                                                    <span class="block font-semibold">{{ tx('club_memberships.workspace.show_in_application', 'Im Antrag anzeigen') }}</span>
-                                                    <span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.show_in_application_hint', 'User sehen dieses Dokument vor dem Absenden.') }}</span>
-                                                </span>
-                                            </label>
-                                            <label class="flex items-start gap-2 rounded-lg border border-border bg-bg p-3 text-sm text-primary">
-                                                <input v-model="document.is_required" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
-                                                <span>
-                                                    <span class="block font-semibold">{{ tx('club_memberships.workspace.confirmation_required', 'Bestätigung erforderlich') }}</span>
-                                                    <span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.confirmation_hint', 'Ohne Häkchen kann der Antrag nicht gesendet werden.') }}</span>
-                                                </span>
-                                            </label>
+                                    <div v-if="!filteredMembershipDocuments.length" class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card/50 p-6 text-center">
+                                        <i class="las la-file-alt text-3xl text-secondary" aria-hidden="true"></i>
+                                        <p class="text-sm text-secondary">
+                                            {{ documentSearch || documentTypeFilter !== 'all' ? 'Keine Dokumente für diesen Filter gefunden.' : tx('club_memberships.workspace.no_documents', 'Noch keine Dokumente verknüpft.') }}
+                                        </p>
+                                        <button v-if="!documentSearch && documentTypeFilter === 'all'" type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="addMembershipDocument">
+                                            {{ tx('club_memberships.workspace.add_document', 'Dokument hinzufügen') }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div v-if="showDocumentTypesManager" class="mt-4 rounded-xl border border-border bg-card p-4">
+                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                        <div>
+                                            <p class="text-sm font-semibold text-primary">{{ tx('club_memberships.workspace.document_types_multilingual_title', 'Dokument-Kategorien in allen Sprachen') }}</p>
+                                            <p class="mt-1 text-xs text-secondary">{{ tx('club_memberships.workspace.document_types_multilingual_body', 'Lege eigene Kategorien fest oder passe Bezeichnungen an.') }}</p>
                                         </div>
-                                        <div class="mt-3 flex items-center justify-between gap-3">
-                                            <span class="text-xs text-secondary">{{ documentTypeLabel(document.type) }}</span>
-                                            <button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeMembershipDocument(index)">
-                                                {{ tx('club_memberships.workspace.remove', 'Entfernen') }}
-                                            </button>
+                                        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-inputBg" @click="addMembershipDocumentType">{{ tx('club_memberships.workspace.add_type', '+ Kategorie') }}</button>
+                                    </div>
+                                    <div class="mt-3 space-y-2">
+                                        <div v-for="(type, index) in membershipDocumentTypes" :key="type.value" class="rounded-lg border border-border bg-bg p-3">
+                                            <div class="mb-2 flex items-center justify-between gap-3">
+                                                <span class="text-xs font-semibold text-secondary">{{ type.value }}</span>
+                                                <button v-if="!['privacy', 'statutes', 'rules', 'fees', 'sepa', 'other'].includes(type.value)" type="button" class="text-xs font-semibold text-readable-red hover:underline" @click="removeMembershipDocumentType(index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button>
+                                            </div>
+                                            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                                                <label v-for="language in [{key:'de',label:'Deutsch'},{key:'en',label:'English'},{key:'fr',label:'Français'},{key:'ar',label:'العربية'}]" :key="language.key" class="text-xs font-semibold text-primary">{{ language.label }}<input v-model="type.labels[language.key]" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm font-normal text-primary" :placeholder="language.label"></label>
+                                            </div>
                                         </div>
-                                    </article>
-                                    -->
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 flex justify-end border-t border-border pt-3">
+                                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-xs font-semibold text-buttonTextPrimary">
+                                        {{ tx('club_memberships.workspace.save_documents', 'Dokumente speichern') }}
+                                    </button>
                                 </div>
                             </div>
                             </div>
@@ -3851,6 +3818,9 @@ const removeExternalMember = async (member) => {
                                         </span>
                                         <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg" @click="editContributionRule(rule)">
                                             {{ tx('club_memberships.workspace.edit', 'Bearbeiten') }}
+                                        </button>
+                                        <button type="button" class="rounded-lg border border-error/40 px-2.5 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeContributionRule(rule)">
+                                            {{ tx('club_memberships.workspace.remove', 'Entfernen') }}
                                         </button>
                                     </div>
                                 </div>

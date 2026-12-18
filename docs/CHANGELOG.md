@@ -1,5 +1,10 @@
 # Airmius – Changelog
 
+## 18.12.2026 · ClubMemberships: Dokumente-Tab aufgeräumt & Beitragsregeln löschbar
+
+- **Dokumente & Bestätigungen (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`):** Die eigentliche Dokumentenliste steht jetzt direkt oben im Fokus. Der mehrsprachige Bereich „Dokument-Kategorien verwalten“ ist standardmäßig eingeklappt und wird sauber über den Button *„Kategorien verwalten (N)“* auf- und zugeklappt (zuvor legte der Button fälschlich eine neue Kategorie an). Zusätzlich gibt es einen direkten *„Dokumente speichern“*-Button und einen klaren Leerzustand mit *„Dokument hinzufügen“*.
+- **Beitragsregeln entfernen (`routes/auth.php`, `ClubMembershipController.php`, `ClubMemberships/Index.vue`):** Erstellte Beitragsregeln lassen sich jetzt direkt über den neuen **Entfernen**-Button (mit Bestätigungsdialog und serverseitiger `FINANCE_EDIT`- sowie Vereinsprüfung) löschen.
+
 ## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web: Entfernen & vollständige Bearbeitungsmaske
 
 - **Entfernen im Web:** Im Bereich „Externe Mitglieder ohne Verknüpfung“ auf `/club-memberships` (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`) steht Berechtigten (`can_remove_members`) jetzt der Button **Entfernen** zur Verfügung (Bestätigungs- und Begründungsdialog, `DELETE /api/v1/clubs/{club}/external-members/{externalMember}`).
