@@ -144,6 +144,7 @@ const externalMemberForm = useForm({
     role: 'member',
     membership_status: 'active',
     club_membership_type_id: '',
+    contribution_rule_id: '',
     family_group_key: '',
     contribution_payer_user_id: '',
     member_number: '',
@@ -174,6 +175,7 @@ const createEmailMemberRow = () => ({
     role: 'member',
     membership_status: 'active',
     club_membership_type_id: '',
+    contribution_rule_id: '',
     family_group_key: '',
     contribution_payer_user_id: '',
     member_number: '',
@@ -240,6 +242,7 @@ const membershipTypeForm = useForm({
 const editingMembershipTypeId = ref(null)
 const contributionRuleForm = useForm({
     club_membership_type_id: '',
+    contribution_rule_id: '',
     club_policy_document_id: '',
     name: '',
     valid_from: new Date().toISOString().slice(0, 10),
@@ -349,6 +352,65 @@ const pendingRequests = computed(() => selectedClub.value?.pending_requests || [
 const clubRequests = computed(() => selectedClub.value?.club_requests || [])
 const membershipTypes = computed(() => selectedClub.value?.membership_types || [])
 const contributionRules = computed(() => selectedClub.value?.contribution_rules || [])
+const matchingContributionRulesFor = (membershipTypeId) => {
+    const typeId = membershipTypeId ? String(membershipTypeId) : ''
+    return contributionRules.value
+        .filter((rule) => rule.is_active !== false)
+        .filter((rule) => !typeId
+            ? !rule.club_membership_type_id
+            : (!rule.club_membership_type_id || String(rule.club_membership_type_id) === typeId))
+        .sort((a, b) => {
+            const aSpecific = a.club_membership_type_id && String(a.club_membership_type_id) === typeId ? 0 : 1
+            const bSpecific = b.club_membership_type_id && String(b.club_membership_type_id) === typeId ? 0 : 1
+            return aSpecific - bSpecific
+        })
+}
+const contributionRuleOptionLabel = (rule) => {
+    const amount = Number(rule.amount ?? 0).toLocaleString(locale.value === 'en' ? 'en-US' : 'de-DE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })
+    return `${rule.name} · ${amount} € (${intervalLabel(rule.billing_interval)})`
+}
+const applyContributionRuleToRow = (row, rule) => {
+    if (!rule) return
+    row.contribution_rule_id = rule.id
+    row.contribution_amount = rule.amount !== null && rule.amount !== undefined
+        ? Number(rule.amount).toFixed(2)
+        : ''
+    if (rule.billing_interval) {
+        row.contribution_interval = rule.billing_interval
+    }
+}
+const onEmailMemberTypeChange = (row) => {
+    const candidates = matchingContributionRulesFor(row.club_membership_type_id)
+    if (!candidates.length) {
+        row.contribution_rule_id = ''
+        return
+    }
+    const preferred = (row.contribution_interval && row.contribution_interval !== 'none'
+        ? candidates.find((rule) => rule.billing_interval === row.contribution_interval)
+        : null) || candidates[0]
+    applyContributionRuleToRow(row, preferred)
+}
+const onEmailMemberRuleChange = (row) => {
+    if (!row.contribution_rule_id) return
+    const rule = contributionRules.value.find((item) => String(item.id) === String(row.contribution_rule_id))
+    if (rule) applyContributionRuleToRow(row, rule)
+}
+const onEmailMemberIntervalChange = (row) => {
+    if (!row.contribution_interval || row.contribution_interval === 'none') {
+        row.contribution_rule_id = ''
+        return
+    }
+    const candidates = matchingContributionRulesFor(row.club_membership_type_id)
+    const matched = candidates.find((rule) => rule.billing_interval === row.contribution_interval)
+    if (matched) {
+        applyContributionRuleToRow(row, matched)
+    } else {
+        row.contribution_rule_id = ''
+    }
+}
 const dunningRules = computed(() => selectedClub.value?.dunning_rules || [])
 const showDunningRulesPanel = ref(false)
 const editingDunningRuleId = ref(null)
@@ -5630,9 +5692,33 @@ const removeExternalMember = async (member) => {
 
                                     <div>
                                         <label :for="`email-member-${index}-membership-type`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.membership_type', 'Mitgliedschaftstyp') }}</label>
-                                        <select :id="`email-member-${index}-membership-type`" v-model="member.club_membership_type_id" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        <select
+                                            :id="`email-member-${index}-membership-type`"
+                                            v-model="member.club_membership_type_id"
+                                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                            @change="onEmailMemberTypeChange(member)"
+                                        >
                                             <option value="">{{ tx('auto.Kein Typ', 'Kein Typ') }}</option>
                                             <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
+                                        </select>
+                                    </div>
+
+                                    <div v-if="matchingContributionRulesFor(member.club_membership_type_id).length">
+                                        <label :for="`email-member-${index}-contribution-rule`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Beitragsregel', 'Beitragsregel') }}</label>
+                                        <select
+                                            :id="`email-member-${index}-contribution-rule`"
+                                            v-model="member.contribution_rule_id"
+                                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                            @change="onEmailMemberRuleChange(member)"
+                                        >
+                                            <option value="">{{ tx('auto.Manueller Beitrag', 'Manueller Beitrag') }}</option>
+                                            <option
+                                                v-for="rule in matchingContributionRulesFor(member.club_membership_type_id)"
+                                                :key="rule.id"
+                                                :value="rule.id"
+                                            >
+                                                {{ contributionRuleOptionLabel(rule) }}
+                                            </option>
                                         </select>
                                     </div>
 
@@ -5718,11 +5804,19 @@ const removeExternalMember = async (member) => {
                                         class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                                         placeholder="0,00"
                                     >
+                                    <p v-if="member.contribution_rule_id" class="mt-1 text-[11px] text-secondary">
+                                        {{ tx('auto.Aus Beitragsregel übernommen (jederzeit anpassbar).', 'Aus Beitragsregel übernommen (jederzeit anpassbar).') }}
+                                    </p>
                                 </div>
 
                                 <div>
                                     <label :for="`email-member-${index}-interval`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.interval_label', 'Intervall') }}</label>
-                                    <select :id="`email-member-${index}-interval`" v-model="member.contribution_interval" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                    <select
+                                        :id="`email-member-${index}-interval`"
+                                        v-model="member.contribution_interval"
+                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                        @change="onEmailMemberIntervalChange(member)"
+                                    >
                                         <option v-for="interval in contributionIntervals" :key="interval" :value="interval">{{ intervalLabel(interval) }}</option>
                                     </select>
                                 </div>
