@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Club;
-use App\Models\ClubMembershipInvoice;
+use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,7 +13,7 @@ class ClubMemberHubService
 
     public function buildHub(Club $club, User $user): array
     {
-        $openInvoices = ClubMembershipInvoice::query()
+        $openInvoices = Invoice::query()
             ->where('club_id', $club->getKey())
             ->where('user_id', $user->getKey())
             ->whereIn('status', ['open', 'overdue', 'partial'])
@@ -24,8 +24,8 @@ class ClubMemberHubService
         $hasFamilyPayer = false;
 
         foreach ($openInvoices as $invoice) {
-            $total = (int) ($invoice->amount_cents ?? 0);
-            $paid = (int) ($invoice->paid_amount_cents ?? 0);
+            $total = (int) ($invoice->amount_cents ?? round((float) ($invoice->amount ?? 0) * 100));
+            $paid = (int) ($invoice->paid_amount_cents ?? round((float) ($invoice->paid_amount ?? 0) * 100));
             $remaining = max(0, $total - $paid);
             $openAmountCents += $remaining;
 
@@ -57,7 +57,7 @@ class ClubMemberHubService
                 'expires_at' => $expiresAt->toIso8601String(),
                 'ttl_seconds' => self::OFFLINE_QR_TTL_SECONDS,
             ],
-            'annual_certificate_available' => Schema::hasTable('club_membership_invoices'),
+            'annual_certificate_available' => Schema::hasTable('invoices'),
         ];
     }
 

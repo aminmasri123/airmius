@@ -24,12 +24,13 @@ if ($xml === false) {
     exit(1);
 }
 
-// Executed in the dedicated `fast-gates` job against the freshly built web assets.
-$fastGateFiles = [
+// Executed in dedicated `fast-gates` and `tariff-tests` jobs.
+$excludedFiles = [
     'tests/Feature/RouteCaseInventoryTest.php' => true,
     'tests/Feature/LocalizationIntegrityTest.php' => true,
     'tests/Feature/CriticalJourneyContractTest.php' => true,
     'tests/Feature/ReleasePreflightTest.php' => true,
+    'tests/Feature/TariffAccountAccessTest.php' => true,
 ];
 
 $weightedFiles = [];
@@ -48,7 +49,7 @@ foreach (['tests/Unit', 'tests/Feature'] as $dir) {
         }
 
         $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
-        if (isset($fastGateFiles[$relative])) {
+        if (isset($excludedFiles[$relative])) {
             continue;
         }
 

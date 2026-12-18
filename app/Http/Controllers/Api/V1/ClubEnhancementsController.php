@@ -52,7 +52,7 @@ class ClubEnhancementsController extends Controller
 
         if (! $result['verified']) {
             return response()->json([
-                'message' => 'Passwortbestätigung fehlgeschlagen.',
+                'message' => __('auth.password'),
                 'data' => $result,
             ], 422);
         }

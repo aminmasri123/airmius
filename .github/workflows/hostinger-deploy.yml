@@ -210,8 +210,55 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+  tariff-tests:
+    if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      matrix:
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - name: Install backend dependencies
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+      - name: Test TariffAccountAccessTest half ${{ matrix.half }}/2
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+          BROADCAST_CONNECTION: log
+        run: |
+          touch database/database.sqlite
+          FILTER="$(php scripts/ci/build-tariff-filter.php ${{ matrix.half }} 2)"
+          vendor/bin/phpunit tests/Feature/TariffAccountAccessTest.php --filter "$FILTER" --log-junit tariff-results-half-${{ matrix.half }}.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tariff-results-${{ github.sha }}-half-${{ matrix.half }}
+          path: tariff-results-half-${{ matrix.half }}.xml
+          if-no-files-found: ignore
+          overwrite: true
+
   release:
-    needs: [build-assets, mysql-logistics, fast-gates, backend-tests]
+    needs: [build-assets, mysql-logistics, fast-gates, backend-tests, tariff-tests]
     # Enable only after the production paths and SSH access have been verified.
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
