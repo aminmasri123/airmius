@@ -115,6 +115,43 @@ class ClubController extends Controller
         );
     }
 
+    public function administration(Request $request, Club $club)
+    {
+        $this->authorize('view', $club);
+
+        $payload = $this->clubProfiles->forViewer($club, $request->user());
+        $viewer = $payload['viewer'] ?? [];
+        $hasAccess = (bool) (
+            ($viewer['can_manage'] ?? false)
+            || ($viewer['can_view_metadata'] ?? false)
+            || ($viewer['can_view_finance'] ?? false)
+            || ($viewer['is_member'] ?? false)
+        );
+        abort_unless($hasAccess, 403);
+
+        $canManageAccess = (bool) ($viewer['can_manage'] ?? false);
+        $payload['administrationMembers'] = $canManageAccess
+            ? $club->members()
+                ->select('users.id', 'users.name', 'users.email')
+                ->orderBy('users.name')
+                ->get()
+                ->map(fn ($member) => [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'email' => $member->email,
+                    'club_role' => $member->pivot->role ?? 'member',
+                    'is_owner' => (int) $club->owner_id === (int) $member->id,
+                ])
+                ->values()
+                ->all()
+            : [];
+
+        return Inertia::render(
+            'Auth/Dashboard/Clubs/Administration',
+            $payload,
+        );
+    }
+
     public function update(Request $request, Club $club)
     {
         ClubProfilePermissions::authorizeUpdate($club, $request->user(), array_keys($request->all()));

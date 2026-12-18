@@ -1,0 +1,1 @@
+import{_ as a}from"./AppButton-ByznVCIL.js";import{q as r,B as o,j as n,V as s}from"./vendor-vue-_FfccOpL.js";const u={__name:"SecondaryButton",props:{type:{type:String,default:"button"}},setup(t){return(e,p)=>(r(),o(a,{type:t.type,variant:"secondary"},{default:n(()=>[s(e.$slots,"default")]),_:3},8,["type"]))}};export{u as _};

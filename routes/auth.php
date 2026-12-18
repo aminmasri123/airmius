@@ -398,6 +398,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     // CLUBS
     Route::get('/clubs', [ClubController::class, 'index'])->middleware('club');
     Route::get('/clubs/{club}', [ClubController::class, 'show'])->name('auth.clubs.show');
+    Route::get('/clubs/{club}/administration', [ClubController::class, 'administration'])->name('auth.clubs.administration');
     Route::get('/clubs/{club}/communication', ClubCommunicationPageController::class)->name('auth.clubs.communication');
     Route::get('/clubs/{club}/newsletter', [ClubNewsletterPageController::class, 'show'])->name('auth.clubs.newsletter.show');
     Route::post('/clubs/{club}/newsletter', [ClubNewsletterPageController::class, 'send'])

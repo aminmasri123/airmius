@@ -1,1 +1,0 @@
-import{_ as a}from"./AppButton-iCuLzCoZ.js";import{q as r,H as n,j as o,D as s}from"./vendor-vue-Db6Y5reL.js";const u={__name:"DangerButton",props:{type:{type:String,default:"button"}},setup(t){return(e,p)=>(r(),n(a,{type:t.type,variant:"danger"},{default:o(()=>[s(e.$slots,"default")]),_:3},8,["type"]))}};export{u as _};

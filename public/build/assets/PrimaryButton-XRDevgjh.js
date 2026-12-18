@@ -1,0 +1,1 @@
+import{_ as r}from"./AppButton-ByznVCIL.js";import{q as a,B as s,j as o,V as p}from"./vendor-vue-_FfccOpL.js";const _={__name:"PrimaryButton",props:{type:{type:String,default:"submit"}},setup(t){return(e,n)=>(a(),s(r,{type:t.type,variant:"primary"},{default:o(()=>[p(e.$slots,"default")]),_:3},8,["type"]))}};export{_};

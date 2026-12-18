@@ -24,9 +24,11 @@ export const useClubWorkspaceNavigation = () => {
             ? {
                 key: 'organization',
                 label: canManageClubWorkspace.value ? 'Vereinsverwaltung' : 'Mein Verein',
-                href: `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
+                href: canManageClubWorkspace.value
+                    ? route('auth.clubs.administration', activeClubId.value)
+                    : `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
                 icon: canManageClubWorkspace.value ? 'las la-building' : 'las la-landmark',
-                activePaths: ['/clubs'],
+                activePaths: canManageClubWorkspace.value ? [`/clubs/${activeClubId.value}/administration`] : ['/clubs'],
             }
             : null,
         can('club-cockpit.view')

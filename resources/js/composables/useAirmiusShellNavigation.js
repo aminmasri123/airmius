@@ -225,8 +225,10 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
                             'club-organization',
                             canManageClubWorkspace.value ? 'Vereinsverwaltung' : 'Mein Verein',
                             canManageClubWorkspace.value ? 'las la-building' : 'las la-landmark',
-                            `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
-                            ['/clubs'],
+                            canManageClubWorkspace.value
+                                ? route('auth.clubs.administration', activeClubId.value)
+                                : `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
+                            canManageClubWorkspace.value ? [`/clubs/${activeClubId.value}/administration`] : ['/clubs'],
                         )
                         : null,
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks${page.props.workspaceContext?.current?.id ? '' : '&task_scope=all'}`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
