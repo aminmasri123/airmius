@@ -486,6 +486,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/membership-bank-transactions/{bankTransaction}/confirm', [ClubMembershipController::class, 'confirmBankTransaction'])->name('auth.club-memberships.bank-transactions.confirm');
     Route::post('/membership-bank-transactions/{bankTransaction}/allocate', [ClubMembershipController::class, 'allocateBankTransaction'])->name('auth.club-memberships.bank-transactions.allocate');
     Route::post('/membership-bank-transactions/{bankTransaction}/finance-entry', [ClubMembershipController::class, 'bookBankTransactionAsFinanceEntry'])->name('auth.club-memberships.bank-transactions.finance-entry');
+    Route::post('/membership-bank-transactions/{bankTransaction}/sepa-batch', [ClubMembershipController::class, 'settleBankTransactionSepaBatch'])->name('auth.club-memberships.bank-transactions.sepa-batch');
+    Route::get('/membership-bank-transactions/{bankTransaction}/donation-receipt', [ClubMembershipController::class, 'downloadBankTransactionDonationReceipt'])->name('auth.club-memberships.bank-transactions.donation-receipt');
     Route::post('/membership-bank-transactions/{bankTransaction}/chargeback', [ClubMembershipController::class, 'bookBankTransactionChargeback'])->name('auth.club-memberships.bank-transactions.chargeback');
     Route::post('/membership-bank-transactions/{bankTransaction}/ignore', [ClubMembershipController::class, 'ignoreBankTransaction'])->name('auth.club-memberships.bank-transactions.ignore');
     Route::post('/membership-bank-transactions/{bankTransaction}/reverse', [ClubMembershipController::class, 'reverseBankTransaction'])->name('auth.club-memberships.bank-transactions.reverse');

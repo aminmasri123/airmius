@@ -6521,6 +6521,9 @@ const removeExternalMember = async (member) => {
                     </p>
 
                     <div v-if="bankImportPreview" class="rounded-xl border border-border bg-bg p-4" aria-live="polite">
+                        <p v-if="bankImportPreview.statement_balance" class="mb-2 rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-1.5 text-xs text-readable-accent">
+                            Kontoauszugs-Endsaldo ({{ bankImportPreview.format?.toUpperCase() }}): <strong>{{ bankImportPreview.statement_balance.amount }} {{ bankImportPreview.statement_balance.currency }}</strong><span v-if="bankImportPreview.statement_balance.date"> am {{ bankImportPreview.statement_balance.date }}</span>
+                        </p>
                         <p class="font-semibold text-primary">
                             {{ tx('club_memberships.workspace.bank_preview_summary', '{importable} von {total} Zeilen können importiert werden; {invalid} fehlerhaft, {duplicates} bereits vorhanden.', {
                                 importable: bankImportPreview.stats?.importable || 0,

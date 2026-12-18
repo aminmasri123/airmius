@@ -1037,6 +1037,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/confirm', [ClubController::class, 'confirmBankTransaction'])->name('clubs.bank-transactions.confirm');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/allocate', [ClubController::class, 'allocateBankTransaction'])->name('clubs.bank-transactions.allocate');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/finance-entry', [ClubController::class, 'bookBankTransactionAsFinanceEntry'])->name('clubs.bank-transactions.finance-entry');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/sepa-batch', [ClubController::class, 'settleBankTransactionSepaBatch'])->name('clubs.bank-transactions.sepa-batch');
+        Route::get('/clubs/{club}/bank-transactions/{bankTransaction}/donation-receipt', [ClubController::class, 'downloadBankTransactionDonationReceipt'])->name('clubs.bank-transactions.donation-receipt');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/chargeback', [ClubController::class, 'bookBankTransactionChargeback'])->name('clubs.bank-transactions.chargeback');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/ignore', [ClubController::class, 'ignoreBankTransaction'])->name('clubs.bank-transactions.ignore');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/reverse', [ClubController::class, 'reverseBankTransaction'])->name('clubs.bank-transactions.reverse');

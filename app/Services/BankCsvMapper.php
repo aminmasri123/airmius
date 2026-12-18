@@ -153,12 +153,31 @@ class BankCsvMapper
             }
         }
 
+        $closingBalance = null;
+        $balNodes = $xml->xpath('//*[local-name()="Stmt"]/*[local-name()="Bal"]') ?: [];
+        foreach ($balNodes as $bal) {
+            $code = strtoupper(trim((string) (($bal->xpath('./*[local-name()="Tp"]/*[local-name()="CdOrPrtry"]/*[local-name()="Cd"]') ?: [])[0] ?? '')));
+            if ($code === 'CLBD' || $closingBalance === null) {
+                $balAmt = ($bal->xpath('./*[local-name()="Amt"]') ?: [])[0] ?? null;
+                if ($balAmt) {
+                    $ind = strtoupper(trim((string) (($bal->xpath('./*[local-name()="CdtDbtInd"]') ?: [])[0] ?? 'CRDT')));
+                    $val = (float) str_replace(',', '.', trim((string) $balAmt));
+                    $closingBalance = [
+                        'amount' => $ind === 'DBIT' ? -$val : $val,
+                        'currency' => strtoupper(trim((string) ($balAmt['Ccy'] ?? 'EUR'))) ?: 'EUR',
+                        'date' => trim((string) (($bal->xpath('./*[local-name()="Dt"]/*[local-name()="Dt" or local-name()="DtTm"]') ?: [])[0] ?? '')) ?: null,
+                    ];
+                }
+            }
+        }
+
         return [
             'format' => 'camt053',
             'columns' => [],
             'mapping' => [],
             'needs_mapping' => false,
             'rows' => $rows,
+            'statement_balance' => $closingBalance,
         ];
     }
 
@@ -248,12 +267,24 @@ class BankCsvMapper
             ];
         }
 
+        $closingBalance = null;
+        if (preg_match('/^:62[FM]:([CD])(\d{6})([A-Z]{3})([0-9,]+)/m', $content, $bm)) {
+            $yy = (int) substr($bm[2], 0, 2);
+            $val = (float) str_replace(',', '.', $bm[4]);
+            $closingBalance = [
+                'amount' => $bm[1] === 'D' ? -$val : $val,
+                'currency' => $bm[3],
+                'date' => sprintf('%04d-%s-%s', $yy >= 70 ? 1900 + $yy : 2000 + $yy, substr($bm[2], 2, 2), substr($bm[2], 4, 2)),
+            ];
+        }
+
         return [
             'format' => 'mt940',
             'columns' => [],
             'mapping' => [],
             'needs_mapping' => false,
             'rows' => $rows,
+            'statement_balance' => $closingBalance,
         ];
     }
 
@@ -380,6 +411,7 @@ class BankCsvMapper
             'mapping' => $suggested,
             'needs_mapping' => $needsMapping,
             'rows' => $rows,
+            'statement_balance' => null,
         ];
     }
 

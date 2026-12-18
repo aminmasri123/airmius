@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Club;
+use App\Models\ClubBankReconciliationRule;
 use App\Models\ClubFinanceEntry;
 use App\Models\BankTransaction;
 use App\Models\Invoice;
@@ -82,10 +83,12 @@ class ClubMembershipBankReconciliationService
             ->get();
 
         $purpose = strtoupper((string) ($transaction['purpose'] ?? ''));
+        $normalizedPurpose = $this->normalizeToken($purpose);
         $amount = round((float) $transaction['amount'], 2);
+        $amountCents = (int) round($amount * 100);
 
-        $numberMatch = $openInvoices->first(fn (Invoice $invoice) => str_contains($purpose, strtoupper($invoice->number))
-            && $invoice->outstandingCents() === (int) round($amount * 100));
+        $numberMatch = $openInvoices->first(fn (Invoice $invoice) => $this->purposeContainsInvoiceNumber($purpose, $normalizedPurpose, $invoice->number)
+            && $invoice->outstandingCents() === $amountCents);
 
         if ($numberMatch) {
             return [
@@ -96,8 +99,14 @@ class ClubMembershipBankReconciliationService
             ];
         }
 
+        // Member number matching (e.g. M-42 or 1042 in payment reference)
+        $memberNumberMatch = $this->matchByMemberNumber($club, $openInvoices, $purpose, $normalizedPurpose, $amountCents);
+        if ($memberNumberMatch !== null) {
+            return $memberNumberMatch;
+        }
+
         $sameAmountInvoices = $openInvoices
-            ->filter(fn (Invoice $invoice) => $invoice->outstandingCents() === (int) round($amount * 100))
+            ->filter(fn (Invoice $invoice) => $invoice->outstandingCents() === $amountCents)
             ->values();
 
         if ($sameAmountInvoices->count() === 1) {
@@ -124,6 +133,16 @@ class ClubMembershipBankReconciliationService
                     'reason' => 'Betrag stimmt, Name wirkt passend.',
                 ];
             }
+
+            // Family / Guardian matching: parent paying for minor child
+            if ($this->guardianMatchesDebtor($invoice->user_id, $transaction['debtor_name'] ?? '')) {
+                return [
+                    'invoice' => $invoice,
+                    'status' => 'suggested',
+                    'confidence' => 85,
+                    'reason' => 'Betrag stimmt, Zahler ist zugeordneter Erziehungsberechtigter.',
+                ];
+            }
         }
 
         return [
@@ -134,11 +153,207 @@ class ClubMembershipBankReconciliationService
         ];
     }
 
+    private function normalizeToken(?string $value): string
+    {
+        return strtoupper(preg_replace('/[^A-Z0-9]+/i', '', (string) $value) ?? '');
+    }
+
+    private function purposeContainsInvoiceNumber(string $purposeUpper, string $normalizedPurpose, ?string $invoiceNumber): bool
+    {
+        if (! $invoiceNumber) {
+            return false;
+        }
+        $invUpper = strtoupper($invoiceNumber);
+        if (str_contains($purposeUpper, $invUpper)) {
+            return true;
+        }
+        $invNorm = $this->normalizeToken($invoiceNumber);
+
+        return strlen($invNorm) >= 5 && str_contains($normalizedPurpose, $invNorm);
+    }
+
+    private function matchByMemberNumber(Club $club, $openInvoices, string $purposeUpper, string $normalizedPurpose, int $amountCents): ?array
+    {
+        if ($purposeUpper === '' || $openInvoices->isEmpty()) {
+            return null;
+        }
+
+        $memberships = DB::table('club_user')
+            ->where('club_id', $club->id)
+            ->whereNotNull('member_number')
+            ->where('member_number', '!=', '')
+            ->get(['user_id', 'member_number']);
+
+        foreach ($memberships as $membership) {
+            $num = strtoupper(trim((string) $membership->member_number));
+            $numNorm = $this->normalizeToken($num);
+            if (strlen($numNorm) < 2) {
+                continue;
+            }
+            $matched = (bool) preg_match('/(^|[^A-Z0-9])'.preg_quote($num, '/').'([^A-Z0-9]|$)/', $purposeUpper);
+            if (! $matched) {
+                continue;
+            }
+
+            $userInvoices = $openInvoices->where('user_id', $membership->user_id)->values();
+            if ($userInvoices->isEmpty()) {
+                continue;
+            }
+
+            $exact = $userInvoices->first(fn (Invoice $inv) => $inv->outstandingCents() === $amountCents);
+            if ($exact) {
+                return [
+                    'invoice' => $exact,
+                    'status' => 'suggested',
+                    'confidence' => 92,
+                    'reason' => "Mitgliedsnummer {$num} und Betrag stimmen mit offener Rechnung {$exact->number} überein.",
+                ];
+            }
+
+            $oldest = $userInvoices->sortBy('due_date')->first();
+
+            return [
+                'invoice' => $oldest,
+                'status' => 'suggested',
+                'confidence' => 80,
+                'reason' => "Mitgliedsnummer {$num} erkannt – älteste offene Rechnung {$oldest->number} vorgeschlagen.",
+            ];
+        }
+
+        return null;
+    }
+
+    private function guardianMatchesDebtor(?int $childUserId, string $debtorName): bool
+    {
+        if (! $childUserId || trim($debtorName) === '' || ! Schema::hasTable('guardian_child_relationships')) {
+            return false;
+        }
+
+        $guardianIds = DB::table('guardian_child_relationships')
+            ->where('child_user_id', $childUserId)
+            ->pluck('guardian_user_id');
+
+        if ($guardianIds->isEmpty()) {
+            return false;
+        }
+
+        $guardianNames = User::query()->whereIn('id', $guardianIds)->pluck('name');
+        foreach ($guardianNames as $name) {
+            if ($this->nameLooksSimilar($name, $debtorName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function matchLearnedRule(Club $club, array $transaction): ?array
+    {
+        if (! Schema::hasTable('club_bank_reconciliation_rules')) {
+            return null;
+        }
+
+        $amount = (float) ($transaction['amount'] ?? 0);
+        $dir = $amount < 0 ? 'expense' : 'income';
+        $rules = ClubBankReconciliationRule::query()
+            ->where('club_id', $club->id)
+            ->whereIn('direction', ['both', $dir])
+            ->orderByDesc('hits_count')
+            ->get();
+
+        $iban = strtoupper((string) ($transaction['debtor_iban'] ?? ''));
+        $name = mb_strtolower((string) ($transaction['debtor_name'] ?? ''));
+        $purpose = mb_strtolower((string) ($transaction['purpose'] ?? ''));
+
+        foreach ($rules as $rule) {
+            $needle = mb_strtolower(trim((string) $rule->match_value));
+            if ($needle === '') {
+                continue;
+            }
+            $hit = match ($rule->match_field) {
+                'debtor_iban' => $iban !== '' && $iban === strtoupper($needle),
+                'debtor_name' => $name !== '' && str_contains($name, $needle),
+                'purpose_keyword' => $purpose !== '' && str_contains($purpose, $needle),
+                default => false,
+            };
+            if ($hit) {
+                return [
+                    'invoice' => null,
+                    'status' => 'suggested',
+                    'confidence' => 88,
+                    'reason' => "Gelernte Regel: {$rule->category}".($rule->tax_sphere ? " ({$rule->tax_sphere})" : ''),
+                    'suggested_action' => $rule->action,
+                    'rule_id' => $rule->id,
+                    'suggested_category' => $rule->category,
+                    'suggested_tax_sphere' => $rule->tax_sphere,
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    public function matchDonation(array $transaction): ?array
+    {
+        if ((float) ($transaction['amount'] ?? 0) <= 0) {
+            return null;
+        }
+        $purpose = (string) ($transaction['purpose'] ?? '');
+        if (! preg_match('/\b(spende|spenden|donation|f(ö|oe)rderspende|schenkung|zuwendung)\b/i', $purpose)) {
+            return null;
+        }
+
+        return [
+            'invoice' => null,
+            'status' => 'suggested',
+            'confidence' => 90,
+            'reason' => 'Spende im Verwendungszweck erkannt – als Spende (Ideeller Bereich) verbuchen.',
+            'suggested_action' => 'donation',
+            'suggested_category' => 'Spende',
+            'suggested_tax_sphere' => 'ideell',
+        ];
+    }
+
+    public function matchSepaBatch(Club $club, array $transaction): ?array
+    {
+        if ((float) ($transaction['amount'] ?? 0) <= 0 || ! Schema::hasTable('sepa_batches')) {
+            return null;
+        }
+        $amount = round((float) $transaction['amount'], 2);
+        $batch = DB::table('sepa_batches')
+            ->where('club_id', $club->id)
+            ->whereIn('status', ['generated', 'submitted', 'pending'])
+            ->whereRaw('ROUND(total_amount, 2) = ?', [$amount])
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $batch) {
+            return null;
+        }
+
+        return [
+            'invoice' => null,
+            'status' => 'suggested',
+            'confidence' => 95,
+            'reason' => "SEPA-Sammler #{$batch->id} mit passendem Gesamtbetrag erkannt.",
+            'suggested_action' => 'sepa_batch',
+            'sepa_batch_id' => $batch->id,
+        ];
+    }
+
     public function matchTransaction(Club $club, array $transaction): array
     {
         $amount = round((float) ($transaction['amount'] ?? 0), 2);
         if ($amount < 0) {
-            return $this->matchNegativeTransaction($club, $transaction);
+            $negative = $this->matchNegativeTransaction($club, $transaction);
+            if ($negative['invoice'] !== null) {
+                return $negative;
+            }
+            if ($rule = $this->matchLearnedRule($club, $transaction)) {
+                return $rule;
+            }
+
+            return $negative;
         }
 
         $preview = $this->previewAllocations($club, $transaction);
@@ -152,7 +367,24 @@ class ClubMembershipBankReconciliationService
             ];
         }
 
-        return $this->matchInvoice($club, $transaction);
+        $single = $this->matchInvoice($club, $transaction);
+        if ($single['invoice'] !== null) {
+            return $single;
+        }
+
+        if ($sepa = $this->matchSepaBatch($club, $transaction)) {
+            return $sepa;
+        }
+
+        if ($donation = $this->matchDonation($transaction)) {
+            return $donation;
+        }
+
+        if ($rule = $this->matchLearnedRule($club, $transaction)) {
+            return $rule;
+        }
+
+        return $single;
     }
 
     private function matchNegativeTransaction(Club $club, array $transaction): array
@@ -326,8 +558,9 @@ class ClubMembershipBankReconciliationService
 
             $amount = abs((float) $bankTransaction->amount);
             $type = (float) $bankTransaction->amount < 0 ? 'expense' : 'income';
+            $taxSphere = trim((string) ($data['tax_sphere'] ?? ''));
 
-            $entry = ClubFinanceEntry::query()->create([
+            $entryAttrs = [
                 'club_id' => $bankTransaction->club_id,
                 'club_money_account_id' => $bankTransaction->club_money_account_id,
                 'type' => $data['type'] ?? $type,
@@ -337,12 +570,46 @@ class ClubMembershipBankReconciliationService
                 'booked_at' => $bankTransaction->booking_date?->toDateString() ?? now()->toDateString(),
                 'notes' => trim((string) ($data['notes'] ?? ($bankTransaction->purpose ?? ''))),
                 'created_by' => ($actor ?? request()->user())?->id,
-            ]);
+            ];
+            if ($taxSphere !== '' && Schema::hasColumn('club_finance_entries', 'tax_sphere')) {
+                $entryAttrs['tax_sphere'] = $taxSphere;
+            }
+            $entry = ClubFinanceEntry::query()->create($entryAttrs);
+
+            // Optionally learn a reusable rule for future imports
+            if (! empty($data['save_rule']) && Schema::hasTable('club_bank_reconciliation_rules')) {
+                $matchField = $bankTransaction->debtor_iban ? 'debtor_iban' : 'debtor_name';
+                $matchValue = $bankTransaction->debtor_iban ?: $bankTransaction->debtor_name;
+                if (filled($matchValue)) {
+                    ClubBankReconciliationRule::query()->updateOrCreate(
+                        [
+                            'club_id' => $bankTransaction->club_id,
+                            'match_field' => $matchField,
+                            'match_value' => $matchValue,
+                            'direction' => $entry->type,
+                        ],
+                        [
+                            'action' => 'finance_entry',
+                            'category' => $entry->category,
+                            'tax_sphere' => $taxSphere ?: null,
+                            'title_template' => $entry->title,
+                            'created_by' => ($actor ?? request()->user())?->id,
+                        ]
+                    );
+                }
+            }
+
+            $rawData = is_array($bankTransaction->raw_data) ? $bankTransaction->raw_data : [];
+            if ($taxSphere !== '') {
+                $rawData['tax_sphere'] = $taxSphere;
+            }
+            $rawData['finance_category'] = $entry->category;
 
             $update = [
                 'status' => 'matched',
                 'match_confidence' => 100,
-                'match_reason' => 'Als Finanzbuchung ('.($entry->type === 'expense' ? 'Ausgabe' : 'Einnahme').') verbucht.',
+                'match_reason' => 'Als Finanzbuchung ('.($entry->type === 'expense' ? 'Ausgabe' : 'Einnahme').($taxSphere ? ' · '.$taxSphere : '').') verbucht.',
+                'raw_data' => $rawData,
             ];
             if (Schema::hasColumn('bank_transactions', 'finance_entry_id')) {
                 $update['finance_entry_id'] = $entry->id;
@@ -351,6 +618,63 @@ class ClubMembershipBankReconciliationService
 
             return $entry;
         });
+    }
+
+    public function settleSepaBatch(BankTransaction $bankTransaction, int $sepaBatchId, ?User $actor = null): array
+    {
+        return DB::transaction(function () use ($bankTransaction, $sepaBatchId, $actor) {
+            $bankTransaction = BankTransaction::query()
+                ->where('club_id', $bankTransaction->club_id)
+                ->lockForUpdate()
+                ->findOrFail($bankTransaction->id);
+
+            abort_if($bankTransaction->status === 'matched', 422, __('organization.club.bank_transaction_already_booked'));
+            abort_if(! Schema::hasTable('sepa_batches') || ! Schema::hasTable('sepa_batch_items'), 503, 'SEPA-Sammler sind nicht verfügbar.');
+
+            $batch = DB::table('sepa_batches')
+                ->where('club_id', $bankTransaction->club_id)
+                ->where('id', $sepaBatchId)
+                ->first();
+            abort_unless($batch, 404, 'SEPA-Sammler nicht gefunden.');
+
+            $items = DB::table('sepa_batch_items')
+                ->where('sepa_batch_id', $sepaBatchId)
+                ->whereNotNull('invoice_id')
+                ->get();
+            abort_if($items->isEmpty(), 422, 'SEPA-Sammler enthält keine Rechnungen.');
+
+            $allocations = $items->map(fn ($item) => [
+                'invoice_id' => (int) $item->invoice_id,
+                'amount' => (float) $item->amount,
+            ])->all();
+
+            $result = $this->allocateExistingTransaction($bankTransaction, $allocations, null, $actor);
+
+            DB::table('sepa_batches')
+                ->where('id', $sepaBatchId)
+                ->update(['status' => 'settled', 'updated_at' => now()]);
+
+            return $result;
+        });
+    }
+
+    public function donationReceiptData(BankTransaction $bankTransaction): array
+    {
+        $club = $bankTransaction->club;
+        $entry = $bankTransaction->financeEntry;
+
+        return [
+            'receipt_number' => 'SP-'.$club->id.'-'.$bankTransaction->id,
+            'issued_at' => now()->toDateString(),
+            'club_name' => $club->name,
+            'club_city' => $club->city,
+            'donor_name' => $bankTransaction->debtor_name ?: 'Spender/in',
+            'amount' => abs((float) $bankTransaction->amount),
+            'currency' => $bankTransaction->currency ?: 'EUR',
+            'booking_date' => $bankTransaction->booking_date?->toDateString(),
+            'purpose' => $bankTransaction->purpose ?: ($entry?->title ?? 'Spende'),
+            'category' => $entry?->category ?? 'Spende',
+        ];
     }
 
     public function bookChargeback(BankTransaction $bankTransaction, Invoice $invoice, float $feeAmount = 0.0, ?User $actor = null): array

@@ -2469,3 +2469,8 @@ Windows, Node.js, lokaler Arbeitsstand. `node --test tests/Frontend/navigationUx
 - **Nicht ausgeführt / Übersprungen:**
   - `php artisan test` Feature-Tests: Standard-`php.ini` der WinGet-PHP-Installation hat `extension=mbstring` / `pdo_sqlite` nicht global aktiviert (Subprozess von `artisan test` übernimmt `-d`-Flags nicht). Empfohlen: in `php.ini` aktivieren und `php artisan test tests/Feature/ClubMembershipImportFlowTest.php` + Migration `php artisan migrate` ausführen.
   - `flutter test` / `npm run build`: nicht ausgeführt in diesem Lauf.
+
+## 2026-12-18 – Bankabgleich 2.1 (Profi-Ausbau)
+- **Syntax-Checks (`php -l`):** `ClubBankReconciliationRule.php`, `2026_12_18_000002_create_club_bank_reconciliation_rules_table.php`, `BankCsvMapper.php`, `ClubMembershipBankReconciliationService.php`, `ClubMembershipController.php`, `Api/V1/ClubController.php` → **OK (0 Fehler)**.
+- **Unit-Tests:** Alle 4 Tests in `ClubMembershipBankReconciliationServiceTest.php` bestanden.
+- **Übersprungen:** `php artisan test` (Feature-Tests), `npm run build`, `flutter test` (wie im vorherigen Lauf wegen lokaler PHP-`php.ini`-Konfiguration). Vor Deployment: `php artisan migrate` ausführen.

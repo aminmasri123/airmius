@@ -2187,6 +2187,109 @@ class _ClubMembershipManagementScreenState
     }
   }
 
+  Future<void> _openBankEntryActions(
+    ClubSummary club,
+    _BankEntry entry,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                entry.title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(entry.detail),
+            ),
+            const Divider(height: 1),
+            if (entry.status != 'matched' && entry.status != 'ignored') ...[
+              ListTile(
+                leading: const Icon(Icons.volunteer_activism_outlined),
+                title: const Text('Als Spende verbuchen (Ideeller Bereich)'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _bookBankTransactionAsFinanceEntry(
+                    club,
+                    entry.id,
+                    type: 'income',
+                    category: 'Spende',
+                    title: 'Spende ${entry.title}',
+                    notes: entry.detail,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: const Text('Als Finanzbuchung erfassen'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _bookBankTransactionAsFinanceEntry(
+                    club,
+                    entry.id,
+                    type: entry.detail.contains('-') ? 'expense' : 'income',
+                    category: entry.detail.contains('-')
+                        ? 'Sonstige Ausgaben'
+                        : 'Sonstige Einnahmen',
+                    title: entry.title,
+                    notes: entry.detail,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.visibility_off_outlined),
+                title: const Text('Ignorieren (nicht beitragsrelevant)'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _ignoreBankTransaction(club, entry.id);
+                },
+              ),
+            ],
+            if (entry.status == 'matched' || entry.status == 'ignored')
+              ListTile(
+                leading: const Icon(Icons.undo_rounded),
+                title: const Text('Zuordnung stornieren'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final ctrl = TextEditingController();
+                  final reason = await showDialog<String>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Zuordnung stornieren'),
+                      content: TextField(
+                        controller: ctrl,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Pflichtgrund (mind. 3 Zeichen)',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx),
+                          child: const Text('Abbrechen'),
+                        ),
+                        FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(dCtx, ctrl.text.trim()),
+                          child: const Text('Stornieren'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (reason != null && reason.length >= 3) {
+                    await _reverseBankTransaction(club, entry.id, reason);
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _postBankReconciliationAction(
     ClubSummary club,
     String path,
@@ -2222,6 +2325,109 @@ class _ClubMembershipManagementScreenState
     } catch (error) {
       if (mounted && club.id == _selectedClubId) _toast(_errorText(error));
     }
+  }
+
+  Future<void> _openBankEntryActions(
+    ClubSummary club,
+    _BankEntry entry,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                entry.title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(entry.detail),
+            ),
+            const Divider(height: 1),
+            if (entry.status != 'matched' && entry.status != 'ignored') ...[
+              ListTile(
+                leading: const Icon(Icons.volunteer_activism_outlined),
+                title: const Text('Als Spende verbuchen (Ideeller Bereich)'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _bookBankTransactionAsFinanceEntry(
+                    club,
+                    entry.id,
+                    type: 'income',
+                    category: 'Spende',
+                    title: 'Spende ${entry.title}',
+                    notes: entry.detail,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: const Text('Als Finanzbuchung erfassen'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _bookBankTransactionAsFinanceEntry(
+                    club,
+                    entry.id,
+                    type: entry.detail.contains('-') ? 'expense' : 'income',
+                    category: entry.detail.contains('-')
+                        ? 'Sonstige Ausgaben'
+                        : 'Sonstige Einnahmen',
+                    title: entry.title,
+                    notes: entry.detail,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.visibility_off_outlined),
+                title: const Text('Ignorieren (nicht beitragsrelevant)'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _ignoreBankTransaction(club, entry.id);
+                },
+              ),
+            ],
+            if (entry.status == 'matched' || entry.status == 'ignored')
+              ListTile(
+                leading: const Icon(Icons.undo_rounded),
+                title: const Text('Zuordnung stornieren'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final ctrl = TextEditingController();
+                  final reason = await showDialog<String>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Zuordnung stornieren'),
+                      content: TextField(
+                        controller: ctrl,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Pflichtgrund (mind. 3 Zeichen)',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx),
+                          child: const Text('Abbrechen'),
+                        ),
+                        FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(dCtx, ctrl.text.trim()),
+                          child: const Text('Stornieren'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (reason != null && reason.length >= 3) {
+                    await _reverseBankTransaction(club, entry.id, reason);
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _bulkConfirmBankTransactions(ClubSummary club) =>
@@ -9901,23 +10107,41 @@ class _ClubMembershipManagementScreenState
                           Eyebrow(t('membership.bankReconciliation')),
                           const SizedBox(height: 10),
                           for (final entry in bankEntries)
-                            _BankLine(
-                              entry: entry,
-                              onConfirm:
-                                  entry.status != 'matched' &&
-                                      entry.invoiceId > 0
-                                  ? () => _runManagementAction(
-                                      () => AirmiusServicesScope.of(context)
-                                          .repositories
-                                          .clubs
-                                          .confirmClubBankTransaction(
-                                            club.id,
-                                            entry.id,
-                                          ),
-                                      success: t('membership.bankBooked'),
-                                    )
-                                  : null,
+                            InkWell(
+                              onLongPress: () =>
+                                  _openBankEntryActions(club, entry),
+                              onTap: () => _openBankEntryActions(club, entry),
+                              child: _BankLine(
+                                entry: entry,
+                                onConfirm:
+                                    entry.status != 'matched' &&
+                                        entry.invoiceId > 0
+                                    ? () => _runManagementAction(
+                                        () => AirmiusServicesScope.of(context)
+                                            .repositories
+                                            .clubs
+                                            .confirmClubBankTransaction(
+                                              club.id,
+                                              entry.id,
+                                            ),
+                                        success: t('membership.bankBooked'),
+                                      )
+                                    : null,
+                              ),
                             ),
+                          if (bankEntries.any(
+                            (e) => e.status == 'suggested' && e.invoiceId > 0,
+                          )) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _bulkConfirmBankTransactions(club),
+                              icon: const Icon(Icons.done_all_rounded, size: 18),
+                              label: const Text(
+                                'Alle eindeutigen Treffer bestätigen',
+                              ),
+                            ),
+                          ],
                           if (bankEntries.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 10),

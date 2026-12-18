@@ -2858,6 +2858,7 @@ class ClubMembershipController extends Controller
         return [
             'file_name' => $data['file']->getClientOriginalName(),
             'format' => $parsed['format'] ?? 'csv',
+            'statement_balance' => $parsed['statement_balance'] ?? null,
             'can_import' => $stats['importable'] > 0,
             'columns' => $parsed['columns'],
             'mapping' => $parsed['mapping'],
@@ -2956,11 +2957,56 @@ class ClubMembershipController extends Controller
             'category' => ['required', 'string', 'max:120'],
             'title' => ['required', 'string', 'max:180'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'tax_sphere' => ['nullable', Rule::in(['ideell', 'zweckbetrieb', 'wirtschaftlich', 'vermoegensverwaltung'])],
+            'save_rule' => ['nullable', 'boolean'],
         ]);
 
         app(ClubMembershipBankReconciliationService::class)->bookAsFinanceEntry($bankTransaction, $data, $request->user());
 
         return back()->with('success', 'Bankumsatz als Finanzbuchung verbucht.');
+    }
+
+    public function settleBankTransactionSepaBatch(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'sepa_batch_id' => ['required', 'integer'],
+        ]);
+
+        app(ClubMembershipBankReconciliationService::class)->settleSepaBatch(
+            $bankTransaction,
+            (int) $data['sepa_batch_id'],
+            $request->user()
+        );
+
+        return back()->with('success', 'SEPA-Sammler aufgelöst und alle enthaltenen Rechnungen verbucht.');
+    }
+
+    public function downloadBankTransactionDonationReceipt(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_VIEW), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+        abort_if((float) $bankTransaction->amount <= 0, 422, 'Spendenbescheinigung nur für positive Eingänge möglich.');
+
+        $receipt = app(ClubMembershipBankReconciliationService::class)->donationReceiptData($bankTransaction);
+        $amountFormatted = number_format($receipt['amount'], 2, ',', '.').' '.$receipt['currency'];
+
+        $html = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Zuwendungsbestätigung '.e($receipt['receipt_number']).'</title>'
+            .'<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:40px auto;padding:24px;color:#111;line-height:1.5}h1{font-size:20px;margin-bottom:4px}.box{border:1px solid #d1d5db;border-radius:10px;padding:16px;margin:16px 0}.meta{color:#4b5563;font-size:13px}@media print{.no-print{display:none}}</style></head><body>'
+            .'<button class="no-print" onclick="window.print()" style="float:right;padding:8px 14px;cursor:pointer">Drucken / Als PDF speichern</button>'
+            .'<h1>Zuwendungsbestätigung (Spendenbescheinigung)</h1>'
+            .'<p class="meta">Belegnummer: '.e($receipt['receipt_number']).' · Ausstellungsdatum: '.e($receipt['issued_at']).'</p>'
+            .'<div class="box"><strong>Aussteller (Verein):</strong><br>'.e($receipt['club_name']).($receipt['club_city'] ? ', '.e($receipt['club_city']) : '').'</div>'
+            .'<div class="box"><strong>Spender/in:</strong> '.e($receipt['donor_name']).'<br>'
+            .'<strong>Betrag:</strong> '.e($amountFormatted).'<br>'
+            .'<strong>Tag der Zuwendung:</strong> '.e($receipt['booking_date'] ?? '-').'<br>'
+            .'<strong>Verwendungszweck:</strong> '.e($receipt['purpose']).'</div>'
+            .'<p class="meta">Es wird bestätigt, dass die Zuwendung nur zur Förderung steuerbegünstigter Zwecke im Sinne der Satzung verwendet wird. Hinweis: Bitte steuerliche Gemeinnützigkeitsdaten (Freistellungsbescheid) vor Versand prüfen.</p>'
+            .'</body></html>';
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 
     public function bookBankTransactionChargeback(Request $request, BankTransaction $bankTransaction)

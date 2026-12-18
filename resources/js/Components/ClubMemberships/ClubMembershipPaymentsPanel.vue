@@ -39,6 +39,8 @@ const overpaymentTitle = ref('')
 const financeCategory = ref('Sonstige Ausgaben')
 const financeTitle = ref('')
 const financeNotes = ref('')
+const financeTaxSphere = ref('ideell')
+const financeSaveRule = ref(true)
 
 // Chargeback modal state
 const chargebackInvoiceId = ref('')
@@ -143,12 +145,14 @@ const submitAllocation = () => {
     )
 }
 
-const openFinanceDialog = (tx) => {
+const openFinanceDialog = (tx, presetDonation = false) => {
     activeTx.value = tx
     const isExpense = Number(tx.amount) < 0
-    financeCategory.value = isExpense ? 'Sonstige Ausgaben' : 'Sonstige Einnahmen'
-    financeTitle.value = tx.debtor_name || tx.purpose || 'Bankumsatz'
+    financeCategory.value = presetDonation ? 'Spende' : (isExpense ? 'Sonstige Ausgaben' : 'Sonstige Einnahmen')
+    financeTitle.value = presetDonation ? `Spende ${tx.debtor_name || ''}`.trim() : (tx.debtor_name || tx.purpose || 'Bankumsatz')
     financeNotes.value = tx.purpose || ''
+    financeTaxSphere.value = 'ideell'
+    financeSaveRule.value = !presetDonation
     activeDialog.value = 'finance'
 }
 
@@ -162,6 +166,8 @@ const submitFinanceEntry = () => {
             category: financeCategory.value,
             title: financeTitle.value,
             notes: financeNotes.value,
+            tax_sphere: financeTaxSphere.value,
+            save_rule: financeSaveRule.value,
         },
         {
             preserveScroll: true,
@@ -169,6 +175,18 @@ const submitFinanceEntry = () => {
             onFinish: () => { busy.value = false },
         }
     )
+}
+
+const isDonationCandidate = (tx) => {
+    if (Number(tx.amount) <= 0) return false
+    const text = `${tx.purpose || ''} ${tx.match_reason || ''}`.toLowerCase()
+    return /spende|donation|schenkung|zuwendung/.test(text)
+}
+
+const isBookedDonation = (tx) => {
+    if (tx.status !== 'matched' || Number(tx.amount) <= 0) return false
+    const text = `${tx.match_reason || ''} ${tx.purpose || ''} ${tx.raw_data?.finance_category || ''}`.toLowerCase()
+    return /spende|donation|schenkung|zuwendung/.test(text)
 }
 
 const openChargebackDialog = (tx) => {
@@ -375,6 +393,15 @@ const submitReverse = () => {
                                     {{ tAuto('Rücklastschrift') }}
                                 </button>
                                 <button
+                                    v-if="(transaction.status === 'unmatched' || transaction.status === 'suggested') && isDonationCandidate(transaction)"
+                                    type="button"
+                                    class="rounded border border-air-green/40 bg-air-green/10 px-2 py-1 text-xs font-semibold text-readable-emerald"
+                                    :disabled="busy"
+                                    @click="openFinanceDialog(transaction, true)"
+                                >
+                                    {{ tAuto('Als Spende buchen') }}
+                                </button>
+                                <button
                                     v-if="transaction.status === 'unmatched' || transaction.status === 'suggested'"
                                     type="button"
                                     class="rounded border border-border px-2 py-1 text-xs text-secondary hover:text-primary"
@@ -383,6 +410,15 @@ const submitReverse = () => {
                                 >
                                     {{ Number(transaction.amount) < 0 ? tAuto('Als Ausgabe') : tAuto('Als Einnahme') }}
                                 </button>
+                                <a
+                                    v-if="isBookedDonation(transaction)"
+                                    :href="route('auth.club-memberships.bank-transactions.donation-receipt', transaction.id)"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="rounded border border-air-blue/40 px-2 py-1 text-xs text-readable-accent"
+                                >
+                                    {{ tAuto('Spendenquittung') }}
+                                </a>
                                 <button
                                     v-if="transaction.status === 'unmatched' || transaction.status === 'suggested'"
                                     type="button"
@@ -455,7 +491,20 @@ const submitReverse = () => {
                 <div class="mt-4 space-y-3">
                     <input v-model="financeCategory" type="text" :placeholder="tAuto('Kategorie (z. B. Hallenmiete, Spende)')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                     <input v-model="financeTitle" type="text" :placeholder="tAuto('Titel')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                    <label class="block text-xs text-secondary">
+                        {{ tAuto('Steuersphäre (DATEV / Gemeinnützigkeit)') }}
+                        <select v-model="financeTaxSphere" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                            <option value="ideell">{{ tAuto('Ideeller Bereich (Beiträge, Spenden)') }}</option>
+                            <option value="zweckbetrieb">{{ tAuto('Zweckbetrieb (Sportbetrieb, Startgelder)') }}</option>
+                            <option value="wirtschaftlich">{{ tAuto('Wirtschaftlicher Geschäftsbetrieb (Sponsoring, Verkauf)') }}</option>
+                            <option value="vermoegensverwaltung">{{ tAuto('Vermögensverwaltung (Zinsen, Miete)') }}</option>
+                        </select>
+                    </label>
                     <textarea v-model="financeNotes" rows="2" :placeholder="tAuto('Notiz')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
+                    <label class="flex items-center gap-2 text-xs text-secondary">
+                        <input v-model="financeSaveRule" type="checkbox" class="rounded border-border">
+                        {{ tAuto('Zuordnungsregel für diesen Zahler/IBAN künftig merken') }}
+                    </label>
                 </div>
                 <div class="mt-5 flex justify-end gap-2">
                     <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">{{ tAuto('Abbrechen') }}</button>

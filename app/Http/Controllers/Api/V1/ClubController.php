@@ -2082,6 +2082,25 @@ class ClubController extends Controller
         return $this->membershipManagementResponse($request, $club, 'Bankumsatz als Finanzbuchung verbucht.');
     }
 
+    public function settleBankTransactionSepaBatch(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->settleBankTransactionSepaBatch($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, 'SEPA-Sammler aufgelöst.');
+    }
+
+    public function downloadBankTransactionDonationReceipt(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+
+        return app(WebClubMembershipController::class)->downloadBankTransactionDonationReceipt($request, $bankTransaction);
+    }
+
     public function bookBankTransactionChargeback(Request $request, Club $club, BankTransaction $bankTransaction)
     {
         $this->authorizeVisible($request, $club);
