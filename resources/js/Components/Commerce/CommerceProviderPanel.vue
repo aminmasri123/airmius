@@ -1,4 +1,6 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
+
 defineProps({
     providerProfile: { type: Object, default: null },
     providerProfileForm: { type: Object, required: true },
@@ -78,7 +80,9 @@ const emit = defineEmits([
                         <h3 class="font-semibold text-primary">Sitzadresse</h3>
                         <p class="mt-1 text-xs text-secondary">Diese Adresse nutzt du als Anbieteradresse. Öffentlich wird sie nur mit aktivierter Sichtbarkeit.</p>
                         <div class="mt-3 grid gap-3 md:grid-cols-6">
-                            <input v-model="providerProfileForm.legal_country" class="rounded-lg border-border bg-inputBg text-sm text-primary md:col-span-1" placeholder="DE" maxlength="2">
+                            <div class="md:col-span-2">
+                                <CountrySelect v-model="providerProfileForm.legal_country" label="Land" />
+                            </div>
                             <input v-model="providerProfileForm.legal_postal_code" class="rounded-lg border-border bg-inputBg text-sm text-primary md:col-span-2" placeholder="PLZ">
                             <input v-model="providerProfileForm.legal_city" class="rounded-lg border-border bg-inputBg text-sm text-primary md:col-span-3" placeholder="Stadt">
                             <input v-model="providerProfileForm.legal_street" class="rounded-lg border-border bg-inputBg text-sm text-primary md:col-span-4" placeholder="Straße">
@@ -124,7 +128,7 @@ const emit = defineEmits([
                                 <option value="warehouse">Lager</option>
                                 <option value="partner">Partnerstandort</option>
                             </select>
-                            <input v-model="providerLocationForm.country" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="DE" maxlength="2">
+                            <CountrySelect v-model="providerLocationForm.country" label="Land" />
                         </div>
                         <div class="grid gap-3 sm:grid-cols-2">
                             <input v-model="providerLocationForm.postal_code" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="PLZ">

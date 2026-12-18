@@ -1,4 +1,5 @@
 <script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import SportSelect from '@/Components/UI/SportSelect.vue'
@@ -723,8 +724,8 @@ onMounted(() => {
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Land') }}</label>
-                            <input v-model="structureForm.country" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
+                            <span class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Land') }}</span>
+                            <CountrySelect v-model="structureForm.country" :label="tAuto('Land')" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Interne Hinweise') }}</label>

@@ -1,4 +1,6 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
+
 defineProps({
     payoutForm: { type: Object, required: true },
     payoutRequestForm: { type: Object, required: true },
@@ -23,7 +25,7 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                     <input v-model="payoutForm.iban" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.ui.iban_placeholder')" :placeholder="$t('commerce.ui.iban_placeholder')">
                     <input v-model="payoutForm.bic" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.ui.bic_placeholder')" :placeholder="$t('commerce.ui.bic_placeholder')">
                     <input v-model="payoutForm.tax_number" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.payout.ui.tax_number_optional')" :placeholder="$t('commerce.payout.ui.tax_number_optional')">
-                    <input v-model="payoutForm.country_code" required maxlength="2" pattern="[a-zA-Z]{2}" class="rounded-lg border-border bg-inputBg text-sm uppercase text-primary" :aria-label="$t('commerce.payout.ui.country_code')" :placeholder="$t('commerce.payout.ui.country_code')">
+                    <CountrySelect v-model="payoutForm.country_code" :label="$t('commerce.payout.ui.country_code')" required />
                     <select v-model="payoutForm.tax_status" required :aria-label="$t('commerce.payout.ui.tax_status')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                         <option value="">{{ $t('commerce.payout.ui.tax_status') }}</option>
                         <option value="taxable">{{ $t('commerce.payout.ui.taxable') }}</option>

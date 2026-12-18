@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import CountrySelect from '@/Components/CountrySelect.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 
 defineOptions({ layout: AppLayout })
@@ -56,7 +57,7 @@ function saveProduct() {
                 <h2>Anbieterprofil</h2>
                 <label>Anzeigename <input v-model="profile.display_name" required></label>
                 <label>Kontakt-E-Mail <input v-model="profile.support_email" type="email"></label>
-                <label>Land (Ländercode) <input v-model="profile.legal_country" required maxlength="2"></label>
+                <div><span>Land</span><CountrySelect v-model="profile.legal_country" label="Land" required /></div>
                 <p v-for="error in profile.errors" role="alert">{{ error }}</p>
                 <button :disabled="profile.processing">Anbieterprofil speichern</button>
             </form>
@@ -67,7 +68,7 @@ function saveProduct() {
                 <label>Name <input v-model="location.name" required></label>
                 <label>Ort <input v-model="location.city"></label>
                 <label>Straße <input v-model="location.street"></label>
-                <label>Land (Ländercode) <input v-model="location.country" required maxlength="2"></label>
+                <div><span>Land</span><CountrySelect v-model="location.country" label="Land" required /></div>
                 <p v-for="error in location.errors" role="alert">{{ error }}</p>
                 <button :disabled="location.processing">{{ editingLocation ? 'Abholort speichern' : 'Abholort hinzufügen' }}</button>
                 <button v-if="editingLocation" type="button" @click="editLocation(null)">Abbrechen</button>

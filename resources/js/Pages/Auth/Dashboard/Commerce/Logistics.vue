@@ -1,4 +1,5 @@
 <script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 defineOptions({ layout: AppLayout })
@@ -49,7 +50,7 @@ const save = () => form.transform(data => ({
                     <label>Standort auswählen<select v-model="row.commerce_warehouse_id" class="block w-full bg-inputBg" @change="selectWarehouse(row)"><option :value="null">Neuen Standort anlegen</option><option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }} ({{ warehouse.country_code }})</option></select></label>
                     <label>Name<input v-model="row.warehouse_name" required maxlength="120" class="block w-full bg-inputBg"></label>
                     <label>Standorttyp<select v-model="row.warehouse_type" class="block w-full bg-inputBg"><option value="warehouse">Lager</option><option value="branch">Filiale</option></select></label>
-                    <label>Standortland (z. B. DE)<input v-model="row.country_code" required pattern="[a-zA-Z]{2}" maxlength="2" class="block w-full bg-inputBg"></label>
+                    <div><span>Standortland</span><CountrySelect v-model="row.country_code" label="Standortland" required /></div>
                     <label>Lieferländer (z. B. DE, FR, AT)<input v-model="row.delivery" required class="block w-full bg-inputBg"></label>
                     <label>Artikel / Variante<select v-model="row.variant_key" class="block w-full bg-inputBg"><option v-if="!product.variants?.length" value="">Gesamter Artikel</option><option v-else disabled value="">Variante auswählen</option><option v-for="variant in product.variants" :key="variant.key" :value="variant.key">{{ variant.attributes.map(x => x.value).join(' / ') }} · {{ variant.sku }}</option></select></label>
                     <label>Physischer Bestand<input v-model.number="row.stock_quantity" type="number" required :min="row.reserved_quantity" class="block w-full bg-inputBg"><span class="text-sm text-secondary">Reserviert: {{ row.reserved_quantity }} · Verfügbar: {{ Math.max(0, row.stock_quantity - row.reserved_quantity) }}</span></label>
