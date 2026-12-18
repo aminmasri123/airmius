@@ -1,0 +1,1 @@
+import{q as a,c as r,M as o,e as n,t as i,F as c}from"./vendor-vue-D9P6F_SW.js";const l=["value"],m={__name:"ReportReasonOptions",setup(p){const t=["insult","bullying","hate","sexual","violence","threat","image_rights","spam","other"];return(s,_)=>(a(),r(c,null,o(t,e=>n("option",{key:e,value:e},i(s.$t(`chat.ui.report_reasons.${e}`)),9,l)),64))}};export{m as _};

@@ -1,5 +1,6 @@
 ﻿<script setup>
 import LearningCertificateLogoField from './LearningCertificateLogoField.vue'
+import SportSelect from '@/Components/UI/SportSelect.vue'
 import { ref } from 'vue'
 const certificateUploading = ref(false)
 defineProps({
@@ -7,6 +8,7 @@ defineProps({
     courseCategories: { type: Array, default: () => [] },
     levels: { type: Array, default: () => [] },
     uploadState: { type: Object, required: true },
+    sports: { type: Array, default: () => [] },
 })
 
 defineEmits(['updateCourse', 'uploadCourseCover'])
@@ -22,7 +24,7 @@ defineEmits(['updateCourse', 'uploadCourseCover'])
                 <select v-model="courseForm.category" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                     <option v-for="[value, label] in courseCategories" :key="value" :value="value">{{ label }}</option>
                 </select>
-                <input v-model="courseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Sportart">
+                <SportSelect v-model="courseForm.sport_type" :sports="sports" placeholder="Sportart" aria-label="Sportart" />
                 <select v-model="courseForm.level" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                     <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
                 </select>

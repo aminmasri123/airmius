@@ -109,9 +109,16 @@ class ClubController extends Controller
     {
         $this->authorize('view', $club);
 
+        $payload = $this->clubProfiles->forViewer($club, $request->user());
+        $payload['sports'] = Sport::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'category']);
+
         return Inertia::render(
             'Auth/Dashboard/Clubs/Profile',
-            $this->clubProfiles->forViewer($club, $request->user()),
+            $payload,
         );
     }
 
@@ -145,6 +152,12 @@ class ClubController extends Controller
                 ->values()
                 ->all()
             : [];
+
+        $payload['sports'] = Sport::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'category']);
 
         return Inertia::render(
             'Auth/Dashboard/Clubs/Administration',

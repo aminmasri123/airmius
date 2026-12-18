@@ -3288,7 +3288,7 @@ const removeExternalMember = async (member) => {
                     </div>
                 </div>
 
-                <div class="flex gap-2 overflow-x-auto p-3" role="tablist" :aria-label="tx('club_memberships.workspace.sections', 'Mitgliederbereiche')">
+                <div class="custom-scrollbar flex gap-2 overflow-x-auto p-3" role="tablist" :aria-label="tx('club_memberships.workspace.sections', 'Mitgliederbereiche')">
                     <button
                         v-for="tab in visibleSectionTabs"
                         :key="tab.key"
@@ -3441,7 +3441,7 @@ const removeExternalMember = async (member) => {
                     <p class="mt-1 text-secondary">{{ tx('club_memberships.audit.retention_body', 'Audit-Einträge werden sieben Tage gespeichert und danach automatisch sowie dauerhaft gelöscht.') }}</p>
                 </div>
 
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>
@@ -4803,7 +4803,7 @@ const removeExternalMember = async (member) => {
                         {{ paymentSchedule.length }} {{ tx('auto.Mitglieder', 'Mitglieder') }}
                     </span>
                 </div>
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>
@@ -5074,7 +5074,7 @@ const removeExternalMember = async (member) => {
                         <p class="mt-1 text-xs text-secondary">{{ formatMoney(invoiceSummary.cancelled_amount) }}</p>
                     </div>
                 </div>
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>
@@ -5268,7 +5268,7 @@ const removeExternalMember = async (member) => {
                         {{ tx('club_memberships.workspace.recorded_payments_intro', 'Öffne eine Zahlung, um den Beleg und alle Teilzahlungen der zugehörigen Rechnung zu prüfen.') }}
                     </p>
                 </div>
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table v-if="payments.length" class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>
@@ -5344,7 +5344,7 @@ const removeExternalMember = async (member) => {
                     </div>
                 </div>
 
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table v-if="financeEntries.length" class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>
@@ -5449,7 +5449,7 @@ const removeExternalMember = async (member) => {
                     </select>
                 </div>
 
-                <div class="mt-4 overflow-x-auto">
+                <div class="custom-scrollbar mt-4 overflow-x-auto">
                     <table class="min-w-full text-left text-sm">
                         <thead class="text-xs uppercase text-secondary">
                             <tr>

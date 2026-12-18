@@ -1,6 +1,7 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
+import SportSelect from '@/Components/UI/SportSelect.vue'
 import Modal from '@/Components/Modal.vue'
 import ClubAccessManager from '@/Components/ClubMemberships/ClubAccessManager.vue'
 import ClubGovernanceSection from '@/Components/Clubs/ClubGovernanceSection.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
     clubProfile: { type: Object, required: true },
     viewer: { type: Object, required: true },
     administrationMembers: { type: Array, default: () => [] },
+    sports: { type: Array, default: () => [] },
 })
 
 const { t, te, locale, messages } = useI18n()
@@ -674,11 +676,8 @@ onMounted(() => {
         <!-- Clean Full-Width Modal for Creating/Editing Structure Items -->
         <Modal :show="structureModalOpen" max-width="lg" @close="closeStructureModal">
             <form class="space-y-4 p-6" @submit.prevent="saveStructureItem">
-                <div class="flex items-center justify-between border-b border-border pb-3">
+                <div class="flex items-center justify-between border-b border-border pb-3 pe-8">
                     <h3 class="text-lg font-semibold text-primary">{{ structureModalTitle }}</h3>
-                    <button type="button" class="rounded-lg p-1.5 text-secondary hover:bg-inputBg hover:text-primary" @click="closeStructureModal">
-                        <i class="las la-times text-lg" aria-hidden="true"></i>
-                    </button>
                 </div>
 
                 <div v-if="organizationError" class="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red" role="alert">
@@ -694,7 +693,7 @@ onMounted(() => {
                     <template v-if="structureModalType === 'departments'">
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
-                            <input v-model="structureForm.sport_type" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
+                            <SportSelect v-model="structureForm.sport_type" :sports="sports" :aria-label="tAuto('Sportart')" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>
@@ -752,7 +751,7 @@ onMounted(() => {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
-                            <input v-model="structureForm.sport_type" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
+                            <SportSelect v-model="structureForm.sport_type" :sports="sports" :aria-label="tAuto('Sportart')" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>

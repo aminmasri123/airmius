@@ -15,6 +15,7 @@ import LearningAssessmentEditor from '@/Components/Learning/LearningAssessmentEd
 import LearningQuizReview from '@/Components/Learning/LearningQuizReview.vue'
 import LearningAnswersSummary from '@/Components/Learning/LearningAnswersSummary.vue'
 import LearningLessonAttachmentsEditor from '@/Components/Learning/LearningLessonAttachmentsEditor.vue'
+import SportSelect from '@/Components/UI/SportSelect.vue'
 import { assessmentText, newAssessmentQuestion, editableAssessmentQuestions, assessmentEditorError } from '@/support/learningAssessment'
 import { defaultAttachmentTitle, normalizeLessonAttachments } from '@/support/learningAttachments'
 
@@ -72,6 +73,7 @@ const props = defineProps({
     selectedCourse: { type: Object, default: null },
     supportedLocales: { type: Array, default: () => ['de', 'en', 'fr', 'ar'] },
     filters: { type: Object, default: () => ({}) },
+    sports: { type: Array, default: () => [] },
 })
 
 const page = usePage()
@@ -939,7 +941,7 @@ onMounted(async () => {
                         <p v-if="newCourseForm.translation_of_id" class="text-xs leading-relaxed text-secondary">{{ lx('translation_hint') }}</p>
                         <label class="grid min-w-0 gap-1 text-sm font-medium">
                             <span>{{ tx('learning_studio_ui.sport', 'Sportart, z. B. Fußball') }}</span>
-                            <input v-model="newCourseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            <SportSelect v-model="newCourseForm.sport_type" :sports="sports" :aria-label="tx('learning_studio_ui.sport', 'Sportart')" />
                         </label>
                         <label class="grid min-w-0 gap-1 text-sm font-medium">
                             <span>{{ tx('learning_studio_ui.course_description', 'Worum geht es in diesem Kurs?') }}</span>
@@ -1310,7 +1312,7 @@ onMounted(async () => {
                             </label>
                             <label class="grid min-w-0 gap-1 text-sm font-medium">
                                 <span>{{ tx('learning_studio_ui.sport', 'Sportart') }}</span>
-                                <input v-model="courseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                <SportSelect v-model="courseForm.sport_type" :sports="sports" :aria-label="tx('learning_studio_ui.sport', 'Sportart')" />
                             </label>
                             <label class="grid min-w-0 gap-1 text-sm font-medium">
                                 <span>{{ tx('learning_studio_form.level', 'Niveau') }}</span>

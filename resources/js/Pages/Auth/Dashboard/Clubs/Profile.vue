@@ -5,6 +5,7 @@ import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import AppButton from '@/Components/UI/AppButton.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
+import SportSelect from '@/Components/UI/SportSelect.vue'
 import ClubGovernanceSection from '@/Components/Clubs/ClubGovernanceSection.vue'
 import ClubMetadataSection from '@/Components/Clubs/ClubMetadataSection.vue'
 import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSection.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
     clubRoles: { type: Array, default: () => ['owner', 'admin', 'manager', 'member'] },
     posts: { type: Array, default: () => [] },
     viewer: Object,
+    sports: { type: Array, default: () => [] },
 })
 
 const { locale, messages, te, t } = useI18n({ useScope: 'global' })
@@ -1564,7 +1566,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         </div>
                         <form v-if="canCreateOrganizationItem('departments') || departmentForm.id" class="mt-4 grid gap-2 rounded-lg border border-border p-3" @submit.prevent="saveOrganizationItem('departments', departmentForm)">
                             <input v-model="departmentForm.name" required maxlength="160" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('name')" :aria-label="`${ot('department')}: ${ot('name')}`">
-                            <input v-model="departmentForm.sport_type" maxlength="120" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('sport')" :aria-label="`${ot('department')}: ${ot('sport')}`">
+                            <SportSelect v-model="departmentForm.sport_type" :sports="sports" :placeholder="ot('sport')" :aria-label="`${ot('department')}: ${ot('sport')}`" />
                             <textarea v-model="departmentForm.description" maxlength="2000" rows="2" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('description')" :aria-label="`${ot('department')}: ${ot('description')}`"></textarea>
                             <label class="flex items-center gap-2 text-xs text-secondary"><input v-model="departmentForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ ot('public') }}</label>
                             <div class="flex gap-2"><button class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" :disabled="organizationSaving">{{ departmentForm.id ? ot('save') : ot('add') }}</button><button v-if="departmentForm.id" type="button" class="px-3 py-2 text-xs font-semibold text-secondary" @click="resetOrganizationForm('departments')">{{ ot('cancel') }}</button></div>
@@ -1605,7 +1607,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <form v-if="canCreateOrganizationItem('training-groups') || trainingGroupForm.id" class="mt-4 grid gap-2 rounded-lg border border-border p-3" @submit.prevent="saveOrganizationItem('training-groups', trainingGroupForm)">
                             <input v-model="trainingGroupForm.name" required maxlength="160" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('name')" :aria-label="`${ot('trainingGroup')}: ${ot('name')}`">
                             <div class="grid grid-cols-2 gap-2"><select v-model="trainingGroupForm.club_department_id" :aria-label="ot('department')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary"><option v-if="organization.can_create_departments" :value="null">{{ ot('department') }}: {{ ot('unassigned') }}</option><option v-for="item in editableOrganizationDepartments" :key="item.id" :value="item.id">{{ item.name }}</option></select><select v-model="trainingGroupForm.club_location_id" :aria-label="ot('location')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary"><option :value="null">{{ ot('location') }}: {{ ot('unassigned') }}</option><option v-for="item in organization.locations" :key="item.id" :value="item.id">{{ item.name }}</option></select></div>
-                            <input v-model="trainingGroupForm.sport_type" maxlength="120" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('sport')" :aria-label="ot('sport')"><textarea v-model="trainingGroupForm.description" maxlength="2000" rows="2" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('description')" :aria-label="ot('description')"></textarea>
+                            <SportSelect v-model="trainingGroupForm.sport_type" :sports="sports" :placeholder="ot('sport')" :aria-label="ot('sport')" /><textarea v-model="trainingGroupForm.description" maxlength="2000" rows="2" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('description')" :aria-label="ot('description')"></textarea>
                             <label class="flex items-center gap-2 text-xs text-secondary"><input v-model="trainingGroupForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ ot('public') }}</label>
                             <div class="flex gap-2"><button class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" :disabled="organizationSaving">{{ trainingGroupForm.id ? ot('save') : ot('add') }}</button><button v-if="trainingGroupForm.id" type="button" class="px-3 py-2 text-xs font-semibold text-secondary" @click="resetOrganizationForm('training-groups')">{{ ot('cancel') }}</button></div>
                         </form>
@@ -1718,7 +1720,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
 
                     <div>
                         <label class="text-sm font-semibold text-primary">{{ tAuto('Sportart') }}</label>
-                        <input v-model="clubForm.sport_type" :disabled="!canEditClubProfile" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60">
+                        <SportSelect v-model="clubForm.sport_type" :sports="sports" :disabled="!canEditClubProfile" :aria-label="tAuto('Sportart')" class="mt-1" />
                     </div>
 
                     <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-primary">

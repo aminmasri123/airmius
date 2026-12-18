@@ -2,11 +2,13 @@
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppButton from '@/Components/UI/AppButton.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
+import SportSelect from '@/Components/UI/SportSelect.vue'
 
 defineProps({
     clubForm: { type: Object, required: true },
     clubProfile: { type: Object, required: true },
     viewer: { type: Object, required: true },
+    sports: { type: Array, default: () => [] },
 })
 
 defineEmits(['update-club-profile'])
@@ -48,7 +50,7 @@ defineEmits(['update-club-profile'])
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ $t('Sportart') }}</label>
-                <input v-model="clubForm.sport_type" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                <SportSelect v-model="clubForm.sport_type" :sports="sports" :aria-label="$t('Sportart')" class="mt-1" />
             </div>
 
             <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-primary">

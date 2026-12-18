@@ -29,7 +29,7 @@ const { items: tabs } = useClubWorkspaceNavigation()
                 </p>
             </div>
 
-            <div class="flex gap-2 overflow-x-auto">
+            <div class="custom-scrollbar flex gap-2 overflow-x-auto pb-1">
                 <Link
                     v-for="tab in tabs"
                     :key="tab.key"

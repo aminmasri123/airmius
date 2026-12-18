@@ -15,6 +15,7 @@ use App\Models\LearningQuizAttempt;
 use App\Models\LearningQuizQuestion;
 use App\Models\LearningSecurityEvent;
 use App\Models\MarketplaceProduct;
+use App\Models\Sport;
 use App\Models\User;
 use App\Services\Learning\AssessmentSchema;
 use App\Services\Learning\CreatorAccess;
@@ -99,6 +100,12 @@ class LearningStudioController extends Controller
                 : null,
         ];
 
+        $payload['sports'] = Sport::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'category']);
+
         if ($request->expectsJson()) {
             return response()->json(['data' => $payload]);
         }
@@ -114,6 +121,11 @@ class LearningStudioController extends Controller
             'canCreateCourses' => true,
             'createMode' => true,
             'supportedLocales' => $this->courseTranslations->locales(),
+            'sports' => Sport::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'category']),
         ]);
     }
 
