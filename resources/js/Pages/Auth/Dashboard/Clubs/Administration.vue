@@ -19,7 +19,8 @@ const props = defineProps({
     administrationMembers: { type: Array, default: () => [] },
 })
 
-const { locale } = useI18n()
+const { t, te, locale, messages } = useI18n()
+const tAuto = (source) => messages.value?.[locale.value]?.auto?.[source] || (te(source) ? t(source) : source)
 const organizationText = computed(() => organizationTranslations[locale.value] || organizationTranslations.de)
 const ot = (key) => organizationText.value[key] || organizationTranslations.de[key] || key
 
@@ -295,7 +296,7 @@ onMounted(() => {
                                 v-if="clubProfile.is_official"
                                 class="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-readable-emerald"
                             >
-                                Offizieller Verein
+                                {{ tAuto('Offizieller Verein') }}
                             </span>
                         </div>
                         <h1 class="mt-1 truncate text-2xl font-bold text-primary">
@@ -303,8 +304,8 @@ onMounted(() => {
                         </h1>
                         <p class="mt-1 text-sm text-secondary">
                             {{ canManageWorkspace
-                                ? 'Zentraler Arbeitsplatz für Struktur, Gremien, Rollen & Zugriffe, Richtlinien, Vereinsjahre, Metadaten und Nachweise.'
-                                : 'Abteilungen, Standorte, Ansprechpartner, Vereinsjahre und aktuelle Richtlinien deines Vereins.' }}
+                                ? tAuto('Zentraler Arbeitsplatz für Struktur, Gremien, Rollen & Zugriffe, Richtlinien, Vereinsjahre, Metadaten und Nachweise.')
+                                : tAuto('Abteilungen, Standorte, Ansprechpartner, Vereinsjahre und aktuelle Richtlinien deines Vereins.') }}
                         </p>
                     </div>
 
@@ -314,7 +315,7 @@ onMounted(() => {
                             class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3.5 py-2 text-sm font-semibold text-primary transition hover:bg-inputBg"
                         >
                             <i class="las la-external-link-alt" aria-hidden="true"></i>
-                            <span>Vereinsprofil</span>
+                            <span>{{ tAuto('Vereinsprofil') }}</span>
                         </Link>
                         <Link
                             v-if="canManageAccess"
@@ -322,7 +323,7 @@ onMounted(() => {
                             class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3.5 py-2 text-sm font-semibold text-primary transition hover:bg-inputBg"
                         >
                             <i class="las la-id-card" aria-hidden="true"></i>
-                            <span>Mitglieder & Finanzen</span>
+                            <span>{{ tAuto('Mitglieder & Finanzen') }}</span>
                         </Link>
                         <Link
                             v-if="viewer.can_delete_club"
@@ -330,7 +331,7 @@ onMounted(() => {
                             class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3.5 py-2 text-sm font-semibold text-secondary transition hover:bg-inputBg hover:text-primary"
                         >
                             <i class="las la-cog" aria-hidden="true"></i>
-                            <span>Einstellungen</span>
+                            <span>{{ tAuto('Einstellungen') }}</span>
                         </Link>
                     </div>
                 </div>
@@ -339,7 +340,7 @@ onMounted(() => {
             <!-- Single Clean Tab Bar -->
             <nav
                 class="surface-card flex gap-2 overflow-x-auto p-2"
-                aria-label="Bereiche der Vereinsverwaltung"
+                :aria-label="tAuto('Bereiche der Vereinsverwaltung')"
             >
                 <button
                     v-for="tab in tabs"
@@ -366,7 +367,7 @@ onMounted(() => {
                     {{ organizationSuccess }}
                 </div>
 
-                <AppLoadingState v-if="organizationLoading" label="Vereinsstruktur wird geladen …" />
+                <AppLoadingState v-if="organizationLoading" :label="tAuto('Vereinsstruktur wird geladen …')" />
 
                 <div v-else class="grid gap-5 lg:grid-cols-3">
                     <!-- Abteilungen -->
@@ -374,7 +375,7 @@ onMounted(() => {
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h2 class="text-base font-semibold text-primary">{{ ot('departments') }}</h2>
-                                <p class="mt-0.5 text-xs text-secondary">{{ organization.departments.length }} Einträge</p>
+                                <p class="mt-0.5 text-xs text-secondary">{{ organization.departments.length }} {{ tAuto('Einträge') }}</p>
                             </div>
                             <button
                                 v-if="canCreateOrganizationItem('departments')"
@@ -383,7 +384,7 @@ onMounted(() => {
                                 @click="openCreateStructureModal('departments')"
                             >
                                 <i class="las la-plus" aria-hidden="true"></i>
-                                <span>Anlegen</span>
+                                <span>{{ tAuto('Anlegen') }}</span>
                             </button>
                         </div>
 
@@ -414,7 +415,7 @@ onMounted(() => {
                             </div>
                         </div>
                         <p v-else class="mt-4 rounded-lg border border-dashed border-border bg-bg/50 p-4 text-center text-xs text-secondary">
-                            Noch keine Abteilungen angelegt.
+                            {{ tAuto('Noch keine Abteilungen angelegt.') }}
                         </p>
                     </article>
 
@@ -423,7 +424,7 @@ onMounted(() => {
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h2 class="text-base font-semibold text-primary">{{ ot('locations') }}</h2>
-                                <p class="mt-0.5 text-xs text-secondary">{{ organization.locations.length }} Einträge</p>
+                                <p class="mt-0.5 text-xs text-secondary">{{ organization.locations.length }} {{ tAuto('Einträge') }}</p>
                             </div>
                             <button
                                 v-if="canCreateOrganizationItem('locations')"
@@ -432,7 +433,7 @@ onMounted(() => {
                                 @click="openCreateStructureModal('locations')"
                             >
                                 <i class="las la-plus" aria-hidden="true"></i>
-                                <span>Anlegen</span>
+                                <span>{{ tAuto('Anlegen') }}</span>
                             </button>
                         </div>
 
@@ -465,7 +466,7 @@ onMounted(() => {
                             </div>
                         </div>
                         <p v-else class="mt-4 rounded-lg border border-dashed border-border bg-bg/50 p-4 text-center text-xs text-secondary">
-                            Noch keine Standorte angelegt.
+                            {{ tAuto('Noch keine Standorte angelegt.') }}
                         </p>
                     </article>
 
@@ -474,7 +475,7 @@ onMounted(() => {
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h2 class="text-base font-semibold text-primary">{{ ot('trainingGroups') }}</h2>
-                                <p class="mt-0.5 text-xs text-secondary">{{ organization.training_groups.length }} Einträge</p>
+                                <p class="mt-0.5 text-xs text-secondary">{{ organization.training_groups.length }} {{ tAuto('Einträge') }}</p>
                             </div>
                             <button
                                 v-if="canCreateOrganizationItem('training-groups')"
@@ -483,7 +484,7 @@ onMounted(() => {
                                 @click="openCreateStructureModal('training-groups')"
                             >
                                 <i class="las la-plus" aria-hidden="true"></i>
-                                <span>Anlegen</span>
+                                <span>{{ tAuto('Anlegen') }}</span>
                             </button>
                         </div>
 
@@ -514,15 +515,15 @@ onMounted(() => {
                             </div>
                         </div>
                         <p v-else class="mt-4 rounded-lg border border-dashed border-border bg-bg/50 p-4 text-center text-xs text-secondary">
-                            Noch keine Trainingsgruppen angelegt.
+                            {{ tAuto('Noch keine Trainingsgruppen angelegt.') }}
                         </p>
                     </article>
                 </div>
 
                 <!-- Team-Zuordnungen -->
                 <div v-if="!organizationLoading && editableTeamAssignments.length" class="surface-card p-5">
-                    <h2 class="text-base font-semibold text-primary">Mannschaftszuordnungen</h2>
-                    <p class="mt-0.5 text-xs text-secondary">Ordne Teams einer Abteilung, einem Standort oder einer Trainingsgruppe zu.</p>
+                    <h2 class="text-base font-semibold text-primary">{{ tAuto('Mannschaftszuordnungen') }}</h2>
+                    <p class="mt-0.5 text-xs text-secondary">{{ tAuto('Ordne Teams einer Abteilung, einem Standort oder einer Trainingsgruppe zu.') }}</p>
                     <div class="mt-4 grid gap-3 md:grid-cols-2">
                         <form
                             v-for="team in editableTeamAssignments"
@@ -533,15 +534,15 @@ onMounted(() => {
                             <p class="font-semibold text-primary">{{ team.name }}</p>
                             <div class="mt-3 grid gap-2.5 sm:grid-cols-3">
                                 <select v-model="team.club_department_id" class="w-full rounded-lg border border-border bg-inputBg px-2.5 py-2 text-xs text-primary">
-                                    <option :value="null">Abteilung: Keine</option>
+                                    <option :value="null">{{ tAuto('Abteilung: Keine') }}</option>
                                     <option v-for="item in assignableDepartments" :key="item.id" :value="item.id">{{ item.name }}</option>
                                 </select>
                                 <select v-model="team.club_location_id" class="w-full rounded-lg border border-border bg-inputBg px-2.5 py-2 text-xs text-primary">
-                                    <option :value="null">Standort: Keiner</option>
+                                    <option :value="null">{{ tAuto('Standort: Keiner') }}</option>
                                     <option v-for="item in organization.locations" :key="item.id" :value="item.id">{{ item.name }}</option>
                                 </select>
                                 <select v-model="team.club_training_group_id" class="w-full rounded-lg border border-border bg-inputBg px-2.5 py-2 text-xs text-primary">
-                                    <option :value="null">Trainingsgruppe: Keine</option>
+                                    <option :value="null">{{ tAuto('Trainingsgruppe: Keine') }}</option>
                                     <option v-for="item in assignableTrainingGroups" :key="item.id" :value="item.id">{{ item.name }}</option>
                                 </select>
                             </div>
@@ -550,7 +551,7 @@ onMounted(() => {
                                 class="mt-3 rounded-lg bg-buttonPrimary px-3 py-1.5 text-xs font-semibold text-buttonTextPrimary"
                                 :disabled="organizationSaving"
                             >
-                                Zuordnung speichern
+                                {{ tAuto('Zuordnung speichern') }}
                             </button>
                         </form>
                     </div>
@@ -566,15 +567,15 @@ onMounted(() => {
             <section v-if="activeTab === 'access' && canManageAccess" class="surface-card p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 class="text-lg font-semibold text-primary">Rollen, Delegation & Übergabe</h2>
+                        <h2 class="text-lg font-semibold text-primary">{{ tAuto('Rollen, Delegation & Übergabe') }}</h2>
                         <p class="mt-1 text-sm text-secondary">
-                            Verwalte Einzelrechte, benutzerdefinierte Vereinsrollen, befristete Vertretungen und Übergabeprüfungen direkt pro Mitglied.
+                            {{ tAuto('Verwalte Einzelrechte, benutzerdefinierte Vereinsrollen, befristete Vertretungen und Übergabeprüfungen direkt pro Mitglied.') }}
                         </p>
                     </div>
                     <input
                         v-model="memberSearch"
                         type="search"
-                        placeholder="Mitglied suchen …"
+                        :placeholder="tAuto('Mitglied suchen …')"
                         class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:w-64"
                     />
                 </div>
@@ -592,7 +593,7 @@ onMounted(() => {
                                     v-if="member.is_owner"
                                     class="rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-semibold text-link"
                                 >
-                                    Inhaber
+                                    {{ tAuto('Inhaber') }}
                                 </span>
                                 <span
                                     v-else
@@ -609,12 +610,12 @@ onMounted(() => {
                             @click="openAccessManager(member)"
                         >
                             <i class="las la-user-shield" aria-hidden="true"></i>
-                            <span>Rollen & Zugriff verwalten</span>
+                            <span>{{ tAuto('Rollen & Zugriff verwalten') }}</span>
                         </button>
                     </div>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border bg-bg/50 p-6 text-center text-sm text-secondary">
-                    Keine passenden Mitglieder gefunden.
+                    {{ tAuto('Keine passenden Mitglieder gefunden.') }}
                 </p>
 
                 <ClubAccessManager
@@ -637,9 +638,9 @@ onMounted(() => {
                 <ClubMetadataSection v-if="viewer.can_view_metadata" :club-id="clubProfile.id" />
 
                 <div class="surface-card p-5">
-                    <h2 class="text-lg font-semibold text-primary">Stammdaten, Nummernkreise & Audit-Protokoll</h2>
+                    <h2 class="text-lg font-semibold text-primary">{{ tAuto('Stammdaten, Nummernkreise & Audit-Protokoll') }}</h2>
                     <p class="mt-1 text-sm text-secondary">
-                        Direktzugriff auf Vereinsstammdaten, Änderungsanträge, Nummernkreise und das vereinsbezogene Audit-Protokoll.
+                        {{ tAuto('Direktzugriff auf Vereinsstammdaten, Änderungsanträge, Nummernkreise und das vereinsbezogene Audit-Protokoll.') }}
                     </p>
                     <div class="mt-4 flex flex-wrap gap-3">
                         <Link
@@ -647,7 +648,7 @@ onMounted(() => {
                             class="inline-flex items-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary"
                         >
                             <i class="las la-edit" aria-hidden="true"></i>
-                            <span>Stammdaten & Änderungsanträge öffnen</span>
+                            <span>{{ tAuto('Stammdaten & Änderungsanträge öffnen') }}</span>
                         </Link>
                         <Link
                             v-if="canManageAccess"
@@ -655,7 +656,7 @@ onMounted(() => {
                             class="inline-flex items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg"
                         >
                             <i class="las la-hashtag" aria-hidden="true"></i>
-                            <span>Nummernkreise & Regeln</span>
+                            <span>{{ tAuto('Nummernkreise & Regeln') }}</span>
                         </Link>
                         <Link
                             v-if="canManageAccess"
@@ -663,7 +664,7 @@ onMounted(() => {
                             class="inline-flex items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg"
                         >
                             <i class="las la-history" aria-hidden="true"></i>
-                            <span>Audit-Protokoll öffnen</span>
+                            <span>{{ tAuto('Audit-Protokoll öffnen') }}</span>
                         </Link>
                     </div>
                 </div>
@@ -686,17 +687,17 @@ onMounted(() => {
 
                 <div class="space-y-3">
                     <div>
-                        <label class="mb-1 block text-xs font-semibold text-secondary">Name *</label>
+                        <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Name') }} *</label>
                         <input v-model="structureForm.name" type="text" required class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                     </div>
 
                     <template v-if="structureModalType === 'departments'">
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Sportart</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
                             <input v-model="structureForm.sport_type" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Beschreibung</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>
                             <textarea v-model="structureForm.description" rows="3" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea>
                         </div>
                     </template>
@@ -704,30 +705,30 @@ onMounted(() => {
                     <template v-else-if="structureModalType === 'locations'">
                         <div class="grid gap-3 sm:grid-cols-3">
                             <div class="sm:col-span-2">
-                                <label class="mb-1 block text-xs font-semibold text-secondary">Straße</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Straße') }}</label>
                                 <input v-model="structureForm.street" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                             </div>
                             <div>
-                                <label class="mb-1 block text-xs font-semibold text-secondary">Hausnummer</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Hausnummer') }}</label>
                                 <input v-model="structureForm.house_number" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                             </div>
                         </div>
                         <div class="grid gap-3 sm:grid-cols-3">
                             <div>
-                                <label class="mb-1 block text-xs font-semibold text-secondary">PLZ</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('PLZ') }}</label>
                                 <input v-model="structureForm.postal_code" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                             </div>
                             <div class="sm:col-span-2">
-                                <label class="mb-1 block text-xs font-semibold text-secondary">Ort</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Ort') }}</label>
                                 <input v-model="structureForm.city" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Land</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Land') }}</label>
                             <input v-model="structureForm.country" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Interne Hinweise</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Interne Hinweise') }}</label>
                             <textarea v-model="structureForm.notes" rows="2" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea>
                         </div>
                     </template>
@@ -735,42 +736,42 @@ onMounted(() => {
                     <template v-else>
                         <div class="grid gap-3 sm:grid-cols-2">
                             <div>
-                                <label class="mb-1 block text-xs font-semibold text-secondary">Abteilung</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Abteilung') }}</label>
                                 <select v-model="structureForm.club_department_id" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    <option :value="null">Nicht zugeordnet</option>
+                                    <option :value="null">{{ tAuto('Nicht zugeordnet') }}</option>
                                     <option v-for="dept in organization.departments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="mb-1 block text-xs font-semibold text-secondary">Standort</label>
+                                <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Standort') }}</label>
                                 <select v-model="structureForm.club_location_id" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    <option :value="null">Nicht zugeordnet</option>
+                                    <option :value="null">{{ tAuto('Nicht zugeordnet') }}</option>
                                     <option v-for="loc in organization.locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
                                 </select>
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Sportart</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
                             <input v-model="structureForm.sport_type" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-semibold text-secondary">Beschreibung</label>
+                            <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>
                             <textarea v-model="structureForm.description" rows="3" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea>
                         </div>
                     </template>
 
                     <label class="inline-flex items-center gap-2 text-sm text-primary">
                         <input v-model="structureForm.is_public" type="checkbox" class="rounded border-border" />
-                        <span>Öffentlich im Vereinsprofil anzeigen</span>
+                        <span>{{ tAuto('Öffentlich im Vereinsprofil anzeigen') }}</span>
                     </label>
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-border pt-4">
                     <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-secondary hover:text-primary" @click="closeStructureModal">
-                        Abbrechen
+                        {{ tAuto('Abbrechen') }}
                     </button>
                     <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="organizationSaving">
-                        {{ organizationSaving ? 'Wird gespeichert …' : 'Speichern' }}
+                        {{ organizationSaving ? tAuto('Wird gespeichert …') : tAuto('Speichern') }}
                     </button>
                 </div>
             </form>

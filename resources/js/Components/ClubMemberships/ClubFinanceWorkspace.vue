@@ -32,6 +32,10 @@ const busy = ref(false)
 const error = ref('')
 const modal = ref('')
 const form = reactive({})
+const creatingPeriod = ref(false)
+const periodBusy = ref(false)
+const periodError = ref('')
+const periodForm = reactive({ name: '', starts_on: '', ends_on: '' })
 let generation = 0
 const labels = { club: 'Verein', department: 'Abteilung', team: 'Team', project: 'Projekt', draft: 'Entwurf', submitted: 'Eingereicht', approved: 'Genehmigt', rejected: 'Abgelehnt', archived: 'Archiviert', ordered: 'Bestellt', partially_received: 'Teilweise geliefert', received: 'Geliefert' }
 const money = cents => new Intl.NumberFormat(locale.value || 'de', { style: 'currency', currency: 'EUR' }).format(Number(cents || 0) / 100)
@@ -132,9 +136,63 @@ watch(() => props.clubId, () => {
     load()
 }, { immediate: true })
 
+function resetPeriodForm() {
+    const year = new Date().getFullYear()
+    periodForm.name = `${c('Geschäftsjahr')} ${year}`
+    periodForm.starts_on = `${year}-01-01`
+    periodForm.ends_on = `${year}-12-31`
+    periodError.value = ''
+}
+
+function toggleCreatePeriod() {
+    if (creatingPeriod.value) {
+        creatingPeriod.value = false
+        periodError.value = ''
+        return
+    }
+    resetPeriodForm()
+    creatingPeriod.value = true
+}
+
+async function createPeriod() {
+    if (periodBusy.value) return
+    const name = String(periodForm.name || '').trim()
+    if (!name || !periodForm.starts_on || !periodForm.ends_on) {
+        periodError.value = c('Bitte Name, Beginn und Ende angeben.')
+        return
+    }
+    const clubId = props.clubId
+    periodBusy.value = true
+    periodError.value = ''
+    try {
+        const response = await window.axios.post(api('year-periods'), {
+            type: 'business',
+            name,
+            starts_on: periodForm.starts_on,
+            ends_on: periodForm.ends_on,
+        })
+        if (clubId !== props.clubId) return
+        const created = response.data?.data
+        if (created?.id) {
+            const nextPeriods = [...(data.value.periods || []).filter(p => p.id !== created.id), created]
+                .sort((a, b) => String(b.starts_on || '').localeCompare(String(a.starts_on || '')))
+            data.value = { ...data.value, periods: nextPeriods }
+            form.club_year_period_id = created.id
+            emit('options', { ...data.value, budgets: budgets.value })
+        }
+        creatingPeriod.value = false
+    } catch (e) {
+        if (clubId === props.clubId) periodError.value = failure(e)
+    } finally {
+        periodBusy.value = false
+    }
+}
+
 function open(mode, row = null, extra = null) {
     Object.keys(form).forEach(key => delete form[key])
     error.value = ''
+    creatingPeriod.value = false
+    periodError.value = ''
     if (mode === 'budget') Object.assign(form, {
         id: row?.id, name: row?.name || '', scope_type: row?.scope_type || 'club',
         club_year_period_id: row?.club_year_period_id || periodId.value || data.value.periods[0]?.id || '',
@@ -366,7 +424,27 @@ defineExpose({ refresh: load })
                     <label v-if="['budget', 'account', 'reference'].includes(modal)" class="text-sm text-secondary">{{ c("Name") }}<input v-model="form.name" required maxlength="160" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label>
                     <template v-if="modal === 'reference'"><label class="text-sm text-secondary">{{ c("Art") }}<select v-model="form.kind" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option value="cost-center">{{ c("Kostenstelle") }}</option><option value="project">{{ c("Projekt") }}</option></select></label><label class="text-sm text-secondary">{{ c("Kennung") }}<input v-model="form.code" required maxlength="40" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label></template>
                     <template v-if="modal === 'budget'">
-                        <label class="text-sm text-secondary">{{ c("Geschäftsjahr") }}<select v-model="form.club_year_period_id" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option value="" disabled>{{ c("Auswählen") }}</option><option v-for="p in data.periods" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
+                        <div class="text-sm text-secondary">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="budget-fiscal-year">{{ c("Geschäftsjahr") }}</label>
+                                <button v-if="data.can_edit_year_periods" type="button" class="text-xs font-medium text-accent hover:underline" @click="toggleCreatePeriod">{{ c(creatingPeriod ? 'Abbrechen' : '+ Geschäftsjahr anlegen') }}</button>
+                            </div>
+                            <select id="budget-fiscal-year" v-model="form.club_year_period_id" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option value="" disabled>{{ c("Auswählen") }}</option><option v-for="p in data.periods" :key="p.id" :value="p.id">{{ p.name }}</option></select>
+                            <p v-if="!data.periods.length && !creatingPeriod" class="mt-1 text-xs text-secondary">{{ c("Noch kein Geschäftsjahr angelegt.") }}</p>
+                        </div>
+                        <div v-if="creatingPeriod && data.can_edit_year_periods" class="sm:col-span-2 rounded-xl border border-border bg-secondaryBg/40 p-3 space-y-3">
+                            <p class="text-xs font-semibold text-primary">{{ c("Neues Geschäftsjahr anlegen") }}</p>
+                            <div v-if="periodError" class="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-500">{{ periodError }}</div>
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <label class="text-xs text-secondary">{{ c("Name") }}<input v-model="periodForm.name" type="text" maxlength="160" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary"></label>
+                                <label class="text-xs text-secondary">{{ c("Beginn") }}<input v-model="periodForm.starts_on" type="date" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary"></label>
+                                <label class="text-xs text-secondary">{{ c("Ende") }}<input v-model="periodForm.ends_on" type="date" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary"></label>
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" class="px-3 py-1.5 text-xs text-secondary" @click="toggleCreatePeriod">{{ c("Abbrechen") }}</button>
+                                <button type="button" :disabled="periodBusy" class="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-onAccent disabled:opacity-50" @click="createPeriod">{{ c("Geschäftsjahr speichern") }}</button>
+                            </div>
+                        </div>
                         <label class="text-sm text-secondary">{{ c("Bereich") }}<select v-model="form.scope_type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option v-for="s in ['club', 'department', 'team', 'project']" :key="s" :value="s">{{ c(labels[s]) }}</option></select></label>
                         <label class="text-sm text-secondary">{{ c("Übergeordnetes Budget") }}<select v-model="form.parent_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option :value="null">{{ c("Keines") }}</option><option v-for="b in budgets.filter(b => b.id !== form.id && b.club_year_period_id === Number(form.club_year_period_id))" :key="b.id" :value="b.id">{{ b.name }}</option></select></label>
                         <label class="text-sm text-secondary">{{ c("Geplante Einnahmen (EUR)") }}<input v-model="form.income" type="text" inputmode="decimal" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label>

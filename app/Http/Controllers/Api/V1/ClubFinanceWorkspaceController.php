@@ -68,6 +68,7 @@ class ClubFinanceWorkspaceController extends Controller
             'can_view_club' => $globalView,
             'can_manage_club' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT),
             'can_approve_club' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_APPROVE),
+            'can_edit_year_periods' => ClubPermissions::allows($club, $request->user(), ClubPermissions::YEAR_PERIODS_EDIT),
             'manageable_team_ids' => $manageTeamIds,
             'approvable_team_ids' => $approveTeamIds,
         ]]);

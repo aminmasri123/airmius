@@ -1682,6 +1682,8 @@ HEAD;;clubs;;App\Http\Controllers\ClubController@index;T08-01
 POST;;clubs;auth.clubs.store;App\Http\Controllers\ClubController@store;T17-01,T17-02
 GET;;clubs/{club};auth.clubs.show;App\Http\Controllers\ClubController@show;T17-03,T08-02
 HEAD;;clubs/{club};auth.clubs.show;App\Http\Controllers\ClubController@show;T17-03,T08-02
+GET;;clubs/{club}/administration;auth.clubs.administration;App\Http\Controllers\ClubController@administration;T22-01
+HEAD;;clubs/{club}/administration;auth.clubs.administration;App\Http\Controllers\ClubController@administration;T22-01
 PUT;;clubs/{club};auth.clubs.update;App\Http\Controllers\ClubController@update;T17-03,T17-05
 DELETE;;clubs/{club};auth.clubs.destroy;App\Http\Controllers\ClubController@destroy;T28-01
 POST;;clubs/{club}/club-external-members/{externalMember}/merge/{user};auth.club-memberships.external-members.merge;App\Http\Controllers\ClubMembershipController@mergeExternalMember;T18-08
