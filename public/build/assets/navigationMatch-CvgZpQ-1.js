@@ -1,0 +1,1 @@
+const i=(s,c=[],o={})=>{const n="http://navigation.local",a=new URL(s||"/",n);return c.filter(Boolean).some(e=>{const t=new URL(e,n).pathname.replace(/\/$/,"")||"/";return a.pathname===t||t!=="/"&&a.pathname.startsWith(`${t}/`)})&&Object.entries(o).every(([e,t])=>{const r=a.searchParams.get(e)||null;return Array.isArray(t)?t.includes(r):r===t})};export{i as m};

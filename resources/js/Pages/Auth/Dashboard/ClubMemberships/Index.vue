@@ -905,7 +905,29 @@ const tabs = computed(() => [
 ].filter(tab => tabAllowed(selectedClub.value, tab.key)))
 
 const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'surveys', 'audit', 'exports']
+const FINANCE_TAB_KEYS = ['payments', 'invoices', 'schedule', 'exports']
+const MEMBER_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'surveys', 'audit']
 const allowedTabKeys = computed(() => ALL_TAB_KEYS.filter(key => tabAllowed(selectedClub.value, key)))
+const isFinanceWorkspace = computed(() => FINANCE_TAB_KEYS.includes(activeTab.value))
+const visibleSectionTabs = computed(() => tabs.value.filter(tab => (
+    isFinanceWorkspace.value ? FINANCE_TAB_KEYS.includes(tab.key) : MEMBER_TAB_KEYS.includes(tab.key)
+)))
+const hasMemberSectionAccess = computed(() => allowedTabKeys.value.some(key => MEMBER_TAB_KEYS.includes(key)))
+const hasFinanceSectionAccess = computed(() => allowedTabKeys.value.some(key => FINANCE_TAB_KEYS.includes(key)))
+const switchWorkspaceSection = (section) => {
+    const targetKeys = section === 'finance' ? FINANCE_TAB_KEYS : MEMBER_TAB_KEYS
+    const next = targetKeys.find(key => allowedTabKeys.value.includes(key))
+    if (next) selectTab(next)
+}
+const emailMemberSummary = (row) => {
+    const typeName = membershipTypes.value.find(item => String(item.id) === String(row.club_membership_type_id))?.name
+    const paymentLabel = selectedClub.value?.membership_payment_method_options?.find(item => item.value === row.payment_method)?.label
+    const amountNum = Number(row.contribution_amount)
+    const contributionPart = row.contribution_interval && row.contribution_interval !== 'none'
+        ? `${Number.isFinite(amountNum) ? amountNum.toLocaleString(locale.value === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'} € (${intervalLabel(row.contribution_interval)})`
+        : tx('auto.Kein Beitrag', 'Kein Beitrag')
+    return [typeName, contributionPart, paymentLabel].filter(Boolean).join(' · ')
+}
 
 watch([selectedClub, activeTab, allowedTabKeys], ([club, tab, allowed]) => {
     if (!allowed.length) return
@@ -918,7 +940,7 @@ watch([selectedClub, activeTab, allowedTabKeys], ([club, tab, allowed]) => {
 
 watch(() => page.url, (url) => {
     const params = new URLSearchParams(String(url || '').split('?')[1] || '')
-    const nextTab = params.get('tab')
+    const nextTab = params.get('tab') || (allowedTabKeys.value.includes('members') ? 'members' : allowedTabKeys.value[0])
     if (nextTab && allowedTabKeys.value.includes(nextTab) && activeTab.value !== nextTab) {
         activeTab.value = nextTab
     }
@@ -3070,7 +3092,7 @@ const removeExternalMember = async (member) => {
 </script>
 
 <template>
-    <Head :title="tx('club_memberships.workspace.title', 'Mitglieder & Finanzen')" />
+    <Head :title="isFinanceWorkspace ? tx('auto.Finanzen', 'Finanzen') : tx('auto.Mitglieder', 'Mitglieder')" />
 
     <div class="space-y-6">
         <div
@@ -3148,9 +3170,33 @@ const removeExternalMember = async (member) => {
             <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('club_memberships.workspace.eyebrow', 'Vereinsverwaltung') }}</p>
-                    <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('club_memberships.workspace.title', 'Mitglieder & Finanzen') }}</h1>
+                    <div class="mt-1 flex flex-wrap items-center gap-3">
+                        <h1 class="text-2xl font-bold text-primary">
+                            {{ isFinanceWorkspace ? tx('auto.Finanzen', 'Finanzen') : tx('auto.Mitglieder', 'Mitglieder') }}
+                        </h1>
+                        <button
+                            v-if="!isFinanceWorkspace && hasFinanceSectionAccess"
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg"
+                            @click="switchWorkspaceSection('finance')"
+                        >
+                            <i class="las la-university" aria-hidden="true"></i>
+                            <span>{{ tx('auto.Zu Finanzen', 'Zu Finanzen') }}</span>
+                        </button>
+                        <button
+                            v-else-if="isFinanceWorkspace && hasMemberSectionAccess"
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg"
+                            @click="switchWorkspaceSection('members')"
+                        >
+                            <i class="las la-users" aria-hidden="true"></i>
+                            <span>{{ tx('auto.Zu Mitgliedern', 'Zu Mitgliedern') }}</span>
+                        </button>
+                    </div>
                     <p class="mt-2 max-w-2xl text-sm leading-6 text-secondary">
-                        {{ tx('club_memberships.workspace.intro', 'Mitglieder pflegen, Anfragen prüfen, Beiträge abrechnen und Zahlungen abgleichen.') }}
+                        {{ isFinanceWorkspace
+                            ? tx('auto.Kassenbuch, Rechnungen, Fälligkeiten und SEPA-/DATEV-Exporte verwalten.', 'Kassenbuch, Rechnungen, Fälligkeiten und SEPA-/DATEV-Exporte verwalten.')
+                            : tx('auto.Mitglieder pflegen, Interessenten und Anfragen prüfen, Beitragsregeln und Umfragen verwalten.', 'Mitglieder pflegen, Interessenten und Anfragen prüfen, Beitragsregeln und Umfragen verwalten.') }}
                     </p>
                 </div>
 
@@ -3238,7 +3284,7 @@ const removeExternalMember = async (member) => {
 
                 <div class="flex gap-2 overflow-x-auto p-3" role="tablist" :aria-label="tx('club_memberships.workspace.sections', 'Mitgliederbereiche')">
                     <button
-                        v-for="tab in tabs"
+                        v-for="tab in visibleSectionTabs"
                         :key="tab.key"
                         type="button"
                         role="tab"
@@ -5660,256 +5706,294 @@ const removeExternalMember = async (member) => {
                                 </button>
                             </div>
 
-                            <div class="grid gap-3 md:grid-cols-2">
-                                <div>
-                                    <label :for="`email-member-${index}-name`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.name', 'Name') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-name`"
-                                        v-model="member.name"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
-
-                                <div>
-                                    <label :for="`email-member-${index}-email`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.email', 'E-Mail') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-email`"
-                                        v-model="member.email"
-                                        type="email"
-                                        required
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        placeholder="mitglied@example.org"
-                                    >
-                                </div>
-
-                                <div>
-                                    <label :for="`email-member-${index}-phone`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Telefon', 'Telefon') }}</label>
-                                    <input :id="`email-member-${index}-phone`" v-model.trim="member.phone" maxlength="40" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                </div>
-
-	                                <div>
-	                                    <label :for="`email-member-${index}-membership-status`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Mitgliedschaft', 'Mitgliedschaft') }}</label>
-	                                    <select :id="`email-member-${index}-membership-status`" v-model="member.membership_status" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-	                                        <option v-for="status in membershipStatuses" :key="status" :value="status">{{ statusLabel(status) }}</option>
-	                                    </select>
-	                                </div>
-
-                                    <div>
-                                        <label :for="`email-member-${index}-membership-type`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.membership_type', 'Mitgliedschaftstyp') }}</label>
-                                        <select
-                                            :id="`email-member-${index}-membership-type`"
-                                            v-model="member.club_membership_type_id"
-                                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                            @change="onEmailMemberTypeChange(member)"
-                                        >
-                                            <option value="">{{ tx('auto.Kein Typ', 'Kein Typ') }}</option>
-                                            <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
-                                        </select>
-                                    </div>
-
-                                    <div v-if="matchingContributionRulesFor(member.club_membership_type_id).length">
-                                        <label :for="`email-member-${index}-contribution-rule`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Beitragsregel', 'Beitragsregel') }}</label>
-                                        <select
-                                            :id="`email-member-${index}-contribution-rule`"
-                                            v-model="member.contribution_rule_id"
-                                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                            @change="onEmailMemberRuleChange(member)"
-                                        >
-                                            <option value="">{{ tx('auto.Manueller Beitrag', 'Manueller Beitrag') }}</option>
-                                            <option
-                                                v-for="rule in matchingContributionRulesFor(member.club_membership_type_id)"
-                                                :key="rule.id"
-                                                :value="rule.id"
-                                            >
-                                                {{ contributionRuleOptionLabel(rule) }}
-                                            </option>
-                                        </select>
-                                    </div>
-
-	                                <div>
-	                                    <label :for="`email-member-${index}-role`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.club_role', 'Vereinsrolle') }}</label>
-	                                    <select :id="`email-member-${index}-role`" v-model="member.role" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-	                                        <option v-for="role in clubRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
-	                                    </select>
-	                                </div>
-
-                                    <div>
-                                        <label :for="`email-member-${index}-family-group`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.household', 'Familie / Haushalt') }}</label>
-                                        <input :id="`email-member-${index}-family-group`" v-model.trim="member.family_group_key" maxlength="80" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    </div>
-
-                                    <div class="md:col-span-2 grid gap-3 sm:grid-cols-[1fr_8rem]">
-                                        <label :for="`email-member-${index}-street`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Straße', 'Straße') }}
-                                            <input :id="`email-member-${index}-street`" v-model.trim="member.street" maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                        </label>
-                                        <label :for="`email-member-${index}-house-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Hausnummer', 'Hausnummer') }}
-                                            <input :id="`email-member-${index}-house-number`" v-model.trim="member.house_number" maxlength="40" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                        </label>
-                                    </div>
-                                    <div>
-                                        <label :for="`email-member-${index}-postal-code`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.PLZ', 'PLZ') }}</label>
-                                        <input :id="`email-member-${index}-postal-code`" v-model.trim="member.postal_code" maxlength="30" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    </div>
-                                    <div>
-                                        <label :for="`email-member-${index}-city`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Ort', 'Ort') }}</label>
-                                        <input :id="`email-member-${index}-city`" v-model.trim="member.city" maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    </div>
-                                    <div>
-                                        <label :for="`email-member-${index}-country`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Land', 'Land') }}</label>
-                                        <input :id="`email-member-${index}-country`" v-model.trim="member.country" maxlength="2" placeholder="DE" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm uppercase text-primary">
-                                    </div>
-
-                                    <div>
-                                        <label :for="`email-member-${index}-payer`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.contribution_payer', 'Beitragszahler') }}</label>
-                                        <select :id="`email-member-${index}-payer`" v-model="member.contribution_payer_user_id" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                            <option value="">{{ tx('club_memberships.workspace.pays_self', 'Mitglied zahlt selbst') }}</option>
-                                            <option v-for="payer in selectedClub.members" :key="payer.id" :value="payer.id">{{ payer.name }} · {{ payer.email }}</option>
-                                        </select>
-                                    </div>
-
-	                                <div>
-	                                    <label :for="`email-member-${index}-member-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.member_number', 'Mitgliedsnummer') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-member-number`"
-                                        v-model="member.member_number"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
-
-                                <div>
-                                    <label :for="`email-member-${index}-license-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.license_number', 'Lizenznummer') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-license-number`"
-                                        v-model="member.athlete_license_number"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
-
-                                <div>
-                                    <label :for="`email-member-${index}-license-valid-until`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Lizenz gültig bis', 'Lizenz gültig bis') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-license-valid-until`"
-                                        v-model="member.athlete_license_valid_until"
-                                        type="date"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                    >
-                                </div>
-
-                                <div>
-                                    <label :for="`email-member-${index}-contribution`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.contribution', 'Beitrag') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-contribution`"
-                                        v-model="member.contribution_amount"
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        placeholder="0,00"
-                                    >
-                                    <p v-if="member.contribution_rule_id" class="mt-1 text-[11px] text-secondary">
-                                        {{ tx('auto.Aus Beitragsregel übernommen (jederzeit anpassbar).', 'Aus Beitragsregel übernommen (jederzeit anpassbar).') }}
+                            <div class="space-y-4">
+                                <div class="space-y-3">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">
+                                        {{ tx('auto.1. Basisdaten', '1. Basisdaten') }}
                                     </p>
+                                    <div class="grid gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label :for="`email-member-${index}-name`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.name', 'Name') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-name`"
+                                                v-model="member.name"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-email`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.email', 'E-Mail') }} *</label>
+                                            <input
+                                                :id="`email-member-${index}-email`"
+                                                v-model="member.email"
+                                                type="email"
+                                                required
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                placeholder="mitglied@example.org"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-role`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.club_role', 'Vereinsrolle') }}</label>
+                                            <select :id="`email-member-${index}-role`" v-model="member.role" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                                <option v-for="role in clubRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-membership-status`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Mitgliedschaft', 'Mitgliedschaft') }}</label>
+                                            <select :id="`email-member-${index}-membership-status`" v-model="member.membership_status" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                                <option v-for="status in membershipStatuses" :key="status" :value="status">{{ statusLabel(status) }}</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-interval`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.interval_label', 'Intervall') }}</label>
-                                    <select
-                                        :id="`email-member-${index}-interval`"
-                                        v-model="member.contribution_interval"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        @change="onEmailMemberIntervalChange(member)"
-                                    >
-                                        <option v-for="interval in contributionIntervals" :key="interval" :value="interval">{{ intervalLabel(interval) }}</option>
-                                    </select>
+                                <div class="space-y-3 border-t border-border pt-4">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">
+                                            {{ tx('auto.2. Tarif & Beitrag', '2. Tarif & Beitrag') }}
+                                        </p>
+                                        <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                            {{ emailMemberSummary(member) }}
+                                        </span>
+                                    </div>
+                                    <div class="grid gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label :for="`email-member-${index}-membership-type`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.membership_type', 'Mitgliedschaftstyp') }}</label>
+                                            <select
+                                                :id="`email-member-${index}-membership-type`"
+                                                v-model="member.club_membership_type_id"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                @change="onEmailMemberTypeChange(member)"
+                                            >
+                                                <option value="">{{ tx('auto.Kein Typ', 'Kein Typ') }}</option>
+                                                <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
+                                            </select>
+                                        </div>
+
+                                        <div v-if="matchingContributionRulesFor(member.club_membership_type_id).length">
+                                            <label :for="`email-member-${index}-contribution-rule`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Beitragsregel', 'Beitragsregel') }}</label>
+                                            <select
+                                                :id="`email-member-${index}-contribution-rule`"
+                                                v-model="member.contribution_rule_id"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                @change="onEmailMemberRuleChange(member)"
+                                            >
+                                                <option value="">{{ tx('auto.Manueller Beitrag', 'Manueller Beitrag') }}</option>
+                                                <option
+                                                    v-for="rule in matchingContributionRulesFor(member.club_membership_type_id)"
+                                                    :key="rule.id"
+                                                    :value="rule.id"
+                                                >
+                                                    {{ contributionRuleOptionLabel(rule) }}
+                                                </option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-contribution`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.contribution', 'Beitrag') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-contribution`"
+                                                v-model="member.contribution_amount"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                placeholder="0,00"
+                                            >
+                                            <p v-if="member.contribution_rule_id" class="mt-1 text-[11px] text-secondary">
+                                                {{ tx('auto.Aus Beitragsregel übernommen (jederzeit anpassbar).', 'Aus Beitragsregel übernommen (jederzeit anpassbar).') }}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-interval`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.interval_label', 'Intervall') }}</label>
+                                            <select
+                                                :id="`email-member-${index}-interval`"
+                                                v-model="member.contribution_interval"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                @change="onEmailMemberIntervalChange(member)"
+                                            >
+                                                <option v-for="interval in contributionIntervals" :key="interval" :value="interval">{{ intervalLabel(interval) }}</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-payment-method`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.payment_method_label', 'Zahlungsart') }}</label>
+                                            <select
+                                                :id="`email-member-${index}-payment-method`"
+                                                v-model="member.payment_method"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                @change="member.sepa_mandate_active = member.payment_method === 'sepa_debit'"
+                                            >
+                                                <option v-for="method in selectedClub.membership_payment_method_options" :key="method.value" :value="method.value">{{ method.label }}</option>
+                                            </select>
+                                        </div>
+
+                                        <template v-if="member.payment_method === 'sepa_debit'">
+                                            <div>
+                                                <label :for="`email-member-${index}-sepa-iban`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.sepa_iban', 'SEPA IBAN') }}</label>
+                                                <input
+                                                    :id="`email-member-${index}-sepa-iban`"
+                                                    v-model="member.sepa_iban"
+                                                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                    :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                                >
+                                            </div>
+
+                                            <div>
+                                                <label :for="`email-member-${index}-sepa-bic`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.sepa_bic', 'SEPA BIC') }}</label>
+                                                <input
+                                                    :id="`email-member-${index}-sepa-bic`"
+                                                    v-model="member.sepa_bic"
+                                                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                    :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                                >
+                                            </div>
+
+                                            <div>
+                                                <label :for="`email-member-${index}-mandate-reference`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.mandate_reference', 'Mandatsreferenz') }}</label>
+                                                <input
+                                                    :id="`email-member-${index}-mandate-reference`"
+                                                    v-model="member.sepa_mandate_reference"
+                                                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                    :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                                >
+                                            </div>
+
+                                            <div>
+                                                <label :for="`email-member-${index}-mandate-date`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.mandate_date', 'Mandatsdatum') }}</label>
+                                                <input
+                                                    :id="`email-member-${index}-mandate-date`"
+                                                    v-model="member.sepa_mandate_signed_on"
+                                                    type="date"
+                                                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                >
+                                            </div>
+
+                                            <label class="flex items-center gap-2 self-end rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                                <input
+                                                    v-model="member.sepa_mandate_active"
+                                                    type="checkbox"
+                                                    class="rounded border-border bg-bg"
+                                                    @change="member.payment_method = member.sepa_mandate_active ? 'sepa_debit' : 'bank_transfer'"
+                                                >
+                                                {{ tx('club_memberships.workspace.sepa_active', 'SEPA aktiv') }}
+                                            </label>
+                                        </template>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-payment-method`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.payment_method_label', 'Zahlungsart') }}</label>
-                                    <select
-                                        :id="`email-member-${index}-payment-method`"
-                                        v-model="member.payment_method"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        @change="member.sepa_mandate_active = member.payment_method === 'sepa_debit'"
-                                    >
-                                        <option v-for="method in selectedClub.membership_payment_method_options" :key="method.value" :value="method.value">{{ method.label }}</option>
-                                    </select>
-                                </div>
+                                <details class="rounded-lg border border-border bg-card p-3">
+                                    <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-primary">
+                                        <span>+ {{ tx('auto.Adresse, Telefon & Haushalt (optional)', 'Adresse, Telefon & Haushalt (optional)') }}</span>
+                                        <i class="las la-angle-down text-secondary" aria-hidden="true"></i>
+                                    </summary>
+                                    <div class="mt-3 grid gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label :for="`email-member-${index}-phone`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Telefon', 'Telefon') }}</label>
+                                            <input :id="`email-member-${index}-phone`" v-model.trim="member.phone" maxlength="40" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-next-invoice`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.next_invoice', 'Nächste automatische Rechnung') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-next-invoice`"
-                                        v-model="member.contribution_next_invoice_on"
-                                        type="date"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                    >
-                                </div>
+                                        <div>
+                                            <label :for="`email-member-${index}-family-group`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.household', 'Familie / Haushalt') }}</label>
+                                            <input :id="`email-member-${index}-family-group`" v-model.trim="member.family_group_key" maxlength="80" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        </div>
 
-                                <template v-if="member.payment_method === 'sepa_debit'">
-                                <div>
-                                    <label :for="`email-member-${index}-sepa-iban`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.sepa_iban', 'SEPA IBAN') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-sepa-iban`"
-                                        v-model="member.sepa_iban"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
+                                        <div class="md:col-span-2 grid gap-3 sm:grid-cols-[1fr_8rem]">
+                                            <label :for="`email-member-${index}-street`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Straße', 'Straße') }}
+                                                <input :id="`email-member-${index}-street`" v-model.trim="member.street" maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                            </label>
+                                            <label :for="`email-member-${index}-house-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Hausnummer', 'Hausnummer') }}
+                                                <input :id="`email-member-${index}-house-number`" v-model.trim="member.house_number" maxlength="40" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                            </label>
+                                        </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-sepa-bic`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.sepa_bic', 'SEPA BIC') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-sepa-bic`"
-                                        v-model="member.sepa_bic"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
+                                        <div>
+                                            <label :for="`email-member-${index}-postal-code`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.PLZ', 'PLZ') }}</label>
+                                            <input :id="`email-member-${index}-postal-code`" v-model.trim="member.postal_code" maxlength="30" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-mandate-reference`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.mandate_reference', 'Mandatsreferenz') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-mandate-reference`"
-                                        v-model="member.sepa_mandate_reference"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                        :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
-                                    >
-                                </div>
+                                        <div>
+                                            <label :for="`email-member-${index}-city`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Ort', 'Ort') }}</label>
+                                            <input :id="`email-member-${index}-city`" v-model.trim="member.city" maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-mandate-date`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.mandate_date', 'Mandatsdatum') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-mandate-date`"
-                                        v-model="member.sepa_mandate_signed_on"
-                                        type="date"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                    >
-                                </div>
+                                        <div>
+                                            <label :for="`email-member-${index}-country`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Land', 'Land') }}</label>
+                                            <input :id="`email-member-${index}-country`" v-model.trim="member.country" maxlength="2" placeholder="DE" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm uppercase text-primary">
+                                        </div>
+                                    </div>
+                                </details>
 
-                                <label class="flex items-center gap-2 self-end rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    <input
-                                        v-model="member.sepa_mandate_active"
-                                        type="checkbox"
-                                        class="rounded border-border bg-bg"
-                                        @change="member.payment_method = member.sepa_mandate_active ? 'sepa_debit' : 'bank_transfer'"
-                                    >
-                                    {{ tx('club_memberships.workspace.sepa_active', 'SEPA aktiv') }}
-                                </label>
-                                </template>
+                                <details class="rounded-lg border border-border bg-card p-3">
+                                    <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-primary">
+                                        <span>+ {{ tx('auto.Mitgliedsnummer, Lizenz, Beitragszahler & Laufzeit (optional)', 'Mitgliedsnummer, Lizenz, Beitragszahler & Laufzeit (optional)') }}</span>
+                                        <i class="las la-angle-down text-secondary" aria-hidden="true"></i>
+                                    </summary>
+                                    <div class="mt-3 grid gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label :for="`email-member-${index}-member-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.member_number', 'Mitgliedsnummer') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-member-number`"
+                                                v-model="member.member_number"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                            >
+                                        </div>
 
-                                <div>
-                                    <label :for="`email-member-${index}-membership-end`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.membership_end', 'Ende der Mitgliedschaft') }}</label>
-                                    <input
-                                        :id="`email-member-${index}-membership-end`"
-                                        v-model="member.membership_ends_on"
-                                        type="date"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                    >
-                                </div>
-                        </div>
+                                        <div>
+                                            <label :for="`email-member-${index}-payer`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.contribution_payer', 'Beitragszahler') }}</label>
+                                            <select :id="`email-member-${index}-payer`" v-model="member.contribution_payer_user_id" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                                <option value="">{{ tx('club_memberships.workspace.pays_self', 'Mitglied zahlt selbst') }}</option>
+                                                <option v-for="payer in selectedClub.members" :key="payer.id" :value="payer.id">{{ payer.name }} · {{ payer.email }}</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-license-number`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.license_number', 'Lizenznummer') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-license-number`"
+                                                v-model="member.athlete_license_number"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                                :placeholder="tx('club_memberships.workspace.optional', 'Optional')"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-license-valid-until`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Lizenz gültig bis', 'Lizenz gültig bis') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-license-valid-until`"
+                                                v-model="member.athlete_license_valid_until"
+                                                type="date"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-next-invoice`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.next_invoice', 'Nächste automatische Rechnung') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-next-invoice`"
+                                                v-model="member.contribution_next_invoice_on"
+                                                type="date"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                            >
+                                        </div>
+
+                                        <div>
+                                            <label :for="`email-member-${index}-membership-end`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.membership_end', 'Ende der Mitgliedschaft') }}</label>
+                                            <input
+                                                :id="`email-member-${index}-membership-end`"
+                                                v-model="member.membership_ends_on"
+                                                type="date"
+                                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                            >
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
                     </article>
                     </div>
 

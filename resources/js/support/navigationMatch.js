@@ -8,7 +8,8 @@ export const matchesNavigation = (currentUrl, paths = [], activeQuery = {}) => {
         return current.pathname === path || (path !== '/' && current.pathname.startsWith(`${path}/`))
     })
 
-    return matchesPath && Object.entries(activeQuery).every(([key, value]) =>
-        (current.searchParams.get(key) || null) === value,
-    )
+    return matchesPath && Object.entries(activeQuery).every(([key, value]) => {
+        const actual = current.searchParams.get(key) || null
+        return Array.isArray(value) ? value.includes(actual) : actual === value
+    })
 }
