@@ -409,7 +409,6 @@ class Wcag22AccessibilityContractTest extends TestCase
             'payoutForm.iban' => 'commerce.ui.iban_placeholder',
             'payoutForm.bic' => 'commerce.ui.bic_placeholder',
             'payoutForm.tax_number' => 'commerce.payout.ui.tax_number_optional',
-            'payoutForm.country_code' => 'commerce.payout.ui.country_code',
             'payoutForm.notes' => 'commerce.payout.ui.payout_notes',
         ] as $model => $key) {
             $this->assertMatchesRegularExpression(
@@ -417,6 +416,14 @@ class Wcag22AccessibilityContractTest extends TestCase
                 $panel,
             );
         }
+
+        $this->assertMatchesRegularExpression(
+            '~<CountrySelect[^>]*v-model="payoutForm\.country_code"[^>]*:label="\$t\(\'commerce\.payout\.ui\.country_code\'\)"~',
+            $panel,
+        );
+
+        $countrySelect = $this->source('resources/js/Components/CountrySelect.vue');
+        $this->assertStringContainsString(':aria-label="label"', $countrySelect);
     }
 
     public function test_commerce_product_inventory_and_variant_controls_have_programmatic_names(): void
