@@ -884,13 +884,24 @@ class TariffAccountAccessTest extends TestCase
                 $result = $this->putJson("$url/{$rule->id}", $data);
                 $surface === 'web' ? $result->assertRedirect()->assertSessionHasNoErrors() : $result->assertOk();
                 $this->assertSame($data['name'], $rule->fresh()->name);
-                $this->deleteJson("$url/{$rule->id}")->assertMethodNotAllowed();
+                if ($surface === 'api') {
+                    $this->deleteJson("$url/{$rule->id}")->assertMethodNotAllowed();
+                }
                 $rights[$needed] = false;
                 $club->users()->updateExistingPivot($user->id, ['permission_overrides' => $rights]);
                 $this->actingAs($user->fresh())->putJson("$url/{$rule->id}", array_replace($data, [
                     'name' => 'Änderung nach Rechteentzug',
                 ]))->assertForbidden();
+                if ($surface === 'web') {
+                    $this->actingAs($user->fresh())->deleteJson("$url/{$rule->id}")->assertForbidden();
+                }
                 $this->assertSame($data['name'], $rule->fresh()->name);
+                if ($surface === 'web') {
+                    $rights[$needed] = true;
+                    $club->users()->updateExistingPivot($user->id, ['permission_overrides' => $rights]);
+                    $this->actingAs($user->fresh())->deleteJson("$url/{$rule->id}")->assertRedirect()->assertSessionHasNoErrors();
+                    $this->assertFalse($club->contributionRules()->whereKey($rule->id)->exists());
+                }
             }
         }
     }
