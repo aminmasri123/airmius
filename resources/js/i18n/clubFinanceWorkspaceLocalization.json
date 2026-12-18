@@ -199,7 +199,14 @@
     "Notiz (optional)": "Notiz (optional)",
     "Wird gespeichert…": "Wird gespeichert…",
     "Bitte einen gültigen Betrag eingeben.": "Bitte einen gültigen Betrag eingeben.",
-    "Automatische Zuordnung": "Automatische Zuordnung"
+    "Automatische Zuordnung": "Automatische Zuordnung",
+    "+ Geschäftsjahr anlegen": "+ Geschäftsjahr anlegen",
+    "Noch kein Geschäftsjahr angelegt.": "Noch kein Geschäftsjahr angelegt.",
+    "Neues Geschäftsjahr anlegen": "Neues Geschäftsjahr anlegen",
+    "Beginn": "Beginn",
+    "Ende": "Ende",
+    "Geschäftsjahr speichern": "Geschäftsjahr speichern",
+    "Bitte Name, Beginn und Ende angeben.": "Bitte Name, Beginn und Ende angeben."
   },
   "en": {
     "Budgets & Teamkassen": "Budgets & team funds",
@@ -401,7 +408,14 @@
     "Notiz (optional)": "Note (optional)",
     "Wird gespeichert…": "Saving…",
     "Bitte einen gültigen Betrag eingeben.": "Enter a valid amount.",
-    "Automatische Zuordnung": "Automatic assignment"
+    "Automatische Zuordnung": "Automatic assignment",
+    "+ Geschäftsjahr anlegen": "+ Create fiscal year",
+    "Noch kein Geschäftsjahr angelegt.": "No fiscal year created yet.",
+    "Neues Geschäftsjahr anlegen": "Create new fiscal year",
+    "Beginn": "Start date",
+    "Ende": "End date",
+    "Geschäftsjahr speichern": "Save fiscal year",
+    "Bitte Name, Beginn und Ende angeben.": "Please enter name, start date, and end date."
   },
   "fr": {
     "Budgets & Teamkassen": "Budgets et caisses d'équipe",
@@ -603,7 +617,14 @@
     "Notiz (optional)": "Note (facultatif)",
     "Wird gespeichert…": "Enregistrement…",
     "Bitte einen gültigen Betrag eingeben.": "Veuillez saisir un montant valide.",
-    "Automatische Zuordnung": "Affectation automatique"
+    "Automatische Zuordnung": "Affectation automatique",
+    "+ Geschäftsjahr anlegen": "+ Créer un exercice",
+    "Noch kein Geschäftsjahr angelegt.": "Aucun exercice créé pour le moment.",
+    "Neues Geschäftsjahr anlegen": "Créer un nouvel exercice",
+    "Beginn": "Début",
+    "Ende": "Fin",
+    "Geschäftsjahr speichern": "Enregistrer l’exercice",
+    "Bitte Name, Beginn und Ende angeben.": "Veuillez indiquer le nom, la date de début et la date de fin."
   },
   "ar": {
     "Budgets & Teamkassen": "الميزانيات وصناديق الفرق",
@@ -805,6 +826,13 @@
     "Notiz (optional)": "ملاحظة (اختياري)",
     "Wird gespeichert…": "جارٍ الحفظ…",
     "Bitte einen gültigen Betrag eingeben.": "أدخل مبلغًا صالحًا.",
-    "Automatische Zuordnung": "تعيين تلقائي"
+    "Automatische Zuordnung": "تعيين تلقائي",
+    "+ Geschäftsjahr anlegen": "+ إنشاء سنة مالية",
+    "Noch kein Geschäftsjahr angelegt.": "لم يتم إنشاء سنة مالية بعد.",
+    "Neues Geschäftsjahr anlegen": "إنشاء سنة مالية جديدة",
+    "Beginn": "تاريخ البداية",
+    "Ende": "تاريخ النهاية",
+    "Geschäftsjahr speichern": "حفظ السنة المالية",
+    "Bitte Name, Beginn und Ende angeben.": "يرجى إدخال الاسم وتاريخ البداية وتاريخ النهاية."
   }
 }
