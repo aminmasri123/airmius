@@ -1897,6 +1897,31 @@ const applyContributionRuleToMember = (member) => {
     form.contribution_interval = rule.billing_interval || 'none'
 }
 
+const activeContributionRules = computed(() => contributionRules.value.filter((rule) => rule.is_active !== false))
+
+const applySelectedContributionRuleToMember = (member, ruleId) => {
+    const rule = activeContributionRules.value.find((item) => String(item.id) === String(ruleId))
+    if (!rule) return
+
+    const form = formFor(member)
+    if (rule.club_membership_type_id) {
+        form.club_membership_type_id = rule.club_membership_type_id
+    }
+    form.contribution_amount = rule.amount ?? ''
+    form.contribution_interval = rule.billing_interval || 'none'
+}
+
+const applySelectedContributionRuleToExternal = (ruleId) => {
+    const rule = activeContributionRules.value.find((item) => String(item.id) === String(ruleId))
+    if (!rule) return
+
+    if (rule.club_membership_type_id) {
+        externalMemberForm.club_membership_type_id = rule.club_membership_type_id
+    }
+    externalMemberForm.contribution_amount = rule.amount ?? ''
+    externalMemberForm.contribution_interval = rule.billing_interval || 'none'
+}
+
 const saveMember = async (member) => {
     if (!selectedClub.value || savingMemberIds.value.has(member.id)) return
 
@@ -3273,6 +3298,18 @@ const removeExternalMember = async (member) => {
                                 <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
                             </select>
                         </label>
+                        <label v-if="activeContributionRules.length" class="text-sm text-primary">{{ tx('club_memberships.workspace.apply_contribution_rule', 'Beitragsregel übernehmen') }}
+                            <select
+                                value=""
+                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"
+                                @change="applySelectedContributionRuleToExternal($event.target.value); $event.target.value = ''"
+                            >
+                                <option value="">{{ tx('club_memberships.workspace.select_contribution_rule', 'Regel auswählen …') }}</option>
+                                <option v-for="rule in activeContributionRules" :key="rule.id" :value="rule.id">
+                                    {{ rule.name }} · {{ formatMoney(rule.amount) }} / {{ intervalLabel(rule.billing_interval) }}
+                                </option>
+                            </select>
+                        </label>
                         <label class="text-sm text-primary">{{ tx('auto.Status', 'Status') }}
                             <select v-model="externalMemberForm.membership_status" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
                                 <option v-for="status in membershipStatuses" :key="status" :value="status">{{ statusLabel(status) }}</option>
@@ -4140,6 +4177,22 @@ const removeExternalMember = async (member) => {
                                     <option v-for="type in membershipTypes" :key="type.id" :value="type.id">{{ type.name }}</option>
                                 </select>
                                 <p v-if="contributionRulePreviewForMember(member)" class="mt-1 text-xs text-secondary">{{ contributionRulePreviewForMember(member) }}</p>
+                            </div>
+
+                            <div v-if="activeContributionRules.length">
+                                <label :for="`club-member-${member.id}-contribution-rule`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.apply_contribution_rule', 'Beitragsregel übernehmen') }}</label>
+                                <select
+                                    :id="`club-member-${member.id}-contribution-rule`"
+                                    value=""
+                                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                                    @change="applySelectedContributionRuleToMember(member, $event.target.value); $event.target.value = ''"
+                                >
+                                    <option value="">{{ tx('club_memberships.workspace.select_contribution_rule', 'Regel auswählen …') }}</option>
+                                    <option v-for="rule in activeContributionRules" :key="rule.id" :value="rule.id">
+                                        {{ rule.name }} · {{ formatMoney(rule.amount) }} / {{ intervalLabel(rule.billing_interval) }}
+                                    </option>
+                                </select>
+                                <p class="mt-1 text-xs text-secondary">{{ tx('club_memberships.workspace.apply_contribution_rule_hint', 'Übernimmt Betrag, Intervall und ggf. den Mitgliedschaftstyp.') }}</p>
                             </div>
 
                             <div>
