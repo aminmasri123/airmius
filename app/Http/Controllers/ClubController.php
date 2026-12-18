@@ -131,7 +131,7 @@ class ClubController extends Controller
 
         $canManageAccess = (bool) ($viewer['can_manage'] ?? false);
         $payload['administrationMembers'] = $canManageAccess
-            ? $club->members()
+            ? $club->users()
                 ->select('users.id', 'users.name', 'users.email')
                 ->orderBy('users.name')
                 ->get()
