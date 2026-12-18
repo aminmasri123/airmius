@@ -281,6 +281,7 @@ class ClubMembershipController extends Controller
                         'application_fields' => $type->application_fields,
                     ])->values(),
                     'dunning_rules' => \Illuminate\Support\Facades\Schema::hasTable('club_dunning_rules')
+                        && \Illuminate\Support\Facades\Schema::hasColumn('club_dunning_rules', 'level')
                         ? \App\Models\ClubDunningRule::query()
                             ->where('club_id', $club->id)
                             ->orderBy('level')
@@ -289,10 +290,10 @@ class ClubMembershipController extends Controller
                             ->map(fn (\App\Models\ClubDunningRule $rule) => [
                                 'id' => $rule->id,
                                 'name' => $rule->name,
-                                'level' => $rule->level,
-                                'days_overdue' => $rule->days_overdue,
-                                'grace_days' => $rule->grace_days,
-                                'fee_amount' => (float) $rule->fee_amount,
+                                'level' => (int) ($rule->level ?? 1),
+                                'days_overdue' => (int) ($rule->days_overdue ?? 7),
+                                'grace_days' => (int) ($rule->grace_days ?? 7),
+                                'fee_amount' => (float) ($rule->fee_amount ?? 0),
                                 'is_active' => (bool) $rule->is_active,
                                 'message_template' => $rule->message_template,
                             ])
