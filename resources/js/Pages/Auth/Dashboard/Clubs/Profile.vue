@@ -754,7 +754,27 @@ const syncMemberCardVisibility = () => {
     if (props.viewer.is_member || props.viewer.can_manage) return loadMemberCard()
 }
 
-const activeProfileTab = ref('overview')
+const resolveRequestedProfileTab = () => {
+    if (typeof window === 'undefined') return 'overview'
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    return ['overview', 'member', 'organization', 'management'].includes(requested) ? requested : 'overview'
+}
+const activeProfileTab = ref(resolveRequestedProfileTab())
+const selectProfileTab = (tabKey) => {
+    activeProfileTab.value = tabKey
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (tabKey === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', tabKey)
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+}
+const jumpToClubSection = (tabKey, sectionId) => {
+    selectProfileTab(tabKey)
+    if (typeof window === 'undefined') return
+    window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 60)
+}
 const hasOrganizationContent = computed(() =>
     (organization.value.departments?.length || 0) > 0
     || (organization.value.locations?.length || 0) > 0
@@ -1238,12 +1258,93 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
                         : 'border-transparent bg-transparent text-secondary hover:bg-inputBg hover:text-primary'"
                     :aria-current="activeProfileTab === tab.key ? 'page' : undefined"
-                    @click="activeProfileTab = tab.key"
+                    @click="selectProfileTab(tab.key)"
                 >
                     <i :class="tab.icon" aria-hidden="true"></i>
                     <span>{{ tab.label }}</span>
                 </button>
             </nav>
+
+            <section
+                v-if="activeProfileTab === 'organization' || activeProfileTab === 'management'"
+                class="surface-card p-3 sm:p-4"
+                :aria-label="tAuto('Schnellnavigation Vereinsverwaltung')"
+            >
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-link">
+                            {{ viewer.can_manage || hasManagementTab ? tAuto('Vereinsverwaltung · Organisation, Rollen & Nachweise') : tAuto('Mein Verein · Infos & Dokumente') }}
+                        </p>
+                        <p class="mt-0.5 text-sm text-secondary">
+                            {{ viewer.can_manage || hasManagementTab
+                                ? tAuto('Direktzugriff auf Struktur, Gremien, Vereinsjahre, Richtlinien, Metadaten, Stammdaten und Rollen.')
+                                : tAuto('Hier findest du Abteilungen, Ansprechpartner, Vereinsjahre und aktuelle Richtlinien deines Vereins.') }}
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-if="showOrganizationCard"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('organization', 'club-structure')"
+                        >
+                            <i class="las la-sitemap" aria-hidden="true"></i>
+                            <span>{{ tAuto('Struktur') }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('organization', 'club-governance')"
+                        >
+                            <i class="las la-users-cog" aria-hidden="true"></i>
+                            <span>{{ tAuto('Gremien') }}</span>
+                        </button>
+                        <button
+                            v-if="viewer.is_member || viewer.can_manage"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('organization', 'club-year-periods')"
+                        >
+                            <i class="las la-calendar-alt" aria-hidden="true"></i>
+                            <span>{{ tAuto('Vereinsjahre') }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('organization', 'club-policy-documents')"
+                        >
+                            <i class="las la-file-contract" aria-hidden="true"></i>
+                            <span>{{ tAuto('Dokumente') }}</span>
+                        </button>
+                        <button
+                            v-if="viewer.can_view_metadata"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('management', 'club-metadata')"
+                        >
+                            <i class="las la-tags" aria-hidden="true"></i>
+                            <span>{{ tAuto('Metadaten') }}</span>
+                        </button>
+                        <button
+                            v-if="canEditAnyClubData"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-buttonPrimary hover:text-link"
+                            @click="jumpToClubSection('management', 'club-master-data')"
+                        >
+                            <i class="las la-sliders-h" aria-hidden="true"></i>
+                            <span>{{ tAuto('Stammdaten & Audit') }}</span>
+                        </button>
+                        <Link
+                            v-if="viewer.can_manage || hasManagementTab"
+                            :href="route('auth.club-memberships.index', { club_id: clubProfile.id })"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-buttonPrimary/40 bg-buttonPrimary/10 px-3 py-1.5 text-xs font-semibold text-link transition hover:bg-buttonPrimary hover:text-buttonTextPrimary"
+                        >
+                            <i class="las la-user-shield" aria-hidden="true"></i>
+                            <span>{{ tAuto('Rollen, Delegation & Übergabe') }}</span>
+                        </Link>
+                    </div>
+                </div>
+            </section>
 
             <section v-if="activeProfileTab === 'member' && viewer.is_member" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -1504,7 +1605,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section v-if="activeProfileTab === 'organization' && showOrganizationCard" class="rounded-lg border border-border bg-card p-5">
+            <section id="club-structure" v-if="activeProfileTab === 'organization' && showOrganizationCard" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ ot('title') }}</h2>
@@ -1588,12 +1689,18 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <ClubGovernanceSection v-if="activeProfileTab === 'organization'" :club-id="clubProfile.id" />
+            <div id="club-governance" v-if="activeProfileTab === 'organization'">
+                <ClubGovernanceSection :club-id="clubProfile.id" />
+            </div>
 
-            <ClubYearPeriodsSection v-if="activeProfileTab === 'organization' && (viewer.is_member || viewer.can_manage)" :club-id="clubProfile.id" />
+            <div id="club-year-periods" v-if="activeProfileTab === 'organization' && (viewer.is_member || viewer.can_manage)">
+                <ClubYearPeriodsSection :club-id="clubProfile.id" />
+            </div>
             <ClubFinanceWorkspace v-if="activeProfileTab === 'management' && viewer.can_view_finance" :club-id="clubProfile.id" accounts-only />
 
-            <ClubPolicyDocumentsSection v-if="activeProfileTab === 'organization'" :club-id="clubProfile.id" />
+            <div id="club-policy-documents" v-if="activeProfileTab === 'organization'">
+                <ClubPolicyDocumentsSection :club-id="clubProfile.id" />
+            </div>
 
             <section v-if="activeProfileTab === 'overview' && openJobs.length" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1632,9 +1739,11 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <ClubMetadataSection v-if="activeProfileTab === 'management' && viewer.can_view_metadata" :club-id="clubProfile.id" />
+            <div id="club-metadata" v-if="activeProfileTab === 'management' && viewer.can_view_metadata">
+                <ClubMetadataSection :club-id="clubProfile.id" />
+            </div>
 
-            <section v-if="activeProfileTab === 'management' && canEditAnyClubData" class="rounded-lg border border-border bg-card p-5">
+            <section id="club-master-data" v-if="activeProfileTab === 'management' && canEditAnyClubData" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-lg font-semibold text-primary">{{ tAuto('Vereinsdaten') }}</h2>
                     <Link v-if="viewer.can_delete_club" :href="route('auth.clubs.settings.deletion', clubProfile.id)" class="inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:text-primary">

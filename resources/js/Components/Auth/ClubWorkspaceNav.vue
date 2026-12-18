@@ -6,7 +6,7 @@ const props = defineProps({
     active: {
         type: String,
         required: true,
-        validator: (value) => ['structure', 'memberships', 'inventory', 'shifts'].includes(value),
+        validator: (value) => ['structure', 'memberships', 'inventory', 'shifts', 'organization'].includes(value),
     },
     description: {
         type: String,

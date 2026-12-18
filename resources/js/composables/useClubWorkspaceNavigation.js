@@ -8,10 +8,26 @@ export const useClubWorkspaceNavigation = () => {
     const { can } = usePermissions()
     const { t } = useI18n()
     const hasClubMembership = computed(() => Boolean(page.props.workspaceContext?.clubs?.length || page.props.auth?.user?.clubs?.length || page.props.auth?.user?.club_count))
+    const activeClubId = computed(() => (
+        page.props.workspaceContext?.current?.id
+        ?? page.props.workspaceContext?.clubs?.[0]?.id
+        ?? page.props.auth?.user?.clubs?.[0]?.id
+        ?? null
+    ))
+    const canManageClubWorkspace = computed(() => Boolean(can('club-memberships.view') || can('club-cockpit.view')))
 
     const items = computed(() => [
         page.props.workAutomationAvailable
             ? { key: 'automation', label: t('shell.items.work_automation'), href: route('auth.work-automation.index'), icon: 'las la-cogs', activePaths: ['/club-work-automation'] }
+            : null,
+        activeClubId.value && (canManageClubWorkspace.value || hasClubMembership.value)
+            ? {
+                key: 'organization',
+                label: canManageClubWorkspace.value ? 'Vereinsverwaltung' : 'Mein Verein',
+                href: `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
+                icon: canManageClubWorkspace.value ? 'las la-building' : 'las la-landmark',
+                activePaths: ['/clubs'],
+            }
             : null,
         can('club-cockpit.view')
             ? {
