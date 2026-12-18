@@ -5403,7 +5403,7 @@
       "payment_was_error": "Zahlung war falsch erfasst",
       "payment_was_error_hint": "Nur wählen, wenn das Geld tatsächlich nie eingegangen ist. Verknüpfte Bankzahlungen können so nicht zurückgenommen werden.",
       "cancel_invoice_confirm": "Rechnung stornieren",
-      "accidentally_cancelled": "Versehentlich storniert",
+      "accidentally_cancelled": "Ersatzrechnung erstellen",
       "create_replacement": "Ersatzrechnung erstellen?",
       "create_replacement_warning": "Es wird eine neue Rechnung mit neuer Rechnungsnummer erstellt. Vorhandenes Mitgliedsguthaben wird übernommen. Das Mitglied erhält anschließend eine Benachrichtigung und eine E-Mail mit der neuen Rechnung.",
       "create_and_notify": "Erstellen und informieren",

@@ -4995,7 +4995,7 @@ const removeExternalMember = async (member) => {
                                             :disabled="processingInvoiceIds.has(invoice.id)"
                                             @click="replacementInvoice = invoice"
                                         >
-                                            {{ tx('club_memberships.workspace.accidentally_cancelled', 'Versehentlich storniert') }}
+                                            {{ tx('club_memberships.workspace.accidentally_cancelled', 'Ersatzrechnung erstellen') }}
                                         </button>
                                     </div>
                                 </td>
