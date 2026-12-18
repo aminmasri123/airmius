@@ -53,3 +53,21 @@ test('club setup steps keep their action links available after completion in web
     assert.match(cockpitNav, /:href="route\('auth\.clubs\.show', selectedClub\.id\)"/)
     assert.match(cockpitNav, /t\('Profil'\)/)
 })
+
+test('accounting receipt files expose secure preview and download links in web UI', () => {
+    const controller = readFileSync('app/Http/Controllers/ClubMembershipController.php', 'utf8')
+    assert.match(controller, /'preview_url'\s*=>\s*route\('auth\.files\.preview', \$entry->receiptFile->id\)/)
+    assert.match(controller, /'download_url'\s*=>\s*route\('auth\.files\.download', \$entry->receiptFile->id\)/)
+
+    const page = readFileSync('resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue', 'utf8')
+    assert.match(page, /:href="entry\.receipt_file\.preview_url"/)
+    assert.match(page, /:href="entry\.receipt_file\.download_url"/)
+    assert.match(page, /:href="editingFinanceEntryReceipt\.preview_url"/)
+    assert.match(page, /:href="editingFinanceEntryReceipt\.download_url"/)
+
+    const labels = JSON.parse(readFileSync('resources/js/i18n/clubReceiptUpload.json', 'utf8'))
+    for (const lang of ['de', 'en', 'fr', 'ar']) {
+        assert.ok(labels[lang]?.open, `missing open label for ${lang}`)
+        assert.ok(labels[lang]?.download, `missing download label for ${lang}`)
+    }
+})

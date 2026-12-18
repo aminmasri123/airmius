@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Kassenbuch-Belege direkt an der Buchung öffnen & herunterladen (Web)
+
+- **Vereinsbuchhaltung (`ClubMembershipController.php`, `ClubMemberships/Index.vue`, `clubReceiptUpload.json`):** Hochgeladene Belege (`receipt_file`) liefern im Web-Payload jetzt neben `display_name` auch die serverseitig autorisierten Links `preview_url` (`auth.files.preview`) und `download_url` (`auth.files.download`, strikt auf `receiptFile->club_id === $club->id` geprüft). In der Buchungstabelle sowie beim Bearbeiten einer Buchung lässt sich der Beleg direkt anklicken (Vorschau im neuen Tab) und herunterladen (DE/EN/FR/AR).
+
 ## 18.12.2026 · Mahnregeln: Versand per In-App + E-Mail & Schutz vor doppelten Mahngebühren (T19-07)
 
 - `ClubDunningService` ermittelt anhand der überfälligen Tage die passende aktive Mahnregel (`club_dunning_rules`), bucht die hinterlegte Mahngebühr maximal einmal pro Mahnstufe auf die Rechnung (Audit-Log `club.invoice.dunning_fee_applied`) und versendet sowohl die In-App-Benachrichtigung als auch die `ClubInvoiceReminder`-E-Mail (inkl. neuer Zahlungsfrist, Mahngebühr, Mahnstufe und individuellem Mahntext – auch für externe Mitglieder per E-Mail).

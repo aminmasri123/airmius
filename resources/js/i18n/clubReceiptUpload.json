@@ -6,7 +6,9 @@
         "confirm": "Beleg buchen",
         "already": "Dieser Beleg wurde bereits gebucht.",
         "failed": "Der Beleg konnte nicht hochgeladen werden.",
-        "file": "Beleg"
+        "file": "Beleg",
+        "open": "Öffnen",
+        "download": "Herunterladen"
     },
     "en": {
         "upload": "Upload receipt",
@@ -15,7 +17,9 @@
         "confirm": "Record receipt",
         "already": "This receipt has already been recorded.",
         "failed": "Unable to upload the receipt.",
-        "file": "Receipt"
+        "file": "Receipt",
+        "open": "Open",
+        "download": "Download"
     },
     "fr": {
         "upload": "Importer un justificatif",
@@ -24,7 +28,9 @@
         "confirm": "Enregistrer le justificatif",
         "already": "Ce justificatif a déjà été enregistré.",
         "failed": "Impossible d’importer le justificatif.",
-        "file": "Justificatif"
+        "file": "Justificatif",
+        "open": "Ouvrir",
+        "download": "Télécharger"
     },
     "ar": {
         "upload": "تحميل إيصال",
@@ -33,6 +39,8 @@
         "confirm": "تسجيل الإيصال",
         "already": "تم تسجيل هذا الإيصال مسبقًا.",
         "failed": "تعذّر تحميل الإيصال.",
-        "file": "الإيصال"
+        "file": "الإيصال",
+        "open": "فتح",
+        "download": "تنزيل"
     }
 }

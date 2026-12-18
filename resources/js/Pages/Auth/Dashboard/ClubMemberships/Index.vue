@@ -1259,6 +1259,8 @@ const resetFinanceEntryForm = (type = 'expense', entry = null) => {
     financeEntryForm.clearErrors()
 }
 
+const editingFinanceEntryReceipt = computed(() => financeEntries.value.find((e) => e.id === editingFinanceEntryId.value)?.receipt_file || null)
+
 const openFinanceEntryModal = (type = 'expense', entry = null) => {
     if (financeEntryForm.processing) return
     financeActionError.value = ''
@@ -5178,7 +5180,27 @@ const removeExternalMember = async (member) => {
                                 <td class="py-3 pr-4 text-secondary">{{ formatDate(entry.booked_on) }}</td>
                                 <td class="py-3 pr-4">
                                     <div class="font-semibold text-primary">{{ entry.title }}</div>
-                                    <div v-if="entry.receipt_file?.display_name" class="text-xs text-secondary [overflow-wrap:anywhere]">{{ receiptText('file') }} · {{ entry.receipt_file.display_name }}</div>
+                                    <div v-if="entry.receipt_file?.display_name" class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary [overflow-wrap:anywhere]">
+                                        <a
+                                            v-if="entry.receipt_file.preview_url"
+                                            :href="entry.receipt_file.preview_url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex items-center gap-1 font-semibold text-link underline-offset-2 hover:underline"
+                                        >
+                                            <i class="las la-paperclip" aria-hidden="true"></i>
+                                            {{ receiptText('file') }} · {{ entry.receipt_file.display_name }}
+                                        </a>
+                                        <span v-else>{{ receiptText('file') }} · {{ entry.receipt_file.display_name }}</span>
+                                        <a
+                                            v-if="entry.receipt_file.download_url"
+                                            :href="entry.receipt_file.download_url"
+                                            class="inline-flex items-center gap-1 font-semibold text-secondary underline-offset-2 hover:text-primary hover:underline"
+                                        >
+                                            <i class="las la-download" aria-hidden="true"></i>
+                                            {{ receiptText('download') }}
+                                        </a>
+                                    </div>
                                     <div class="text-xs text-secondary">
                                         {{ entry.entry_kind === 'transfer' ? 'Transfer' : entry.entry_kind === 'opening' ? 'Anfangsbestand' : entry.category || financeTypeLabel(entry.type) }}
                                         <span v-if="entry.reference"> · {{ entry.reference }}</span>
@@ -6084,6 +6106,27 @@ const removeExternalMember = async (member) => {
                 <p v-if="reviewingReceipt" class="my-2 text-sm text-primary [overflow-wrap:anywhere]">
                     <strong>{{ reviewingReceipt.file?.display_name }}</strong> · {{ receiptText('hint') }}
                 </p>
+                <div v-else-if="editingFinanceEntryReceipt?.display_name" class="my-2 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary [overflow-wrap:anywhere]">
+                    <span class="font-semibold">{{ receiptText('file') }} · {{ editingFinanceEntryReceipt.display_name }}</span>
+                    <a
+                        v-if="editingFinanceEntryReceipt.preview_url"
+                        :href="editingFinanceEntryReceipt.preview_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
+                    >
+                        <i class="las la-external-link-alt" aria-hidden="true"></i>
+                        {{ receiptText('open') }}
+                    </a>
+                    <a
+                        v-if="editingFinanceEntryReceipt.download_url"
+                        :href="editingFinanceEntryReceipt.download_url"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-secondary hover:text-primary hover:underline"
+                    >
+                        <i class="las la-download" aria-hidden="true"></i>
+                        {{ receiptText('download') }}
+                    </a>
+                </div>
                 <form class="mt-5 space-y-4" @submit.prevent="saveFinanceEntry">
                     <p v-if="financeActionError" role="alert" class="text-readable-red">{{ financeActionError }}</p>
                     <div class="grid gap-3 sm:grid-cols-2">

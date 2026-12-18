@@ -420,7 +420,12 @@ class ClubMembershipController extends Controller
                     'audit_logs' => ClubAuditLog::forClub($club, includeFinance: $canViewFinance),
                     'finance_entries' => $club->financeEntries->map(fn (ClubFinanceEntry $entry) => [
                         'receipt_file' => $entry->receiptFile?->club_id === $club->id
-                            ? ['display_name' => $entry->receiptFile->display_name] : null,
+                            ? [
+                                'id' => $entry->receiptFile->id,
+                                'display_name' => $entry->receiptFile->display_name,
+                                'preview_url' => route('auth.files.preview', $entry->receiptFile->id),
+                                'download_url' => route('auth.files.download', $entry->receiptFile->id),
+                            ] : null,
                         'club_money_account_id' => $entry->club_money_account_id,
                         'entry_kind' => $entry->entry_kind,
                         'team_id' => $entry->team_id,

@@ -1,5 +1,15 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Kassenbuch-Belege direkt in Buchungstabelle und Modal öffnen/herunterladen (Web)
+
+- Geändert: `app/Http/Controllers/ClubMembershipController.php`, `resources/js/i18n/clubReceiptUpload.json`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `tests/Frontend/clubWorkspace.test.mjs`, `public/build/*`.
+- `php -l app/Http/Controllers/ClubMembershipController.php`: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 21.06s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
+- `node --test tests/Frontend/clubWorkspace.test.mjs tests/Deployment/buildManifest.test.mjs`: **8/8 bestanden** (inkl. neuem Regressionstest für `preview_url`/`download_url` und DE/EN/FR/AR-Labels).
+- `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `php artisan test` (lokale Windows-PHP-CLI ohne `mbstring`), manuelle Browser-/Viewportprüfung noch ausstehend. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Mahnregeln mit E-Mail, In-App-Benachrichtigung & Mahngebühr verknüpft (T19-07)
 
 - Geändert / neu: `app/Services/ClubDunningService.php`, `app/Notifications/ClubInvoiceReminder.php`, `app/Http/Controllers/ClubMembershipController.php` (`sendReminder` nutzt `ClubDunningService::sendDunning` mit automatischer Stufen-Auswahl, einmaliger Mahngebühr pro Stufe ohne Doppelberechnung, In-App-Benachrichtigung + E-Mail auch für externe Mitglieder).
