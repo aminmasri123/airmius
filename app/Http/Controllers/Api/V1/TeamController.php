@@ -136,6 +136,50 @@ class TeamController extends Controller
             ]);
         }
 
+        if ($team->allowsDirectJoin()) {
+            DB::transaction(function () use ($team, $request) {
+                ClubActiveMembership::prepareTeamEntry($team->club, $request->user()->id, allowNewMembership: false);
+                $team->users()->syncWithoutDetaching([
+                    $request->user()->id => ['role' => 'Player'],
+                ]);
+                $this->syncTeamChatMembers($team, [$request->user()->id]);
+                TeamJoinRequest::query()
+                    ->where('team_id', $team->id)
+                    ->where('user_id', $request->user()->id)
+                    ->where('status', 'pending')
+                    ->update([
+                        'status' => 'accepted',
+                        'responded_at' => now(),
+                    ]);
+            });
+
+            $this->notifyTeamManagersLocalized(
+                $team,
+                'team.member_joined_directly',
+                'organization.notifications.team_member_joined_directly_title',
+                'organization.notifications.team_member_joined_directly_body',
+                ['user' => $request->user()->name, 'team' => $team->name],
+                [
+                    'url' => route('auth.teams.show', $team),
+                    'team_id' => $team->id,
+                    'club_id' => $team->club_id,
+                    'member_id' => $request->user()->id,
+                ],
+                $request->user()->id,
+            );
+
+            $freshTeam = $team->fresh()
+                ->load(['club.users', 'users', 'joinRequests.user'])
+                ->loadCount(['users', 'events']);
+            $freshTeam->setAttribute('viewer_pending_join_request_id', null);
+            $freshTeam->setAttribute('can_request_join', false);
+
+            return (new TeamResource($freshTeam))
+                ->additional(['message' => __('organization.team.joined_directly')])
+                ->response()
+                ->setStatusCode(200);
+        }
+
         $existingRequest = TeamJoinRequest::query()
             ->where('team_id', $team->id)
             ->where('user_id', $request->user()->id)
@@ -354,6 +398,7 @@ class TeamController extends Controller
             'club_id' => ['required', 'exists:clubs,id'],
             'name' => ['required', 'string', 'max:255'],
             'sport_type' => ['nullable', 'string', 'max:120'],
+            'join_mode' => ['sometimes', 'nullable', 'string', Rule::in(Team::JOIN_MODES)],
             'club_department_id' => ['nullable', Rule::exists('club_departments', 'id')->where('club_id', $request->integer('club_id'))],
             'club_location_id' => ['nullable', Rule::exists('club_locations', 'id')->where('club_id', $request->integer('club_id'))],
             'club_training_group_id' => ['nullable', Rule::exists('club_training_groups', 'id')->where('club_id', $request->integer('club_id'))],
@@ -381,6 +426,7 @@ class TeamController extends Controller
                 'club_id' => $club->id,
                 'name' => $data['name'],
                 'sport_type' => $data['sport_type'] ?? $club->sport_type ?? 'fussball',
+                'join_mode' => $data['join_mode'] ?? Team::JOIN_MODE_INHERIT_CLUB,
                 'club_department_id' => $data['club_department_id'] ?? null,
                 'club_location_id' => $data['club_location_id'] ?? null,
                 'club_training_group_id' => $data['club_training_group_id'] ?? null,
@@ -391,6 +437,7 @@ class TeamController extends Controller
             if ($existingTeam) {
                 $team->update([
                     'sport_type' => $data['sport_type'] ?? $team->sport_type,
+                    'join_mode' => $data['join_mode'] ?? $team->join_mode ?? Team::JOIN_MODE_INHERIT_CLUB,
                     'club_department_id' => $data['club_department_id'] ?? $team->club_department_id,
                     'club_location_id' => $data['club_location_id'] ?? $team->club_location_id,
                     'club_training_group_id' => $data['club_training_group_id'] ?? $team->club_training_group_id,
@@ -443,6 +490,7 @@ class TeamController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sport_type' => ['nullable', 'string', 'max:120'],
+            'join_mode' => ['sometimes', 'nullable', 'string', Rule::in(Team::JOIN_MODES)],
             'club_department_id' => ['nullable', Rule::exists('club_departments', 'id')->where('club_id', $team->club_id)],
             'club_location_id' => ['nullable', Rule::exists('club_locations', 'id')->where('club_id', $team->club_id)],
             'club_training_group_id' => ['nullable', Rule::exists('club_training_groups', 'id')->where('club_id', $team->club_id)],
@@ -471,6 +519,7 @@ class TeamController extends Controller
         $team->update([
             'name' => $data['name'],
             'sport_type' => $data['sport_type'] ?? $team->sport_type,
+            'join_mode' => $data['join_mode'] ?? $team->join_mode ?? Team::JOIN_MODE_INHERIT_CLUB,
             'club_department_id' => $data['club_department_id'] ?? null,
             'club_location_id' => $data['club_location_id'] ?? null,
             'club_training_group_id' => $data['club_training_group_id'] ?? null,
@@ -559,6 +608,7 @@ class TeamController extends Controller
             $team->users()->syncWithoutDetaching([
                 $joinRequest->user_id => ['role' => $data['role'] ?? 'Player'],
             ]);
+            $this->syncTeamChatMembers($team, [$joinRequest->user_id]);
 
             $joinRequest->update([
                 'status' => 'accepted',

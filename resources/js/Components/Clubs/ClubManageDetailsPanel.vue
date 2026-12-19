@@ -85,6 +85,15 @@ defineEmits(['update-club-profile'])
                 </span>
             </label>
 
+            <label class="block rounded-lg border border-border bg-bg p-3 text-sm text-primary md:col-span-2">
+                <span class="block font-semibold">{{ $t('Team-Beitritt für Vereinsmitglieder') }}</span>
+                <span class="block text-xs text-secondary">{{ $t('Standardregel, ob Vereinsmitglieder Teams direkt beitreten können oder erst eine Freigabe benötigen.') }}</span>
+                <select v-model="clubForm.team_join_mode" class="mt-2 w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                    <option value="approval_required">{{ $t('Nur nach Freigabe (Anfrage erforderlich)') }}</option>
+                    <option value="direct_join">{{ $t('Direkt beitreten erlauben') }}</option>
+                </select>
+            </label>
+
             <div class="md:col-span-2">
                 <label class="text-sm font-semibold text-primary">{{ $t('Vereinsnummer zur Prüfung') }}</label>
                 <input

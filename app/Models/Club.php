@@ -14,6 +14,15 @@ class Club extends Model
 {
     use HasFactory;
 
+    public const TEAM_JOIN_MODE_APPROVAL_REQUIRED = 'approval_required';
+
+    public const TEAM_JOIN_MODE_DIRECT_JOIN = 'direct_join';
+
+    public const TEAM_JOIN_MODES = [
+        self::TEAM_JOIN_MODE_APPROVAL_REQUIRED,
+        self::TEAM_JOIN_MODE_DIRECT_JOIN,
+    ];
+
     private static ?bool $clubUserHasMemberCardDesign = null;
 
     protected static function booted(): void
@@ -90,6 +99,7 @@ class Club extends Model
         'membership_application_document_types',
         'is_listed',
         'teams_are_listed',
+        'team_join_mode',
         'members_can_post_to_club',
         'members_can_post_to_teams',
         'logo',

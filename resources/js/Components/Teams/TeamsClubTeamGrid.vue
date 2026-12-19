@@ -773,7 +773,9 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                     :class="{ 'opacity-60': processingJoinTeamIds.has(team.id) }"
                     @click="requestJoinTeam(team)"
                 >
-                    {{ processingJoinTeamIds.has(team.id) ? $t('teams_workspace.ui.sending') : $t('teams_workspace.ui.request_join') }}
+                    {{ processingJoinTeamIds.has(team.id)
+                        ? $t('teams_workspace.ui.sending')
+                        : (team.allows_direct_join ? $t('Direkt beitreten') : $t('teams_workspace.ui.request_join')) }}
                 </button>
 
                 <p

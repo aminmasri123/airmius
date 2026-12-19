@@ -363,6 +363,7 @@ const clubForm = useForm({
     tax_exemption_valid_until: props.clubProfile.tax_exemption_valid_until || '',
     is_listed: props.clubProfile.is_listed !== false,
     teams_are_listed: props.clubProfile.teams_are_listed !== false,
+    team_join_mode: props.clubProfile.team_join_mode || 'approval_required',
     members_can_post_to_club: props.clubProfile.members_can_post_to_club !== false,
     members_can_post_to_teams: props.clubProfile.members_can_post_to_teams !== false,
 })
@@ -461,7 +462,7 @@ const updateClubProfile = () => {
     const payload = {
         ...(canEditClubProfile.value ? fieldsFor([
             'name', 'sport_type', 'country', 'street', 'house_number', 'postal_code', 'city', 'state',
-            'is_listed', 'teams_are_listed', 'members_can_post_to_club', 'members_can_post_to_teams',
+            'is_listed', 'teams_are_listed', 'team_join_mode', 'members_can_post_to_club', 'members_can_post_to_teams',
         ]) : {}),
         ...(canEditClubLegal.value ? fieldsFor([
             'official_club_number', 'registry_authority', 'registry_number', 'federation_affiliations',

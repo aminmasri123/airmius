@@ -23,8 +23,20 @@ class Team extends Model
         self::VISIBILITY_PUBLIC,
     ];
 
+    public const JOIN_MODE_INHERIT_CLUB = 'inherit_club';
+
+    public const JOIN_MODE_APPROVAL_REQUIRED = Club::TEAM_JOIN_MODE_APPROVAL_REQUIRED;
+
+    public const JOIN_MODE_DIRECT_JOIN = Club::TEAM_JOIN_MODE_DIRECT_JOIN;
+
+    public const JOIN_MODES = [
+        self::JOIN_MODE_INHERIT_CLUB,
+        self::JOIN_MODE_APPROVAL_REQUIRED,
+        self::JOIN_MODE_DIRECT_JOIN,
+    ];
+
     protected $fillable = [
-        'name', 'club_id', 'sport_year_period_id', 'sport_type', 'description', 'visibility', 'logo', 'cover_image',
+        'name', 'club_id', 'sport_year_period_id', 'sport_type', 'description', 'visibility', 'join_mode', 'logo', 'cover_image',
         'club_department_id', 'club_location_id', 'club_training_group_id',
         'birth_year_from', 'birth_year_to', 'performance_level', 'capacity',
         'waitlist_enabled', 'valid_from', 'valid_until',
@@ -49,6 +61,22 @@ class Team extends Model
     public function isPublic(): bool
     {
         return $this->visibility === self::VISIBILITY_PUBLIC;
+    }
+
+    public function effectiveJoinMode(): string
+    {
+        $teamMode = $this->join_mode ?: self::JOIN_MODE_INHERIT_CLUB;
+
+        if ($teamMode !== self::JOIN_MODE_INHERIT_CLUB) {
+            return $teamMode;
+        }
+
+        return $this->club?->team_join_mode ?: Club::TEAM_JOIN_MODE_APPROVAL_REQUIRED;
+    }
+
+    public function allowsDirectJoin(): bool
+    {
+        return $this->effectiveJoinMode() === self::JOIN_MODE_DIRECT_JOIN;
     }
 
     public function hasInternalAccess(?User $user): bool

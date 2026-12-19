@@ -9,7 +9,7 @@ class ClubProfilePermissions
 {
     public const PROFILE_FIELDS = [
         'name', 'sport_type', 'country', 'street', 'house_number', 'postal_code',
-        'city', 'state', 'is_listed', 'teams_are_listed',
+        'city', 'state', 'is_listed', 'teams_are_listed', 'team_join_mode',
         'members_can_post_to_club', 'members_can_post_to_teams',
     ];
 

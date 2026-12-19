@@ -125,6 +125,18 @@ defineProps({
                 </span>
             </label>
 
+            <label v-if="activeClubEditTab(club) === 'sichtbarkeit'" class="block rounded-lg border border-border bg-card p-3 text-sm text-primary xl:col-span-2">
+                <span class="block font-semibold">{{ $t('Team-Beitritt für Vereinsmitglieder') }}</span>
+                <span class="block text-xs text-secondary">{{ $t('Standardregel, ob Vereinsmitglieder Teams direkt beitreten können oder erst eine Freigabe benötigen.') }}</span>
+                <select
+                    v-model="clubEditFormFor(club).team_join_mode"
+                    class="mt-2 w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                >
+                    <option value="approval_required">{{ $t('Nur nach Freigabe (Anfrage erforderlich)') }}</option>
+                    <option value="direct_join">{{ $t('Direkt beitreten erlauben') }}</option>
+                </select>
+            </label>
+
             <label v-if="activeClubEditTab(club) === 'basis'" class="block xl:col-span-2">
                 <span class="text-xs font-semibold uppercase text-secondary">{{ $t('Vereinsnummer zur Prüfung') }}</span>
                 <input

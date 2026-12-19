@@ -71,6 +71,7 @@ class ClubProfileRules
             'sepa_bic' => ['nullable', 'string', \App\Support\SepaData::rule('bic')],
             'is_listed' => ['boolean'],
             'teams_are_listed' => ['boolean'],
+            'team_join_mode' => ['nullable', 'string', \Illuminate\Validation\Rule::in(\App\Models\Club::TEAM_JOIN_MODES)],
             'members_can_post_to_club' => ['boolean'],
             'members_can_post_to_teams' => ['boolean'],
         ];

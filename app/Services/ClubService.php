@@ -39,6 +39,7 @@ class ClubService
                 'sepa_bic' => $data['sepa_bic'] ?? null,
                 'is_listed' => $data['is_listed'] ?? true,
                 'teams_are_listed' => $data['teams_are_listed'] ?? true,
+                'team_join_mode' => $data['team_join_mode'] ?? Club::TEAM_JOIN_MODE_APPROVAL_REQUIRED,
                 'members_can_post_to_club' => $data['members_can_post_to_club'] ?? true,
                 'members_can_post_to_teams' => $data['members_can_post_to_teams'] ?? true,
                 'owner_id' => $user->id,

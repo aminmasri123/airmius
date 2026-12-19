@@ -89,6 +89,7 @@ const editForm = useForm({
     sport_type: props.teamProfile?.sport_type || '',
     description: props.teamProfile?.description || '',
     visibility: props.teamProfile?.visibility || 'club',
+    join_mode: props.teamProfile?.join_mode || 'inherit_club',
     sport_year_period_id: props.teamProfile?.sport_year_period_id ?? '',
 })
 
@@ -97,6 +98,7 @@ const openEditModal = () => {
     editForm.sport_type = props.teamProfile?.sport_type || ''
     editForm.description = props.teamProfile?.description || ''
     editForm.visibility = props.teamProfile?.visibility || 'club'
+    editForm.join_mode = props.teamProfile?.join_mode || 'inherit_club'
     editForm.sport_year_period_id = props.teamProfile?.sport_year_period_id ?? ''
     editForm.clearErrors()
     showEditModal.value = true
@@ -617,7 +619,7 @@ const confirmLogoCrop = ({ file }) => {
                                 class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
                                 @click="requestJoin"
                             >
-                                {{ tAuto('Beitritt anfragen') }}
+                                {{ viewer.allows_direct_join ? tAuto('Direkt beitreten') : tAuto('Beitritt anfragen') }}
                             </button>
                             <span v-else-if="!isPublicView && viewer.has_pending_join_request" class="rounded-lg border border-border px-4 py-2 text-sm text-secondary">
                                 {{ tAuto('Anfrage gesendet') }}
@@ -1228,6 +1230,20 @@ const confirmLogoCrop = ({ file }) => {
                             {{ tAuto('Auch bei öffentlicher Sicht bleiben Mitgliederliste, Dateien, Trainingsbeteiligung und interne Beiträge geschützt.') }}
                         </p>
                         <p v-if="editForm.errors.visibility" class="mt-1 text-xs text-red-500">{{ editForm.errors.visibility }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-primary" for="team-edit-join-mode">{{ tAuto('Beitritt für Vereinsmitglieder') }}</label>
+                        <select
+                            id="team-edit-join-mode"
+                            v-model="editForm.join_mode"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        >
+                            <option value="inherit_club">{{ tAuto('Vereinsstandard übernehmen') }}</option>
+                            <option value="approval_required">{{ tAuto('Nur nach Freigabe (Anfrage erforderlich)') }}</option>
+                            <option value="direct_join">{{ tAuto('Direkt beitreten erlauben') }}</option>
+                        </select>
+                        <p v-if="editForm.errors.join_mode" class="mt-1 text-xs text-red-500">{{ editForm.errors.join_mode }}</p>
                     </div>
 
                     <div class="flex justify-end gap-2 border-t border-border pt-4">

@@ -102,6 +102,7 @@ class ClubResource extends JsonResource
             'member_pause_requests_enabled' => (bool) $this->member_pause_requests_enabled,
             'is_listed' => (bool) $this->is_listed,
             'teams_are_listed' => (bool) $this->teams_are_listed,
+            'team_join_mode' => $this->team_join_mode ?: \App\Models\Club::TEAM_JOIN_MODE_APPROVAL_REQUIRED,
             'members_can_post_to_club' => (bool) $this->members_can_post_to_club,
             'members_can_post_to_teams' => (bool) $this->members_can_post_to_teams,
             'visibility' => $this->visibility,

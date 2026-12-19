@@ -1,5 +1,14 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Team-Beitrittsmodus (Vereinsstandard + Team-Override) & API-Chat-Sync
+
+- **Datenbank & Models (`2026_12_19_140000_add_team_join_mode_settings.php`, `Club.php`, `Team.php`):** Neues Feld `clubs.team_join_mode` (`approval_required` als Standard, optional `direct_join`) sowie `teams.join_mode` (`inherit_club` als Standard, optional `approval_required` oder `direct_join`) mit `Team::effectiveJoinMode()` und `Team::allowsDirectJoin()`.
+- **Backend & API (`TeamController.php`, `Api/V1/TeamController.php`, `ClubProfilePermissions.php`, `ClubProfileRules.php`, `ClubService.php`, `ClubResource.php`, `TeamResource.php`):**
+  - Vereinsmitglieder können Teams im Modus `direct_join` direkt als `Player` beitreten (inkl. `ClubActiveMembership::assertTeamEntryAllowed`, Team-Chat-Sync, Gamification und Info-Benachrichtigung an Team-Manager).
+  - Paritäts-Fix in `Api/V1/TeamController::approveJoinRequest`: Auch bei Freigabe über die API/Flutter-App wird der neue Team-Nutzer nun automatisch in den Team-Chat (`syncTeamChatMembers`) aufgenommen.
+- **Web & Übersetzungen (`TeamsClubEditForm.vue`, `ClubManageDetailsPanel.vue`, `Clubs/Profile.vue`, `Teams/Profile.vue`, `TeamsClubTeamGrid.vue`, `useTeamsWorkspace.js`, `lang/{de,en,fr,ar}/organization.php`):** Auswahlfeld für den Vereinsstandard unter Sichtbarkeit/Vereinsdetails, Team-Override im Team-Bearbeiten-Dialog sowie kontextabhängige Button-Beschriftung (**„Direkt beitreten“** vs. **„Beitritt anfragen“**).
+- **Tests (`tests/Feature/TeamJoinModeTest.php`):** Feature-Tests für Default-Anfrage, Direktbeitritt (Web & API), Team-Overrides, Team-Chat-Sync und API-Freigabe-Parität.
+
 ## 19.12.2026 · CI-Fix für Hostinger-Deployment #420 (Lokalisierung & Routen-Inventar)
 
 - **Lokalisierung (`resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `public/build/*`):** Alle 9 zuvor hartcodierten deutschen UI-Texte und Platzhalter für externe Kader-Mitglieder, Einladungen und Team-Rundmails in die mehrsprachige `copy`-Tabelle (`de`, `en`, `fr`, `ar`) überführt, sodass `LocalizationIntegrityTest` und `ReleasePreflightTest` wieder grün sind.
