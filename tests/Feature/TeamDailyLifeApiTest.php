@@ -300,4 +300,59 @@ class TeamDailyLifeApiTest extends TestCase
         $response->assertDontSee('PRIVATE-PICKUP');
         $response->assertDontSee('PRIVATE-DESTINATION');
     }
+
+    public function test_stable_routine_reports_zero_open_tasks_and_non_ball_sports_omit_ball_materials(): void
+    {
+        $owner = User::factory()->create();
+        $player = User::factory()->create(['name' => 'Runner One']);
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Running Club']);
+        $team = Team::factory()->create([
+            'club_id' => $club->id,
+            'name' => 'Laufgruppe',
+            'sport_type' => 'running',
+        ]);
+        $team->users()->attach($player->id, ['role' => TeamRoles::PLAYER]);
+
+        $event = Event::query()->create([
+            'team_id' => $team->id,
+            'club_id' => $club->id,
+            'user_id' => $owner->id,
+            'title' => '10km Tempo',
+            'type' => 'training',
+            'visibility' => 'organization',
+            'status' => 'scheduled',
+            'start_time' => now()->addDays(2),
+        ]);
+        $event->participants()->attach($player->id, [
+            'status' => 'yes',
+            'response_mode' => 'self',
+            'responded_at' => now(),
+        ]);
+        Ride::query()->create([
+            'team_id' => $team->id,
+            'club_id' => $club->id,
+            'event_id' => $event->id,
+            'driver_id' => $player->id,
+            'visibility' => 'team',
+            'from' => 'Park',
+            'to' => 'Track',
+            'departure_time' => now()->addDays(2)->subHour(),
+            'seats' => 3,
+            'contact_details' => 'Chat',
+        ]);
+
+        Sanctum::actingAs($player);
+
+        $response = $this->getJson('/api/v1/teams/'.$team->id.'/daily-life')
+            ->assertOk()
+            ->assertJsonPath('data.team.viewer_role', TeamRoles::PLAYER)
+            ->assertJsonPath('data.today.open_tasks', 0)
+            ->assertJsonPath('data.tasks.items.0.key', 'team_routine_stable')
+            ->assertJsonPath('data.tasks.items.0.status', 'done');
+
+        $this->assertNotEmpty($response->json('data.tasks.items.0.href'));
+        $materialKeys = collect($response->json('data.materials.suggested_lists'))->pluck('key')->all();
+        $this->assertNotContains('balls', $materialKeys);
+        $this->assertNotContains('jerseys', $materialKeys);
+    }
 }

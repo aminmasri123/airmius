@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teamalltag: Bugfix (`$viewerRole`), Aufgaben-Zähler, Sportarten-Logik & Interaktivität im Widget
+
+- Geändert: `app/Services/TeamDailyLifeService.php`, `resources/js/Components/Teams/TeamDailyHomeWidget.vue`, `tests/Feature/TeamDailyLifeApiTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l app/Services/TeamDailyLifeService.php` und `php -l tests/Feature/TeamDailyLifeApiTest.php`: **bestanden** (keine Syntaxfehler).
+- `php -d extension=pdo_sqlite -d extension=sqlite3 -d extension=openssl -d extension=fileinfo vendor/bin/phpunit tests/Feature/TeamDailyLifeApiTest.php tests/Feature/TeamSportYearPlanningTest.php tests/Feature/TeamNavigationFollowupTest.php tests/Feature/MobileTeamPenaltyApiTest.php` (Windows, PHP 8.4.28, PHPUnit 11.5.56): **bestanden** (`OK (12 tests, 224 assertions)`).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1275 modules transformed`, `✓ built in 17.59s`).
+- Nicht ausgeführt: Interaktiver Browser-/Playwright-Test für das Widget und Flutter-App-Anbindung (in diesem Lauf Backend, Web-Widget, Build und PHPUnit-Regression umgesetzt). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Team-Beitrittsmodus (Vereinsstandard + Team-Override) & API-Chat-Sync
 
 - Geändert / neu: `database/migrations/2026_12_19_140000_add_team_join_mode_settings.php`, `app/Models/Club.php`, `app/Models/Team.php`, `app/Support/ClubProfilePermissions.php`, `app/Support/Validation/ClubProfileRules.php`, `app/Services/ClubService.php`, `app/Http/Resources/Api/V1/ClubResource.php`, `app/Http/Resources/Api/V1/TeamResource.php`, `app/Http/Controllers/TeamController.php`, `app/Http/Controllers/Api/V1/TeamController.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Components/Teams/TeamsClubEditForm.vue`, `resources/js/Components/Clubs/ClubManageDetailsPanel.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `tests/Feature/TeamJoinModeTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

@@ -23,13 +23,15 @@ class TeamDailyLifeService
             ->get();
         $teamUserIds = $members->pluck('id')->map(fn ($id) => (int) $id)->all();
         $viewerMembership = $members->firstWhere('id', $viewer->id);
-        $viewerRole = $viewerMembership?->pivot?->role;
+        $viewerRoles = $viewerMembership ? TeamRoles::memberRoles($viewerMembership->pivot) : [];
+        $viewerRole = $viewerRoles[0] ?? null;
         $isTeamMember = $viewerMembership !== null;
         $canManageTeam = $viewer->can('update', $team);
-        $canManageOperations = $canManageTeam || in_array($viewerRole, TeamRoles::TEAM_STAFF_ROLES, true);
+        $canManageOperations = $canManageTeam
+            || array_intersect($viewerRoles, TeamRoles::TEAM_LEADERSHIP_ROLES) !== [];
         $canManageCashbox = ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TEAM_CASHBOX_MANAGE)
             || (! ClubPermissions::explicitlyDenies($team->club, $viewer, ClubPermissions::TEAM_CASHBOX_MANAGE)
-                && $canManageOperations);
+                && ($canManageTeam || array_intersect($viewerRoles, TeamRoles::TEAM_FINANCE_ROLES) !== []));
         $events = Event::query()
             ->where('team_id', $team->id)
             ->where('status', '!=', 'cancelled')
@@ -55,6 +57,7 @@ class TeamDailyLifeService
         $rides = $this->rides($team, $nextEvent, $isTeamMember || $canManageTeam);
         $cash = $this->cashBox($team, $viewer, $canManageCashbox);
         $guardian = $this->guardianMode($members, $canManageOperations);
+        $taskRoutes = $this->taskRoutes($team, $nextEvent);
         $tasks = $this->tasks(
             $nextEvent,
             $attendance,
@@ -66,8 +69,10 @@ class TeamDailyLifeService
             $canManageOperations,
             $isTeamMember,
             $viewerResponse,
+            $taskRoutes,
         );
-        $materials = $this->materials($nextEvent);
+        $openTaskCount = count(array_filter($tasks, fn (array $task) => ($task['key'] ?? null) !== 'team_routine_stable'));
+        $materials = $this->materials($nextEvent, $team->sport_type);
         $season = $this->seasonPlanning($team, $events);
 
         return [
@@ -88,8 +93,8 @@ class TeamDailyLifeService
             ],
             'today' => [
                 'next_event_id' => $nextEvent?->id,
-                'primary_action' => $this->primaryAction($tasks, $team, $nextEvent),
-                'open_tasks' => count($tasks),
+                'primary_action' => $this->primaryAction($tasks, $team, $taskRoutes),
+                'open_tasks' => $openTaskCount,
                 'attendance_missing' => (int) ($attendance['missing'] ?? 0),
                 'open_fees' => $cash['counts']['open'],
                 'available_carpool_seats' => $rides['available_seats_total'],
@@ -319,45 +324,46 @@ class TeamDailyLifeService
         bool $canManage,
         bool $isTeamMember,
         ?string $viewerResponse,
+        array $taskRoutes,
     ): array {
         $tasks = [];
 
         if (! $canManage && $isTeamMember && $nextEvent && ! $viewerResponse) {
-            $tasks[] = $this->task('confirm_attendance', 'high', 'player_or_parent', 1, $nextEvent->participant_response_deadline_at?->toIso8601String());
+            $tasks[] = $this->task('confirm_attendance', 'high', 'player_or_parent', 1, $nextEvent->participant_response_deadline_at?->toIso8601String(), $taskRoutes);
         }
 
         if ($canManage && ($attendance['missing'] ?? 0) > 0) {
-            $tasks[] = $this->task('remind_missing_responses', 'high', 'coach', count($missingResponses), $nextEvent?->participant_response_deadline_at?->toIso8601String());
+            $tasks[] = $this->task('remind_missing_responses', 'high', 'coach', count($missingResponses), $nextEvent?->participant_response_deadline_at?->toIso8601String(), $taskRoutes);
         }
 
         if ($canManage && ($attendance['attendance_rate'] ?? 100) < 70 && $nextEvent) {
-            $tasks[] = $this->task('check_squad_availability', 'medium', 'coach', (int) ($attendance['yes'] ?? 0), null);
+            $tasks[] = $this->task('check_squad_availability', 'medium', 'coach', (int) ($attendance['yes'] ?? 0), null, $taskRoutes);
         }
 
         if ($rides['needs_more_seats']) {
-            $tasks[] = $this->task('organize_carpool', 'medium', 'parent_or_driver', 0, $nextEvent?->start_time?->subHours(6)->toIso8601String());
+            $tasks[] = $this->task('organize_carpool', 'medium', 'parent_or_driver', 0, $nextEvent?->start_time?->subHours(6)->toIso8601String(), $taskRoutes);
         }
 
         if (($cash['counts']['open'] ?? 0) > 0) {
-            $tasks[] = $this->task($canManage ? 'collect_open_fees' : 'review_own_fee', 'medium', $canManage ? 'treasurer_or_coach' : 'player_or_parent', (int) $cash['counts']['open'], null);
+            $tasks[] = $this->task($canManage ? 'collect_open_fees' : 'review_own_fee', 'medium', $canManage ? 'treasurer_or_coach' : 'player_or_parent', (int) $cash['counts']['open'], null, $taskRoutes);
         }
 
         if ($canManage && $guardian['recommended'] && ($guardian['linked_guardians_count'] ?? 0) < ($guardian['minor_members_count'] ?? 0)) {
-            $tasks[] = $this->task('complete_parent_links', 'medium', 'coach', (int) ($guardian['minor_members_count'] - $guardian['linked_guardians_count']), null);
+            $tasks[] = $this->task('complete_parent_links', 'medium', 'coach', (int) ($guardian['minor_members_count'] - $guardian['linked_guardians_count']), null, $taskRoutes);
         }
 
         if ($canManage && $upcomingEvents < 4) {
-            $tasks[] = $this->task('extend_season_calendar', 'low', 'coach', $upcomingEvents, null);
+            $tasks[] = $this->task('extend_season_calendar', 'low', 'coach', $upcomingEvents, null, $taskRoutes);
         }
 
         if ($tasks === []) {
-            $tasks[] = $this->task('team_routine_stable', 'low', $canManage ? 'coach' : 'team', 0, null);
+            $tasks[] = $this->task('team_routine_stable', 'low', $canManage ? 'coach' : 'team', 0, null, $taskRoutes);
         }
 
         return array_slice($tasks, 0, 10);
     }
 
-    private function materials(?Event $event): array
+    private function materials(?Event $event, ?string $sportType = null): array
     {
         if (! $event) {
             return [
@@ -367,13 +373,22 @@ class TeamDailyLifeService
             ];
         }
 
+        $nonBallSports = [
+            'running', 'swimming', 'athletics', 'cycling', 'martial_arts',
+            'gymnastics', 'rowing', 'triathlon', 'climbing', 'fitness', 'boxing', 'judo', 'karate',
+        ];
+        $isNonBallSport = $sportType !== null && in_array(strtolower($sportType), $nonBallSports, true);
+
         $items = [
             ['key' => 'first_aid', 'required' => true, 'assignee_role' => 'coach'],
             ['key' => 'water', 'required' => true, 'assignee_role' => 'team'],
-            ['key' => 'balls', 'required' => in_array($event->type, ['training', 'match'], true), 'assignee_role' => 'coach'],
         ];
 
-        if ($event->type === 'match') {
+        if (! $isNonBallSport) {
+            $items[] = ['key' => 'balls', 'required' => in_array($event->type, ['training', 'match'], true), 'assignee_role' => 'coach'];
+        }
+
+        if ($event->type === 'match' && ! $isNonBallSport) {
             $items[] = ['key' => 'jerseys', 'required' => true, 'assignee_role' => 'player_or_parent'];
         }
 
@@ -437,13 +452,13 @@ class TeamDailyLifeService
         return $events;
     }
 
-    private function primaryAction(array $tasks, Team $team, ?Event $nextEvent): array
+    private function taskRoutes(Team $team, ?Event $nextEvent): array
     {
-        $task = $tasks[0] ?? $this->task('team_routine_stable', 'low', 'team', 0, null);
         // Private team events are scoped by team_id and can have no club_id.
         $calendar = route('auth.events.index', ['team_id' => $team->id]);
         $eventHref = $nextEvent ? route('auth.events.show', $nextEvent) : $calendar;
-        $routes = [
+
+        return [
             'confirm_attendance' => [$eventHref, 'las la-calendar-check', '/api/v1/events/{event}/participation'],
             'remind_missing_responses' => [$eventHref, 'las la-bell', '/api/v1/events/{event}'],
             'check_squad_availability' => [$eventHref, 'las la-users', '/api/v1/events/{event}'],
@@ -454,7 +469,12 @@ class TeamDailyLifeService
             'extend_season_calendar' => [$calendar, 'las la-calendar-plus', '/api/v1/events'],
             'team_routine_stable' => [route('auth.teams.index', ['club_id' => $team->club_id]), 'las la-check-circle', '/api/v1/teams/{team}/daily-life'],
         ];
-        [$href, $icon, $apiTarget] = $routes[$task['key']] ?? $routes['team_routine_stable'];
+    }
+
+    private function primaryAction(array $tasks, Team $team, array $taskRoutes): array
+    {
+        $task = $tasks[0] ?? $this->task('team_routine_stable', 'low', 'team', 0, null, $taskRoutes);
+        [$href, $icon, $apiTarget] = $taskRoutes[$task['key']] ?? $taskRoutes['team_routine_stable'];
 
         return [
             'key' => $task['key'],
@@ -480,15 +500,19 @@ class TeamDailyLifeService
         ];
     }
 
-    private function task(string $key, string $priority, string $assigneeRole, int $count, ?string $dueAt): array
+    private function task(string $key, string $priority, string $assigneeRole, int $count, ?string $dueAt, array $taskRoutes): array
     {
+        [$href, $icon] = $taskRoutes[$key] ?? $taskRoutes['team_routine_stable'];
+
         return [
             'key' => $key,
             'priority' => $priority,
             'assignee_role' => $assigneeRole,
             'count' => $count,
             'due_at' => $dueAt,
-            'status' => 'open',
+            'status' => $key === 'team_routine_stable' ? 'done' : 'open',
+            'href' => $href,
+            'icon' => $icon,
         ];
     }
 

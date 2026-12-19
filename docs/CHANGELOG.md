@@ -1,5 +1,17 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teamalltag: Bugfix (`$viewerRole`), Aufgaben-Zähler, Sportarten-Logik & Interaktivität im Widget
+
+- **Backend (`app/Services/TeamDailyLifeService.php`):**
+  - Undefinierte Variable `$viewerRole` behoben (`$viewerRole = $viewerRoles[0] ?? null`).
+  - `today.open_tasks` zählt den Fallback-Eintrag `team_routine_stable` nicht mehr als offene Aufgabe mit (`status: 'done'`, Zähler `0` wenn alles im Plan ist).
+  - Jede Aufgabe in `tasks.items` erhält nun direkt `href` und `icon` aus einer zentralen Routen-Zuordnung (`taskRoutes()`).
+  - `materials()` ist sportartbewusst: Nicht-Ballsportarten (z. B. `running`, `swimming`, `athletics`, `cycling`, `martial_arts`) erhalten keine unpassenden `balls`-/`jerseys`-Vorschläge.
+- **Web (`resources/js/Components/Teams/TeamDailyHomeWidget.vue`, `public/build/*`):**
+  - 1-Klick-Zu-/Absage-Buttons (`yes`, `late`, `maybe`, `no`) direkt in der „Nächster Termin“-Karte für Teammitglieder über `POST /api/v1/events/{event}/participation`.
+  - Alle 4 KPI-Kacheln (Rückmeldequote, Offene Aufgaben, Freie Plätze, Offene Gebühren) sowie alle Einträge in der Aufgabenliste sind nun direkt klickbar; das Aufgaben-Badge zeigt `flow.today.open_tasks`.
+- **Tests (`tests/Feature/TeamDailyLifeApiTest.php`):** Regressionstest für `open_tasks === 0` bei stabilem Teamalltag, `href` pro Aufgabe und sportartabhängige Materialvorschläge ergänzt.
+
 ## 19.12.2026 · Team-Beitrittsmodus (Vereinsstandard + Team-Override) & API-Chat-Sync
 
 - **Datenbank & Models (`2026_12_19_140000_add_team_join_mode_settings.php`, `Club.php`, `Team.php`):** Neues Feld `clubs.team_join_mode` (`approval_required` als Standard, optional `direct_join`) sowie `teams.join_mode` (`inherit_club` als Standard, optional `approval_required` oder `direct_join`) mit `Team::effectiveJoinMode()` und `Team::allowsDirectJoin()`.

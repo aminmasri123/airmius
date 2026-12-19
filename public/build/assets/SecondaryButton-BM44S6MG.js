@@ -1,1 +1,0 @@
-import{b as a}from"./app-DUCqxYFJ.js";import{q as r,A as o,j as s,s as n}from"./vendor-vue-D9P6F_SW.js";const u={__name:"SecondaryButton",props:{type:{type:String,default:"button"}},setup(t){return(e,p)=>(r(),o(a,{type:t.type,variant:"secondary"},{default:s(()=>[n(e.$slots,"default")]),_:3},8,["type"]))}};export{u as _};

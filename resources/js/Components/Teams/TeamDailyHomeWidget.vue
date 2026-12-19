@@ -7,19 +7,56 @@ const props = defineProps({
     teamId: { type: Number, required: true },
 })
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const flow = ref(null)
 const loading = ref(true)
 const error = ref('')
+const savingRsvp = ref('')
+const rsvpError = ref('')
 let requestController = null
 
+const tx = (key, fallback) => (te(key) ? t(key) : fallback)
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[locale.value] || 'de-DE')
 const primaryAction = computed(() => flow.value?.today?.primary_action || null)
 const nextEvent = computed(() => flow.value?.attendance?.next_event || null)
 const attendance = computed(() => flow.value?.attendance?.summary || {})
+const viewerResponse = computed(() => flow.value?.attendance?.viewer_response || null)
+const responseOptions = computed(() => flow.value?.attendance?.response_options || ['yes', 'no', 'maybe', 'late'])
 const tasks = computed(() => flow.value?.tasks?.items || [])
 const cashBox = computed(() => flow.value?.cash_box || {})
 const missingResponses = computed(() => flow.value?.attendance?.missing_responses || [])
+
+const rsvpLabels = computed(() => ({
+    yes: tx('team_home.rsvp_yes', 'Zugesagt'),
+    late: tx('team_home.rsvp_late', 'Später'),
+    maybe: tx('team_home.rsvp_maybe', 'Vielleicht'),
+    no: tx('team_home.rsvp_no', 'Abgesagt'),
+}))
+
+const rsvpButtonClass = (option) => {
+    const active = viewerResponse.value === option
+    if (!active) return 'border-border bg-card text-secondary hover:border-air-blue hover:text-primary'
+    return {
+        yes: 'border-success/50 bg-success/15 text-readable-emerald',
+        late: 'border-warning/50 bg-warning/15 text-readable-amber',
+        maybe: 'border-air-blue/50 bg-air-blue/15 text-readable-accent',
+        no: 'border-error/50 bg-error/15 text-readable-red',
+    }[option] || 'border-air-blue/50 bg-air-blue/15 text-readable-accent'
+}
+
+const submitRsvp = async (status) => {
+    if (!nextEvent.value || savingRsvp.value) return
+    savingRsvp.value = status
+    rsvpError.value = ''
+    try {
+        await window.axios.post(`/api/v1/events/${nextEvent.value.id}/participation`, { status })
+        await load()
+    } catch (requestError) {
+        rsvpError.value = requestError.response?.data?.message || tx('team_home.rsvp_error', 'Rückmeldung konnte nicht gespeichert werden.')
+    } finally {
+        savingRsvp.value = ''
+    }
+}
 
 const formatNumber = (value) => new Intl.NumberFormat(localeCode.value).format(Number(value || 0))
 const formatMoney = (value, currency = 'EUR') => new Intl.NumberFormat(localeCode.value, {
@@ -119,22 +156,27 @@ watch(() => props.teamId, () => {
                 </Link>
 
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <div class="rounded-xl border border-border bg-inputBg p-3">
+                    <component
+                        :is="nextEvent ? Link : 'div'"
+                        :href="nextEvent ? route('auth.events.show', nextEvent.id) : undefined"
+                        class="block rounded-xl border border-border bg-inputBg p-3 transition"
+                        :class="nextEvent ? 'hover:border-air-blue' : ''"
+                    >
                         <p class="text-xs font-semibold text-secondary">{{ t('team_home.response_rate') }}</p>
                         <p class="mt-1 text-xl font-black text-primary">{{ formatNumber(attendance.response_rate) }}%</p>
-                    </div>
-                    <div class="rounded-xl border border-border bg-inputBg p-3">
+                    </component>
+                    <a href="#team-daily-tasks" class="block rounded-xl border border-border bg-inputBg p-3 transition hover:border-air-blue">
                         <p class="text-xs font-semibold text-secondary">{{ t('team_home.open_tasks') }}</p>
                         <p class="mt-1 text-xl font-black text-primary">{{ formatNumber(flow.today.open_tasks) }}</p>
-                    </div>
-                    <div class="rounded-xl border border-border bg-inputBg p-3">
+                    </a>
+                    <Link :href="route('auth.rides.index')" class="block rounded-xl border border-border bg-inputBg p-3 transition hover:border-air-blue">
                         <p class="text-xs font-semibold text-secondary">{{ t('team_home.free_seats') }}</p>
                         <p class="mt-1 text-xl font-black text-primary">{{ formatNumber(flow.today.available_carpool_seats) }}</p>
-                    </div>
-                    <div class="rounded-xl border border-border bg-inputBg p-3">
+                    </Link>
+                    <a href="#team-cash-box" class="block rounded-xl border border-border bg-inputBg p-3 transition hover:border-air-blue">
                         <p class="text-xs font-semibold text-secondary">{{ cashBox.scope === 'self' ? t('team_home.my_open_fees') : t('team_home.open_fees') }}</p>
                         <p class="mt-1 text-xl font-black text-primary">{{ formatNumber(flow.today.open_fees) }}</p>
-                    </div>
+                    </a>
                 </div>
 
                 <div v-if="nextEvent" class="rounded-xl border border-border p-4">
@@ -148,6 +190,23 @@ watch(() => props.teamId, () => {
                         <Link :href="route('auth.events.show', nextEvent.id)" class="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                             {{ t('team_home.open_event') }}
                         </Link>
+                    </div>
+                    <div v-if="flow.access?.is_team_member" class="mt-3 border-t border-border pt-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                v-for="option in responseOptions"
+                                :key="option"
+                                type="button"
+                                class="rounded-lg border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-50"
+                                :class="rsvpButtonClass(option)"
+                                :disabled="Boolean(savingRsvp)"
+                                :aria-pressed="viewerResponse === option"
+                                @click="submitRsvp(option)"
+                            >
+                                {{ rsvpLabels[option] || option }}
+                            </button>
+                        </div>
+                        <p v-if="rsvpError" class="mt-2 text-xs text-readable-red">{{ rsvpError }}</p>
                     </div>
                 </div>
                 <div v-else class="rounded-xl border border-dashed border-border p-5 text-center text-sm text-secondary">
@@ -164,13 +223,20 @@ watch(() => props.teamId, () => {
                 </div>
             </div>
 
-            <aside class="min-w-0 rounded-xl border border-border bg-inputBg p-4">
+            <aside id="team-daily-tasks" class="min-w-0 rounded-xl border border-border bg-inputBg p-4">
                 <div class="flex items-center justify-between gap-3">
                     <h3 class="font-black text-primary">{{ t('team_home.tasks_title') }}</h3>
-                    <span class="rounded-full bg-card px-2.5 py-1 text-xs font-bold text-secondary">{{ tasks.length }}</span>
+                    <span class="rounded-full bg-card px-2.5 py-1 text-xs font-bold text-secondary">{{ formatNumber(flow.today.open_tasks) }}</span>
                 </div>
                 <div class="mt-3 space-y-2">
-                    <div v-for="task in tasks" :key="task.key" class="rounded-xl border border-border bg-card p-3">
+                    <component
+                        :is="task.href ? Link : 'div'"
+                        v-for="task in tasks"
+                        :key="task.key"
+                        :href="task.href || undefined"
+                        class="block rounded-xl border border-border bg-card p-3 transition"
+                        :class="task.href ? 'hover:border-air-blue' : ''"
+                    >
                         <div class="flex items-start gap-3">
                             <span :class="['mt-0.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase', priorityTone(task.priority)]">
                                 {{ t(`team_home.priority_${task.priority}`) }}
@@ -179,8 +245,9 @@ watch(() => props.teamId, () => {
                                 <p class="text-sm font-bold text-primary">{{ t(`team_home.tasks.${task.key}`, { count: task.count }) }}</p>
                                 <p v-if="task.due_at" class="mt-1 text-xs text-secondary">{{ formatDateTime(task.due_at) }}</p>
                             </div>
+                            <i v-if="task.href" class="las la-angle-right mt-0.5 shrink-0 text-secondary rtl:rotate-180" aria-hidden="true"></i>
                         </div>
-                    </div>
+                    </component>
                 </div>
 
                 <div class="mt-4 rounded-xl border border-border bg-card p-3 text-xs leading-5 text-secondary">
