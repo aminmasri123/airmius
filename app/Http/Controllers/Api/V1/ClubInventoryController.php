@@ -966,7 +966,7 @@ class ClubInventoryController extends Controller
             ? (int) $data['unit_price_cents']
             : max(0, $defaultUnitPriceCents);
         $status = $data['status'] ?? 'submitted';
-        $title = $data['title'] ?: Str::limit(trim($item->name.' – '.$maintenance->title), 255, '');
+        $title = ($data['title'] ?? null) ?: Str::limit(trim($item->name.' – '.$maintenance->title), 255, '');
 
         $procurement = DB::transaction(function () use ($club, $user, $item, $maintenance, $title, $quantity, $unitPriceCents, $status, $data): ClubProcurementRequest {
             $procurement = ClubProcurementRequest::query()->create([

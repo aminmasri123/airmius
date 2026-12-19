@@ -20,9 +20,6 @@ class ClubInventoryProcurementChainTest extends TestCase
         $club = Club::factory()->create(['owner_id' => $owner->id]);
         $otherClub = Club::factory()->create(['owner_id' => $otherUser->id]);
 
-        $club->users()->attach($owner->id, ['role' => 'admin', 'membership_status' => 'active']);
-        $otherClub->users()->attach($otherUser->id, ['role' => 'admin', 'membership_status' => 'active']);
-
         $item = ClubInventoryItem::query()->create([
             'club_id' => $club->id,
             'name' => 'Trainingsbälle Satz',
