@@ -483,7 +483,7 @@ class ClubTaskController extends Controller
             return;
         }
 
-        $managesClub = $this->canManageClub($request, $club);
+        $managesClub = $this->canManageClub($request, $club) && (int) $task->club_id === (int) $club->id;
         if ($ability === 'update') {
             abort_unless($this->canMutateTask($task, $user, $managesClub), 403);
         }

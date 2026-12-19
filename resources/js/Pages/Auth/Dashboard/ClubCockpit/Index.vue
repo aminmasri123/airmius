@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { confirmationMissing, pendingSubmission, submissionRetryHint } from '@/utils/pendingSubmission'
 import ClubTaskControls from './ClubTaskControls.vue'
 import ClubTaskDiscussion from './ClubTaskDiscussion.vue'
@@ -1867,7 +1867,7 @@ async function uploadClubTaskAttachments(task, event) {
                         <span class="block text-xs font-bold uppercase text-secondary">{{ t('Links') }}</span>
                         <div v-for="(link, idx) in clubTaskDraft.attachment_links" :key="idx" class="flex flex-wrap items-center gap-2">
                             <input v-model="link.title" maxlength="160" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Titel (optional)')" />
-                            <input v-model="link.url" type="url" maxlength="2048" class="min-w-0 flex-[2] rounded-lg border-border bg-card text-sm text-primary" placeholder="https://..." />
+                            <input v-model="link.url" type="url" maxlength="2048" class="min-w-0 flex-[2] rounded-lg border-border bg-card text-sm text-primary" :placeholder="'https://...'" />
                             <button type="button" class="min-h-10 min-w-10 rounded-lg border border-border text-readable-red" @click="clubTaskDraft.attachment_links.splice(idx, 1)">
                                 <i class="las la-trash" aria-hidden="true"></i>
                             </button>
