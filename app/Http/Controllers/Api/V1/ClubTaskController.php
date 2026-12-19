@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ClubTaskController extends Controller
 {
@@ -901,15 +902,21 @@ class ClubTaskController extends Controller
         $allowed = $this->canManageClub($request, $club)
             ? $this->linkedUserIds($club)
             : $this->memberAssignableIds($club, $request->user());
-        abort_unless($ids->diff($allowed)->isEmpty(), 422, 'Selected users must belong to this club and be assignable for you.');
+        if ($ids->diff($allowed)->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'participant_ids' => [__('Selected users must belong to this club and be assignable for you.')],
+            ]);
+        }
     }
 
     private function ensureMemberCanSetVisibility(Request $request, Club $club, array $data, ?ClubTask $task = null): void
     {
         $effectiveVisibility = $data['visibility'] ?? $task?->visibility;
         $effectiveTeamId = array_key_exists('team_id', $data) ? $data['team_id'] : $task?->team_id;
-        if ($effectiveVisibility === 'team') {
-            abort_unless(! empty($effectiveTeamId), 422, 'Select a team for team tasks.');
+        if ($effectiveVisibility === 'team' && empty($effectiveTeamId)) {
+            throw ValidationException::withMessages([
+                'team_id' => [__('Select a team for team tasks.')],
+            ]);
         }
 
         if ($this->canManageClub($request, $club)) {
@@ -917,15 +924,21 @@ class ClubTaskController extends Controller
         }
 
         $memberTeamIds = $this->clubTeamIdsFor($club, $request->user());
-        if (isset($data['team_id'])) {
-            abort_unless($memberTeamIds->contains((int) $data['team_id']), 422, 'Select one of your teams.');
+        if (isset($data['team_id']) && ! $memberTeamIds->contains((int) $data['team_id'])) {
+            throw ValidationException::withMessages([
+                'team_id' => [__('Select one of your teams.')],
+            ]);
         }
         if (! array_key_exists('visibility', $data)) {
             return;
         }
 
         $allowedVisibilities = $memberTeamIds->isNotEmpty() ? ['personal', 'shared', 'team'] : ['personal', 'shared'];
-        abort_unless(in_array($data['visibility'], $allowedVisibilities, true), 422, 'Members can only create personal, shared or own team tasks.');
+        if (! in_array($data['visibility'], $allowedVisibilities, true)) {
+            throw ValidationException::withMessages([
+                'visibility' => [__('Members can only create personal, shared or own team tasks.')],
+            ]);
+        }
     }
 
     private function applyMemberTaskDefaults(Request $request, Club $club, array $data): array

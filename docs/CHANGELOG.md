@@ -1,5 +1,22 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeHeroScrollytelling.vue`): Kino-Scrollytelling-Hero für Mobile & Desktop
+
+- **Web (`resources/js/Components/Guest/WelcomeHeroScrollytelling.vue`, `resources/js/Pages/Welcome.vue`):**
+  - Neuer interaktiver 3-Phasen-Scrollytelling-Hero im dunklen Kino-Look (`#060c18` mit sanftem Übergang in die helle Seite) für Handy, Tablet und Desktop:
+    1. **Phase 1 (Einstieg):** Dunkles Stadion-Visual mit Zoom/Parallax, kontrastreicher Headline, CTAs, Trust-Leiste und animiertem Scroll-Hinweis.
+    2. **Phase 2 (3D-App-Showcase):** 3D-gekipptes Smartphone-Mockup mit echter Airmius-Oberfläche, Live-Karten und Team-Statistiken.
+    3. **Phase 3 (Interaktive Rollen):** Umschaltbare Zielgruppen-Vorschau (*Sportler, Trainer, Vereine, Sponsoren*) mit echten Sport-Fotos und direktem Sprung zu den Vorteilen/Registrierung.
+  - Robustes Scroll-Pinning (funktioniert unabhängig von globalem `overflow-x: hidden`), respektiert `prefers-reduced-motion` sowie den Motion-Pause-Schalter.
+
+## 19.12.2026 · Vereins-To-dos (`/club-cockpit?panel=tasks`): Team-Validierungsfehler behoben & UI/UX modernisiert
+
+- **Backend & Lokalisierung (`app/Http/Controllers/Api/V1/ClubTaskController.php`, `lang/de.json`, `lang/fr.json`, `lang/ar.json`):**
+  - Team-, Zuweisungs- und Sichtbarkeitsprüfungen in `ClubTaskController` von `abort_unless(..., 422, ...)` auf strukturierte, lokalisierte `ValidationException::withMessages(...)` (`team_id`, `participant_ids`, `visibility`) umgestellt, sodass Feldvalidierungen sauber zugeordnet und in DE/EN/FR/AR übersetzt werden.
+- **Web (`resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `ClubTaskControls.vue`, `ClubTaskDiscussion.vue`):**
+  - **Bug behoben:** Team-Auswahl erscheint jetzt direkt in Schritt `1 · Grunddaten`, sobald `Sichtbarkeit = Team` gewählt wird (inkl. Auto-Auswahl bei genau 1 Team, Pflichtfeld-Hinweis, fehlendem HTML5-Versteck-Konflikt und clientseitiger Vorprüfung mit Fokus).
+  - **Neues UI/UX:** Fortschritts- & KPI-Leiste (Offen, In Bearbeitung, Überfällig, Erledigt, Prozentbalken), Erfolgs-Toast-Meldungen, Schnell-Anlegen mit Inline-Priorität und Fälligkeit (Heute/Morgen), interaktive Prioritäts-Pills im Editor, umschaltbare **Liste / Kanban-Board**-Ansicht, farbcodierte Prioritäts-Akzentlinien, aufgeräumte Karten-Metadaten, einklappbare Diskussionen & Aktivitäten sowie modernisierte Checklisten- und Anhangs-Komponenten.
+
 ## 19.12.2026 · Frontend-Tests & UI-Inventar: Planungs-, Familienkalender-, Vereinsprofil- und Inventarprüfungen repariert
 
 - **Frontend-Tests & Fixtures (`tests/Frontend/planningWorkflows.test.mjs`, `tests/Frontend/clubMemberCardRender.test.mjs`, `tests/Frontend/clubMetadataRender.test.mjs`, `tests/Fixtures/ui_surfaces.csv`, `tests/Fixtures/ui_responses.csv`, `tests/Fixtures/route_observations.csv`):**

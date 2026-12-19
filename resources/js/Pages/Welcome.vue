@@ -7,6 +7,7 @@ import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import WelcomeShowcase from '@/Components/Guest/WelcomeShowcase.vue'
+import WelcomeHeroScrollytelling from '@/Components/Guest/WelcomeHeroScrollytelling.vue'
 import { useScrollReveal } from '@/composables/useScrollReveal'
 import { canTrackMarketingEvent } from '@/services/privacyConsent'
 import { readLocalPreference, writeLocalPreference } from '@/services/localPreferences'
@@ -613,159 +614,25 @@ const onBannerSecondaryCtaClick = () => {
         <!-- MAIN CONTENT -->
         <main id="main-content">
 
-        <!-- HERO -->
-        <section id="hero" class="landing-hero relative isolate pt-20 pb-16 sm:pt-36 sm:pb-24 px-4 min-h-[calc(100dvh-5rem)] sm:min-h-[calc(100dvh-7rem)] flex items-center">
-            <!-- Cinematic Higgsfield Backdrop with Ken-Burns + Parallax -->
-            <div class="landing-hero__media" aria-hidden="true" data-parallax="0.16">
-                <img
-                    src="/img/landing/hero-stadium.webp"
-                    alt=""
-                    width="2048"
-                    height="1152"
-                    fetchpriority="high"
-                    decoding="async"
-                    class="landing-hero__bg-image"
-                >
-                <div class="landing-hero__scrim"></div>
-                <div class="landing-hero__orb landing-hero__orb--blue"></div>
-                <div class="landing-hero__orb landing-hero__orb--green"></div>
-            </div>
-
-            <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12 relative z-10">
-                <div class="lg:col-span-7 text-center lg:text-start landing-hero__copy">
-                    <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-6">
-                        <div class="anim-fade inline-flex items-center gap-2 rounded-full border border-border bg-card/85 backdrop-blur px-4 py-1.5 text-xs font-semibold text-readable-emerald shadow-sm">
-                            <span class="pulse-dot bg-air-green"></span>
-                            {{ heroCopy.badge }}
-                        </div>
-                        <button
-                            v-if="motionEnabled"
-                            type="button"
-                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/75 backdrop-blur px-3 py-1.5 text-xs font-medium text-secondary hover:text-primary hover:border-air-blue/50 transition"
-                            :aria-pressed="motionPaused"
-                            @click="toggleMotion"
-                        >
-                            <i :class="['las', motionPaused ? 'la-play' : 'la-pause']" aria-hidden="true"></i>
-                            <span class="sr-only">{{ motionPaused ? 'Play' : 'Pause' }}</span>
-                        </button>
-                    </div>
-
-                    <h1
-                        id="hero-title"
-                        class="anim-fade-d1 font-heading font-900 text-4xl sm:text-5xl lg:text-6xl leading-[1.08] tracking-tight text-primary"
-                    >
-                        {{ heroCopy.title }} <br>
-                        <span class="hero-gradient-text">{{ heroCopy.highlight }}</span>
-                    </h1>
-
-                    <p
-                        id="hero-subtitle"
-                        class="anim-fade-d2 mt-5 text-secondary text-lg sm:text-xl max-w-xl mx-auto lg:mx-0 leading-relaxed"
-                    >
-                        {{ heroCopy.subtitle }}
-                    </p>
-
-                    <div class="anim-fade-d2 mt-6 flex flex-wrap justify-center lg:justify-start gap-2" :aria-label="t('guest.welcome.hero.audience_label')">
-                        <button
-                            v-for="tab in tabs"
-                            :key="tab.key"
-                            type="button"
-                            class="audience-pill"
-                            @click="switchTab(tab.key); scrollTo('vorteile')"
-                        >
-                            {{ t(tab.labelKey) }}
-                        </button>
-                    </div>
-
-                    <div class="anim-fade-d3 mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
-                        <a
-                            :href="heroPrimaryCta"
-                            :aria-label="heroPrimaryCtaLabel"
-                            @click="onHeroPrimaryCtaClick"
-                            class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full text-center transition hover:text-white hover:-translate-y-0.5"
-                        >
-                            {{ heroPrimaryCtaLabel }}
-                        </a>
-                        <button
-                            type="button"
-                            @click="onHeroSecondaryCtaClick"
-                            class="border border-border bg-card/90 backdrop-blur text-primary shadow-sm hover:border-air-blue/50 hover:bg-muted font-semibold px-8 py-3.5 rounded-full text-center transition hover:-translate-y-0.5"
-                        >
-                            {{ heroCopy.secondaryCta }}
-                        </button>
-                    </div>
-
-                    <div class="anim-fade-d4 mt-7 flex flex-wrap items-center gap-4 justify-center lg:justify-start text-sm text-secondary">
-                        <span v-for="item in heroTrustItems" :key="item.key" class="flex items-center gap-1.5">
-                            <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>{{ t(item.titleKey) }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Cinematic Sport Visual + Live Airmius Activity Overlay (Desktop & Mobile) -->
-                <div class="lg:col-span-5 w-full max-w-xl mx-auto lg:max-w-none" data-parallax="-0.12">
-                    <div class="hero-visual-stage mockup-screen float-loop">
-                        <div class="hero-visual-photo-wrap">
-                            <img
-                                src="/img/landing/team-training.webp"
-                                :alt="heroCopy.highlight"
-                                width="2048"
-                                height="1152"
-                                decoding="async"
-                                class="hero-visual-photo"
-                            >
-                            <div class="hero-visual-photo-overlay" aria-hidden="true"></div>
-                            <div class="hero-visual-topbar">
-                                <div class="flex items-center gap-1.5" aria-hidden="true">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-red-400/90"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-300/90"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/90"></span>
-                                </div>
-                                <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-950/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                                    Airmius Live
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="mt-4 space-y-2.5">
-                            <div
-                                v-for="(card, index) in mockupCards"
-                                :key="card.key"
-                                :class="[`card-item item-${index + 1}`, card.bgClass, card.borderClass, index >= 2 ? 'hidden sm:flex' : 'flex']"
-                                class="border rounded-xl p-3 items-center gap-3 transition hover:scale-[1.01]"
-                            >
-                                <div :class="card.iconBgClass" class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center">
-                                    <i :class="[card.icon, card.iconTextClass, 'text-lg']" aria-hidden="true"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="text-xs text-secondary truncate">{{ t(card.titleKey) }}</div>
-                                    <div class="text-sm font-semibold text-primary truncate">{{ t(card.textKey) }}</div>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-2 pt-1 card-item item-4">
-                                <div
-                                    v-for="(stat, index) in mockupStats"
-                                    :key="stat.key"
-                                    class="rounded-xl border border-border bg-bg/75 p-2.5 text-center"
-                                >
-                                    <div
-                                        :class="[
-                                            'text-xl sm:text-2xl font-heading font-800',
-                                            index === 0 ? 'text-readable-accent' : index === 1 ? 'text-readable-emerald' : 'text-readable-orange',
-                                        ]"
-                                    >
-                                        {{ stat.value }}
-                                    </div>
-                                    <div class="text-[11px] text-secondary truncate">{{ t(stat.labelKey) }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
+        <!-- HERO (Scrollytelling) -->
+        <WelcomeHeroScrollytelling
+            :hero-copy="heroCopy"
+            :hero-primary-cta="heroPrimaryCta"
+            :hero-primary-cta-label="heroPrimaryCtaLabel"
+            :hero-trust-items="heroTrustItems"
+            :tabs="tabs"
+            :active-tab="activeTab"
+            :audience-media="audienceMedia"
+            :mockup-cards="mockupCards"
+            :mockup-stats="mockupStats"
+            :motion-enabled="motionEnabled"
+            :motion-paused="motionPaused"
+            @toggle-motion="toggleMotion"
+            @primary-cta-click="onHeroPrimaryCtaClick"
+            @secondary-cta-click="onHeroSecondaryCtaClick"
+            @select-tab="switchTab"
+            @jump-to-benefits="(tabKey) => { switchTab(tabKey); scrollTo('vorteile') }"
+        />
 
         <!-- PLATFORM SHOWCASE -->
         <WelcomeShowcase variant="platform" :join-url="heroPrimaryCta" :motion-paused="motionPaused" :hide-motion-toggle="true" />

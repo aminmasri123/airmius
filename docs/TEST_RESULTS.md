@@ -1,5 +1,22 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeHeroScrollytelling.vue`): Kino-Scrollytelling-Hero
+
+- Geändert: `resources/js/Components/Guest/WelcomeHeroScrollytelling.vue`, `resources/js/Pages/Welcome.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1281 modules transformed`, `✓ built in 18.00s`).
+- Playwright Browser-Verifikation gegen lokalen PHP-Server (`127.0.0.1:8099`, Chrome, Mobile `390x844` & Desktop `1440x900`, alle 3 Scroll-Phasen bei 0 %, 48 %, 92 %): **bestanden** (`0` Konsolenfehler, Pinning & alle 3 Phasen visuell per Screenshot geprüft).
+- Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · Vereins-To-dos (`/club-cockpit?panel=tasks`): Team-Validierungsfehler behoben & UI/UX modernisiert
+
+- Geändert: `app/Http/Controllers/Api/V1/ClubTaskController.php`, `lang/de.json`, `lang/fr.json`, `lang/ar.json`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskControls.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskDiscussion.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l app/Http/Controllers/Api/V1/ClubTaskController.php` (Windows lokal): **bestanden** (`No syntax errors detected`).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1279 modules transformed`, `✓ built in 21.63s`).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/ClubTaskApiTest.php`: blockiert in dieser lokalen Windows-Umgebung (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - `node tests/Frontend/club-cockpit-context.test.cjs`: blockiert in dieser lokalen Sandbox (`chromium_headless_shell` nicht installiert).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Frontend-Testsuite, UI-Inventar & PHP-Integritätsprüfungen: alle 318 Frontend-Tests grün
 
 - Geändert: `tests/Frontend/planningWorkflows.test.mjs`, `tests/Frontend/clubMemberCardRender.test.mjs`, `tests/Frontend/clubMetadataRender.test.mjs`, `tests/Fixtures/ui_surfaces.csv`, `tests/Fixtures/ui_responses.csv`, `tests/Fixtures/route_observations.csv`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
