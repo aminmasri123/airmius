@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Club;
 use App\Models\Event;
 use App\Models\Invoice;
+use App\Models\OrganizationJob;
+use App\Models\Sport;
 use App\Models\Team;
 use App\Models\TeamJoinRequest;
 use App\Models\User;
 use App\Services\ClubOnboardingService;
 use App\Services\PlanFeatureService;
 use App\Support\BillingOverview;
+use App\Support\ClubActiveMembership;
 use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
 use App\Support\ClubRoles;
@@ -63,6 +66,11 @@ class ClubCockpitController extends Controller
 
         return Inertia::render('Auth/Dashboard/ClubCockpit/Index', [
             'clubs' => $clubs,
+            'sports' => Sport::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'category']),
         ]);
     }
 
@@ -199,6 +207,7 @@ class ClubCockpitController extends Controller
                 || ClubPermissions::allows($club, request()->user(), ClubPermissions::MEMBERS_MANAGE),
             'can_manage_advertising' => ClubPermissions::allows($club, request()->user(), ClubPermissions::ADVERTISING_EDIT),
             'can_request_website' => ClubPermissions::allows($club, request()->user(), ClubPermissions::WEBSITE_REQUEST_CREATE),
+            'jobs_workspace' => $this->jobsWorkspacePayload($club, request()->user()),
             'name' => $club->name,
             'verification_status' => $club->verification_status,
             'is_official' => (bool) $club->is_official,
@@ -443,6 +452,36 @@ class ClubCockpitController extends Controller
                 'href' => route('auth.club-cockpit.index', ['club_id' => $club->id, 'panel' => 'calendar']),
                 'icon' => 'las la-calendar-check',
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function jobsWorkspacePayload(Club $club, User $user): array
+    {
+        $canViewRecruiting = ClubPermissions::allows($club, $user, ClubPermissions::RECRUITING_VIEW);
+        $canEditJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_EDIT);
+        $canPublishJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_PUBLISH);
+        $canDeleteJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE);
+        $jobs = $club->jobs()->latest()->get();
+
+        if (! $canViewRecruiting && ! $canEditJobs && ! $canPublishJobs && ! $canDeleteJobs) {
+            $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+            $jobs = $jobs->filter(fn (OrganizationJob $job) => $job->is_published
+                && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
+                    || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values();
+        }
+
+        return [
+            'id' => $club->id,
+            'name' => $club->name,
+            'jobs' => $jobs->values(),
+            'can_view_recruiting' => $canViewRecruiting,
+            'can_manage_jobs' => $canViewRecruiting,
+            'can_edit_jobs' => $canEditJobs,
+            'can_publish_jobs' => $canPublishJobs,
+            'can_delete_jobs' => $canDeleteJobs,
         ];
     }
 }

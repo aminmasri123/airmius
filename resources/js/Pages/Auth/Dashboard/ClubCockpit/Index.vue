@@ -10,17 +10,57 @@ import Modal from '@/Components/Modal.vue'
 import { Head, Link, router, usePage, useRemember } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import TeamsClubJobsSection from '@/Components/Teams/TeamsClubJobsSection.vue'
+import TeamsJobModal from '@/Components/Teams/TeamsJobModal.vue'
 import { usePermissions } from '@/composables/usePermissions'
+import { useTeamsJobs } from '@/composables/useTeamsJobs'
+import { confirmDialog } from '@/services/dialogService'
 
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
     clubs: { type: Array, default: () => [] },
+    sports: { type: Array, default: () => [] },
 })
 
 const page = usePage()
 const { t } = useI18n()
 const { can } = usePermissions()
+const jobsNotice = ref(null)
+const setJobsNotice = (type, message) => {
+    jobsNotice.value = type ? { type, message } : null
+}
+const openJobDeleteConfirm = async ({ title, description, route: routeName, params, successMessage, errorMessage }) => {
+    const confirmed = await confirmDialog({
+        title,
+        message: description,
+        confirmText: t('Löschen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    })
+    if (!confirmed) return
+    router.delete(route(routeName, params), {
+        preserveScroll: true,
+        onSuccess: () => setJobsNotice('success', successMessage),
+        onError: () => setJobsNotice('error', errorMessage),
+    })
+}
+const {
+    closeJobModal,
+    deleteJob,
+    editJob,
+    editingJobId,
+    isSubmittingJob,
+    jobFormFor,
+    jobModalNotice,
+    openJobModal,
+    selectedJobClub,
+    showJobModal,
+    submitJob,
+} = useTeamsJobs({
+    openDeleteModal: openJobDeleteConfirm,
+    setActionNotice: setJobsNotice,
+})
 const { changeClub, switchClub, switching } = useClubSwitch()
 const queryParams = new URLSearchParams(String(page.url || '').split('?')[1] || '')
 function resolveClub(params) {
@@ -215,13 +255,14 @@ watch(hasPendingChanges, (dirty, _, cleanup) => {
 const activeCockpitView = computed(() => {
     const panel = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('panel')
 
-    return ['tasks', 'calendar', 'setup'].includes(panel) ? panel : 'overview'
+    return ['tasks', 'calendar', 'jobs', 'setup'].includes(panel) ? panel : 'overview'
 })
 const activeWorkPanel = computed(() => activeCockpitView.value === 'calendar' ? 'calendar' : 'tasks')
 const cockpitViews = [
     { key: 'overview', label: 'Übersicht', icon: 'las la-th-large' },
     { key: 'tasks', label: 'To-dos', icon: 'las la-tasks' },
     { key: 'calendar', label: 'Kalender', icon: 'las la-calendar-alt' },
+    { key: 'jobs', label: 'teams_workspace.jobs.title', icon: 'las la-hands-helping' },
     { key: 'setup', label: 'clubCockpitSetup.navigation', icon: 'las la-cog' },
 ]
 watch(() => page.url, (url) => {
@@ -1197,14 +1238,16 @@ async function uploadClubTaskAttachments(task, event) {
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('Vereinsführung') }}</p>
                     <h1 class="mt-1 text-xl font-bold text-primary md:text-2xl">
-                        {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : activeCockpitView === 'setup' ? t('clubCockpitSetup.navigation') : t('Vereins-Cockpit') }}
+                        {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : activeCockpitView === 'jobs' ? t('teams_workspace.jobs.title') : activeCockpitView === 'setup' ? t('clubCockpitSetup.navigation') : t('Vereins-Cockpit') }}
                     </h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ activeCockpitView === 'tasks'
                             ? t('Aufgaben erstellen, Verantwortliche festlegen und Fortschritt gemeinsam verfolgen.')
                             : activeCockpitView === 'calendar'
                                 ? t('Termine und Fristen des Vereins übersichtlich planen und prüfen.')
-                                : t('Alle wichtigen Vereinssignale an einem Ort: Anfragen, Beiträge, Termine, Speicher und nächste Aufgaben.') }}
+                                : activeCockpitView === 'jobs'
+                                    ? t('teams_workspace.jobs.intro')
+                                    : t('Alle wichtigen Vereinssignale an einem Ort: Anfragen, Beiträge, Termine, Speicher und nächste Aufgaben.') }}
                     </p>
                 </div>
 
@@ -1699,7 +1742,25 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section v-if="activeCockpitView !== 'overview' && activeCockpitView !== 'setup'" class="surface-card p-4 sm:p-5 [overflow-wrap:anywhere]">
+            <section v-if="activeCockpitView === 'jobs' && selectedClub.jobs_workspace" class="space-y-4">
+                <div
+                    v-if="jobsNotice"
+                    class="rounded-xl border px-4 py-3 text-sm"
+                    :class="jobsNotice.type === 'error'
+                        ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'"
+                >
+                    {{ jobsNotice.message }}
+                </div>
+                <TeamsClubJobsSection
+                    :club="selectedClub.jobs_workspace"
+                    :open-job-modal="openJobModal"
+                    :edit-job="editJob"
+                    :delete-job="deleteJob"
+                />
+            </section>
+
+            <section v-if="activeCockpitView === 'tasks' || activeCockpitView === 'calendar'" class="surface-card p-4 sm:p-5 [overflow-wrap:anywhere]">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>
@@ -2329,6 +2390,19 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
         </template>
+
+        <TeamsJobModal
+            :show="showJobModal"
+            :selected-club="selectedJobClub"
+            :editing-job-id="editingJobId"
+            :job-form-for="jobFormFor"
+            :job-modal-notice="jobModalNotice"
+            :is-submitting-job="isSubmittingJob"
+            :sports="sports"
+            :errors="page.props.errors || {}"
+            @close="closeJobModal"
+            @submit="submitJob"
+        />
     </div>
 </template>
 
