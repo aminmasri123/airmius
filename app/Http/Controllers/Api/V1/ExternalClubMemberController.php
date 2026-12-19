@@ -68,6 +68,10 @@ class ExternalClubMemberController extends Controller
             'membership_status' => $data['membership_status'] ?? 'active',
         ]));
 
+        if (app(\App\Services\ClubMemberNumberService::class)->assignIfEnabled($club, $member, $request->user()) !== null) {
+            $member->refresh();
+        }
+
         ClubAuditLog::record($club, $request->user(), 'club.member.external_updated', $member, [
             'external_member_id' => $member->id,
             'source' => 'external_api',

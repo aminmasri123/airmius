@@ -800,6 +800,10 @@ final class ClubMembershipLifecycleService
                 ],
             ]);
 
+            if ($applicant = User::query()->find($membershipRequest->user_id)) {
+                app(ClubMemberNumberService::class)->assignIfEnabled($club, $applicant, request()->user());
+            }
+
             return;
         }
 
@@ -825,6 +829,10 @@ final class ClubMembershipLifecycleService
                 'joined_on' => now()->toDateString(),
             ],
         ]);
+
+        if ($applicant = User::query()->find($membershipRequest->user_id)) {
+            app(ClubMemberNumberService::class)->assignIfEnabled($club, $applicant, request()->user());
+        }
     }
 
     private function hasMembershipConsent(int $applicantId, array $applicationData): bool

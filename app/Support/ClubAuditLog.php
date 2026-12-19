@@ -62,6 +62,7 @@ class ClubAuditLog
         'club.number_range.allocated' => 'Nummer vergeben',
         'club.number_range.default_set' => 'Standardnummernkreis festgelegt',
         'club.number_range.default_cleared' => 'Standardnummernkreis entfernt',
+        'club.number_range.settings_updated' => 'Nummernkreis-Einstellungen aktualisiert',
         'club.metadata_subject.updated' => 'Eigene Daten und Kategorien aktualisiert',
         'club.invoice.created' => 'Rechnung erstellt',
         'club.invoice.run.created' => 'Beitragsrechnung erstellt',

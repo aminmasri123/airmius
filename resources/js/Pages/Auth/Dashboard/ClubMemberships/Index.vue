@@ -196,7 +196,35 @@ const createEmailMemberRow = () => ({
     sepa_mandate_signed_on: '',
     sepa_mandate_active: false,
     membership_ends_on: '',
+    metadata_values: {},
+    metadata_category_ids: [],
 })
+const memberMetadataEditorRef = ref(null)
+const externalMetadataEditorRef = ref(null)
+const memberMetadataFields = ref([])
+const memberMetadataCategories = ref([])
+const memberMetadataCanEdit = ref(false)
+const loadMemberMetadataConfig = async (club) => {
+    memberMetadataFields.value = []
+    memberMetadataCategories.value = []
+    memberMetadataCanEdit.value = false
+    if (!club?.id || !club.can_view_metadata) return
+    try {
+        const data = (await window.axios.get(`/api/v1/clubs/${encodeURIComponent(club.id)}/metadata`, { headers: { Accept: 'application/json' } })).data?.data || {}
+        memberMetadataFields.value = (data.custom_fields || []).filter((field) => field.entity_type === 'member' && field.is_active)
+        memberMetadataCategories.value = (data.categories || []).filter((category) => category.scope === 'member' && category.is_active)
+        memberMetadataCanEdit.value = data.can_edit === true
+    } catch {
+        memberMetadataFields.value = []
+        memberMetadataCategories.value = []
+        memberMetadataCanEdit.value = false
+    }
+}
+watch([selectedClub, showAddMemberModal], ([club, open]) => {
+    if (open && club) {
+        loadMemberMetadataConfig(club)
+    }
+}, { immediate: true })
 const emailMemberForm = ref({
     send_invitation: true,
     invitation_expires_at: '',
@@ -2154,6 +2182,13 @@ const saveMember = async (member) => {
             { headers: { Accept: 'application/json' } },
         )
         if (!applyMembershipManagement(response.data?.data)) return
+        const metadataEditor = Array.isArray(memberMetadataEditorRef.value)
+            ? memberMetadataEditorRef.value[0]
+            : memberMetadataEditorRef.value
+        if (metadataEditor?.save) {
+            const metadataSaved = await metadataEditor.save()
+            if (!metadataSaved) return
+        }
         delete memberForms.value[member.id]
         editingMemberId.value = null
         membershipActionFeedback.value = response.data?.message
@@ -2715,8 +2750,26 @@ const confirmBankTransaction = async (transaction) => {
 
 const addEmailMember = () => {
     const invitationCount = invitationRowsToSend()
+    const includeMetadata = memberMetadataCanEdit.value
+        && (memberMetadataFields.value.length > 0 || memberMetadataCategories.value.length > 0)
+    const payload = {
+        ...emailMemberForm.value,
+        members: emailMemberForm.value.members.map((row) => {
+            const next = { ...row }
+            if (includeMetadata) {
+                next.metadata_values = Object.fromEntries(
+                    memberMetadataFields.value.map((field) => [field.id, row.metadata_values?.[field.id] ?? null]),
+                )
+                next.metadata_category_ids = Array.isArray(row.metadata_category_ids) ? [...row.metadata_category_ids] : []
+            } else {
+                delete next.metadata_values
+                delete next.metadata_category_ids
+            }
+            return next
+        }),
+    }
 
-    router.post(route('auth.club-memberships.email-members.store', selectedClub.value.id), emailMemberForm.value, {
+    router.post(route('auth.club-memberships.email-members.store', selectedClub.value.id), payload, {
         preserveScroll: true,
         onSuccess: () => {
             decrementInvitationLimit(selectedClub.value, invitationCount)
@@ -3038,6 +3091,10 @@ const saveExternalMember = async () => {
             { headers: { Accept: 'application/json' } },
         )
         applyMembershipManagement(response.data?.data)
+        if (externalMetadataEditorRef.value?.save) {
+            const metadataSaved = await externalMetadataEditorRef.value.save()
+            if (!metadataSaved) return
+        }
         externalMemberEdit.value = null
         externalMemberForm.reset()
     } catch (error) {
@@ -3751,12 +3808,12 @@ const removeExternalMember = async (member) => {
                             <textarea v-model="externalMemberForm.membership_notes" rows="3" maxlength="2000" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"></textarea>
                         </label>
                     </div>
+                    <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" ref="externalMetadataEditorRef" direct embedded :club-id="selectedClub.id" subject-type="external_member" :subject-id="externalMemberEdit.id" :subject-label="externalMemberEdit.name || externalMemberEdit.email" />
                     <div class="flex justify-end gap-2">
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" :disabled="externalMemberForm.processing" @click="closeExternalMemberEdit">{{ tx('auto.Abbrechen', 'Abbrechen') }}</button>
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="externalMemberForm.processing">{{ tx('auto.Speichern', 'Speichern') }}</button>
                     </div>
                 </form>
-                <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" direct class="p-6 pt-0" :club-id="selectedClub.id" subject-type="external_member" :subject-id="externalMemberEdit.id" :subject-label="externalMemberEdit.name || externalMemberEdit.email" />
                 </div>
             </Modal>
 
@@ -4442,7 +4499,6 @@ const removeExternalMember = async (member) => {
                             </div>
 
                             <div class="flex flex-wrap gap-2">
-                                <ClubMetadataSubjectEditor v-if="editingMemberId !== member.id && selectedClub.can_view_metadata" :club-id="selectedClub.id" subject-type="member" :subject-id="member.id" :subject-label="member.name" />
                                 <button
                                     v-if="selectedClub.can_manage_access"
                                     type="button"
@@ -4679,14 +4735,14 @@ const removeExternalMember = async (member) => {
                                 <textarea :id="`club-member-${member.id}-notes`" v-model="formFor(member).membership_notes" rows="3" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea>
                             </div>
 
+                            <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" ref="memberMetadataEditorRef" direct embedded class="md:col-span-3" :club-id="selectedClub.id" subject-type="member" :subject-id="member.id" :subject-label="member.name" />
+
                             <div class="md:col-span-3">
                                 <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-wait disabled:opacity-60" :disabled="savingMemberIds.has(member.id)">
                                     {{ savingMemberIds.has(member.id) ? tx('auto.Wird gespeichert …', 'Wird gespeichert …') : tx('auto.Speichern', 'Speichern') }}
                                 </button>
                             </div>
                         </form>
-
-                        <ClubMetadataSubjectEditor v-if="editingMemberId === member.id && selectedClub.can_view_metadata" direct class="mt-4" :club-id="selectedClub.id" subject-type="member" :subject-id="member.id" :subject-label="member.name" />
 
                         <ManualMemberInvoice v-if="invoiceMemberId === member.id" :invoice-form="invoiceForm" :today="localDateString()" @create="createInvoice(member)" />
                     </article>
@@ -4788,7 +4844,6 @@ const removeExternalMember = async (member) => {
                         </div>
                         <MemberQualifications v-if="selectedClub.can_edit_members" :key="`external-qualification-${selectedClub.id}-${member.id}`" :club-id="selectedClub.id" :member-id="member.id" external />
                         <ManualMemberInvoice v-if="invoiceMemberId === `external-${member.id}`" :invoice-form="invoiceForm" :today="localDateString()" @create="createInvoice({ ...member, is_external: true })" />
-                        <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" class="mt-3" :club-id="selectedClub.id" subject-type="external_member" :subject-id="member.id" :subject-label="member.name || member.email" />
                     </article>
                     <p v-if="!filteredExternalMembers.length" class="text-sm text-secondary">{{ tx('auto.Keine passenden externen Personen gefunden.', 'Keine passenden externen Personen gefunden.') }}</p>
                 </div>
@@ -6029,6 +6084,30 @@ const removeExternalMember = async (member) => {
                                         </div>
                                     </div>
                                 </details>
+
+                                <div v-if="memberMetadataCanEdit && (memberMetadataFields.length || memberMetadataCategories.length)" class="mt-4 space-y-3 rounded-lg border border-border bg-card p-3">
+                                    <p class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.custom_metadata_title', 'Eigene Daten') }}</p>
+                                    <div v-if="memberMetadataFields.length" class="grid gap-3 md:grid-cols-2">
+                                        <label v-for="field in memberMetadataFields" :key="field.id" class="rounded-lg border p-3 text-xs font-semibold" :class="field.is_sensitive ? 'border-warning/40 bg-warning/5 text-primary' : 'border-border text-secondary'">
+                                            <span>{{ field.label }}<span v-if="field.is_required" class="text-readable-red"> *</span></span>
+                                            <span v-if="field.is_sensitive" class="mt-1 block text-[11px] font-normal text-readable-amber">{{ tx('club_memberships.workspace.custom_metadata_sensitive', 'Sensibel – nur für berechtigte Vereinsverwaltung sichtbar') }}</span>
+                                            <textarea v-if="field.field_type === 'textarea'" v-model="member.metadata_values[field.id]" :required="field.is_required" rows="3" maxlength="10000" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"></textarea>
+                                            <select v-else-if="field.field_type === 'select'" v-model="member.metadata_values[field.id]" :required="field.is_required" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"><option :value="null">{{ tx('auto.Nicht festgelegt', 'Nicht festgelegt') }}</option><option v-for="option in field.options" :key="option" :value="option">{{ option }}</option></select>
+                                            <select v-else-if="field.field_type === 'boolean'" v-model="member.metadata_values[field.id]" :required="field.is_required" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"><option :value="null">{{ tx('auto.Nicht festgelegt', 'Nicht festgelegt') }}</option><option :value="true">{{ tx('auto.Ja', 'Ja') }}</option><option :value="false">{{ tx('auto.Nein', 'Nein') }}</option></select>
+                                            <input v-else v-model="member.metadata_values[field.id]" :required="field.is_required" :type="field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text'" :step="field.field_type === 'number' ? '0.0001' : undefined" :maxlength="field.field_type === 'text' ? 1000 : undefined" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                                        </label>
+                                    </div>
+                                    <fieldset v-if="memberMetadataCategories.length" class="rounded-lg border border-border p-3">
+                                        <legend class="px-1 text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.custom_metadata_categories', 'Kategorien') }}</legend>
+                                        <div class="flex flex-wrap gap-2">
+                                            <label v-for="category in memberMetadataCategories" :key="category.id" class="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-primary">
+                                                <input v-model="member.metadata_category_ids" type="checkbox" :value="category.id" class="rounded border-border">
+                                                <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: category.color || '#64748B' }"></span>
+                                                {{ category.name }}
+                                            </label>
+                                        </div>
+                                    </fieldset>
+                                </div>
                             </div>
                     </article>
                     </div>

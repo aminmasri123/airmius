@@ -12,6 +12,7 @@ const props = defineProps({
     subjectId: { type: [Number, String], required: true },
     subjectLabel: { type: String, default: '' },
     direct: { type: Boolean, default: false },
+    embedded: { type: Boolean, default: false },
 })
 const { locale } = useI18n({ useScope: 'global' })
 const copy = computed(() => valueTranslations[locale.value] || valueTranslations.de)
@@ -20,7 +21,7 @@ const vt = (key, values = {}) => {
     Object.entries(values).forEach(([name, value]) => { text = text.replace(`{${name}}`, value) })
     return text
 }
-const open = ref(props.direct)
+const open = ref(props.direct || props.embedded)
 const managing = ref(false)
 const canEdit = computed(() => payload.value.can_edit === true)
 const loading = ref(false)
@@ -69,41 +70,48 @@ const toggle = async () => {
     if (open.value && !loaded.value) await load()
 }
 const save = async () => {
-    if (saving.value || !canEdit.value) return
+    if (saving.value) return false
+    if (!loaded.value || !canEdit.value) return true
+    const activeFields = payload.value.fields.filter((field) => field.is_active)
+    const activeCategories = payload.value.categories.filter((category) => category.is_active)
+    if (!activeFields.length && !activeCategories.length) return true
     saving.value = true
     error.value = ''
     success.value = ''
     try {
-        const activeValues = Object.fromEntries(payload.value.fields.filter((field) => field.is_active).map((field) => [field.id, values.value[field.id] ?? null]))
-        const activeCategoryIds = payload.value.categories.filter((category) => category.is_active && selectedCategories.value.includes(category.id)).map((category) => category.id)
+        const activeValues = Object.fromEntries(activeFields.map((field) => [field.id, values.value[field.id] ?? null]))
+        const activeCategoryIds = activeCategories.filter((category) => selectedCategories.value.includes(category.id)).map((category) => category.id)
         const data = (await window.axios.put(url.value, { values: activeValues, category_ids: activeCategoryIds }, { headers: { Accept: 'application/json' } })).data.data
         hydrate({ ...data, can_edit: Object.hasOwn(data, 'can_edit') ? data.can_edit : true })
         success.value = vt('saved')
+        return true
     } catch (cause) {
         error.value = apiError(cause)
+        return false
     } finally {
         saving.value = false
     }
 }
 const leaveManagement = async () => { managing.value = false; await load(true) }
-onMounted(() => { if (props.direct) load() })
-watch(() => props.direct, value => { if (value && !open.value) { open.value = true; if (!loaded.value) load() } })
+onMounted(() => { if (props.direct || props.embedded) load() })
+watch(() => props.direct || props.embedded, value => { if (value && !open.value) { open.value = true; if (!loaded.value) load() } })
+defineExpose({ save, load })
 </script>
 
 <template>
     <div :class="open ? 'basis-full w-full min-w-0' : ''">
-        <button v-if="!direct && !open" type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" :aria-expanded="open" @click="toggle">{{ vt('open') }}</button>
+        <button v-if="!direct && !embedded && !open" type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" :aria-expanded="open" @click="toggle">{{ vt('open') }}</button>
         <section v-if="open" class="metadata-subject-editor rounded-xl border border-border bg-card" :aria-label="vt('title', { name: subjectLabel })">
             <header class="metadata-subject-header flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
                 <h3 class="min-w-0 font-semibold text-primary">{{ vt('title', { name: subjectLabel }) }}</h3>
                 <div class="flex flex-wrap items-center gap-2">
                     <button v-if="managing" type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" @click="leaveManagement">{{ vt('backToValues') }}</button>
                     <button v-else-if="canEdit" type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" :disabled="saving" @click="managing = true">{{ vt('manageFields') }}</button>
-                    <button v-if="!direct" type="button" class="rounded-lg px-3 py-2 text-sm text-secondary" :disabled="saving" @click="open = false">{{ vt('close') }}</button>
+                    <button v-if="!direct && !embedded" type="button" class="rounded-lg px-3 py-2 text-sm text-secondary" :disabled="saving" @click="open = false">{{ vt('close') }}</button>
                 </div>
             </header>
             <div v-if="managing && canEdit" class="metadata-subject-scroll p-4"><ClubMetadataSection :club-id="clubId" /></div>
-            <form v-show="!managing" class="metadata-subject-form" @submit.prevent="save">
+            <component :is="embedded ? 'div' : 'form'" v-show="!managing" class="metadata-subject-form" @submit.prevent="!embedded && save()">
                 <div class="metadata-subject-scroll space-y-4 p-4">
                     <AppLoadingState v-if="loading" :label="vt('loading')" inline />
                     <p v-if="error" class="rounded-lg border border-error/30 p-3 text-sm text-readable-red" role="alert">{{ error }} <button v-if="!loaded" type="button" class="ms-2 underline" @click="load()">{{ vt('retry') }}</button></p>
@@ -126,10 +134,10 @@ watch(() => props.direct, value => { if (value && !open.value) { open.value = tr
 
                     </template>
                 </div>
-                <footer v-if="loaded && canEdit && !loading" class="metadata-subject-footer flex justify-end border-t border-border p-4">
+                <footer v-if="!embedded && loaded && canEdit && !loading" class="metadata-subject-footer flex justify-end border-t border-border p-4">
                     <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="saving">{{ saving ? vt('saving') : vt('save') }}</button>
                 </footer>
-            </form>
+            </component>
         </section>
     </div>
 </template>

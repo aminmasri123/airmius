@@ -37,9 +37,31 @@ class ClubMetadataController extends Controller
             'number_ranges' => $club->numberRanges()->with(['defaultAssignment'])->withCount('allocations')
                 ->orderBy('scope')->orderBy('name')->get()
                 ->map(fn (ClubNumberRange $range) => $this->numberRangePayload($range, $numberRanges)),
+            'auto_assign_member_number' => (bool) $club->auto_assign_member_number,
             'can_manage' => $canEdit || $canDelete,
             'can_edit' => $canEdit,
             'can_delete' => $canDelete,
+        ]]);
+    }
+
+    public function updateSettings(Request $request, Club $club)
+    {
+        $this->authorizePermission($request, $club, ClubPermissions::METADATA_EDIT);
+
+        $data = $request->validate([
+            'auto_assign_member_number' => ['required', 'boolean'],
+        ]);
+
+        $club->update([
+            'auto_assign_member_number' => (bool) $data['auto_assign_member_number'],
+        ]);
+
+        ClubAuditLog::record($club, $request->user(), 'club.number_range.settings_updated', $club, [
+            'auto_assign_member_number' => (bool) $club->auto_assign_member_number,
+        ]);
+
+        return response()->json(['data' => [
+            'auto_assign_member_number' => (bool) $club->auto_assign_member_number,
         ]]);
     }
 

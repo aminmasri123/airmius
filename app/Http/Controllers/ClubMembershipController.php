@@ -1480,6 +1480,9 @@ class ClubMembershipController extends Controller
                 'members.*.contribution_next_invoice_on' => ['nullable', 'date'],
                 ...\App\Support\SepaData::mandateRules('members.*.'),
                 'members.*.membership_ends_on' => ['nullable', 'date'],
+                'members.*.metadata_values' => ['nullable', 'array'],
+                'members.*.metadata_category_ids' => ['nullable', 'array'],
+                'members.*.metadata_category_ids.*' => ['integer'],
             ]);
 
             if ((bool) ($data['send_invitation'] ?? false)) {
@@ -1488,13 +1491,17 @@ class ClubMembershipController extends Controller
 
             $this->planFeatures->ensureCanAddManualMembers($club, $this->newEmailMemberCount($club, $data['members']));
 
-            $stats = ['stored' => 0, 'linked' => 0, 'invited' => 0];
+            $stats = DB::transaction(function () use ($club, $request, $data) {
+                $stats = ['stored' => 0, 'linked' => 0, 'invited' => 0];
 
-            foreach ($data['members'] as $memberData) {
-                $memberData['invitation_expires_at'] = $data['invitation_expires_at'] ?? null;
-                $result = $this->storeEmailMemberData($club, $request->user(), $memberData, (bool) ($data['send_invitation'] ?? false));
-                $stats[$result]++;
-            }
+                foreach ($data['members'] as $memberData) {
+                    $memberData['invitation_expires_at'] = $data['invitation_expires_at'] ?? null;
+                    $result = $this->storeEmailMemberData($club, $request->user(), $memberData, (bool) ($data['send_invitation'] ?? false));
+                    $stats[$result]++;
+                }
+
+                return $stats;
+            });
 
             return back()->with(
                 'success',
@@ -1531,6 +1538,9 @@ class ClubMembershipController extends Controller
             'contribution_next_invoice_on' => ['nullable', 'date'],
             ...\App\Support\SepaData::mandateRules(''),
             'membership_ends_on' => ['nullable', 'date'],
+            'metadata_values' => ['nullable', 'array'],
+            'metadata_category_ids' => ['nullable', 'array'],
+            'metadata_category_ids.*' => ['integer'],
         ]);
 
         if ((bool) ($data['send_invitation'] ?? false)) {
@@ -1539,7 +1549,7 @@ class ClubMembershipController extends Controller
 
         $this->planFeatures->ensureCanAddManualMembers($club, $this->newEmailMemberCount($club, [$data]));
 
-        $result = $this->storeEmailMemberData($club, $request->user(), $data, (bool) ($data['send_invitation'] ?? false));
+        $result = DB::transaction(fn () => $this->storeEmailMemberData($club, $request->user(), $data, (bool) ($data['send_invitation'] ?? false)));
 
         return back()->with('success', match ($result) {
             'linked' => 'Bestehender User wurde direkt mit dem Verein verknüpft.',
@@ -1594,6 +1604,8 @@ class ClubMembershipController extends Controller
                 $externalMember->membership_end_notified_at = null;
             }
             $externalMember->save();
+
+            app(ClubMemberNumberService::class)->assignIfEnabled($club, $externalMember, $request->user());
 
             if ($sendInvitation) {
                 $externalMember->issueInvitation();
@@ -3417,6 +3429,8 @@ class ClubMembershipController extends Controller
             ],
         ]);
 
+        app(ClubMemberNumberService::class)->assignIfEnabled($club, $user, request()->user());
+
         if (filled($data['athlete_license_number']) || filled($data['athlete_license_valid_until'] ?? null)) {
             $user->forceFill([
                 'athlete_license_number' => $data['athlete_license_number'],
@@ -3674,6 +3688,22 @@ class ClubMembershipController extends Controller
 
             ],
         );
+
+        if (app(ClubMemberNumberService::class)->assignIfEnabled($club, $externalMember, $creator) !== null) {
+            $externalMember->refresh();
+        }
+
+        if (array_key_exists('metadata_values', $data) || array_key_exists('metadata_category_ids', $data)) {
+            abort_unless(ClubPermissions::allows($club, $creator, ClubPermissions::METADATA_EDIT), 403);
+            $this->metadataSubjects->sync(
+                $club,
+                'external_member',
+                $externalMember,
+                $creator,
+                is_array($data['metadata_values'] ?? null) ? $data['metadata_values'] : [],
+                is_array($data['metadata_category_ids'] ?? null) ? $data['metadata_category_ids'] : [],
+            );
+        }
 
         if (filled($memberData['family_group_key'] ?? null)) {
             $this->recalculateFamilyGroupContributions($club, (string) $memberData['family_group_key']);

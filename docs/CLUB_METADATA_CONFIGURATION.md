@@ -47,6 +47,7 @@ SQLite-Verhalten ist automatisiert geprüft. Ein echter Konkurrenztest mit paral
 ## API
 
 - `GET /api/v1/clubs/{club}/metadata`
+- `PUT /api/v1/clubs/{club}/metadata/settings` (`auto_assign_member_number`)
 - `POST|PUT|DELETE /api/v1/clubs/{club}/metadata/custom-fields[/{customField}]`
 - `POST|PUT|DELETE /api/v1/clubs/{club}/metadata/categories[/{category}]`
 - `POST|PUT|DELETE /api/v1/clubs/{club}/metadata/number-ranges[/{numberRange}]`

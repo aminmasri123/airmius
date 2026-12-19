@@ -501,6 +501,10 @@ class ClubController extends Controller
             ],
         );
 
+        if (app(\App\Services\ClubMemberNumberService::class)->assignIfEnabled($club, $externalMember, $request->user()) !== null) {
+            $externalMember->refresh();
+        }
+
         if ($sendInvitation) {
             $externalMember->issueInvitation($invitationExpiresAt);
 

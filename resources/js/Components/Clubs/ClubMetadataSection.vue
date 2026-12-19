@@ -12,7 +12,7 @@ const { locale } = useI18n({ useScope: 'global' })
 const messages = computed(() => metadataTranslations[locale.value] || metadataTranslations.de)
 const mt = (key) => messages.value[key] || metadataTranslations.de[key] || key
 const baseUrl = `/api/v1/clubs/${encodeURIComponent(props.clubId)}/metadata`
-const state = ref({ custom_fields: [], categories: [], number_ranges: [], can_manage: false, can_edit: false, can_delete: false })
+const state = ref({ custom_fields: [], categories: [], number_ranges: [], auto_assign_member_number: false, can_manage: false, can_edit: false, can_delete: false })
 const canEdit = computed(() => state.value.can_edit === true
     || (!Object.hasOwn(state.value, 'can_edit') && state.value.can_manage === true))
 const canDelete = computed(() => state.value.can_delete === true
@@ -91,6 +91,7 @@ const remove = async (path) => {
     await request('delete', path)
 }
 const toggleDefault = (range) => request(range.is_default ? 'delete' : 'put', `number-ranges/${range.id}/default`)
+const toggleAutoAssignMemberNumber = (event) => request('put', 'settings', { auto_assign_member_number: Boolean(event.target.checked) })
 
 onMounted(loadMetadata)
 </script>
@@ -140,6 +141,21 @@ onMounted(loadMetadata)
             </div>
 
             <div v-show="activePanel === 'ranges'" id="metadata-panel-ranges" class="mt-5" role="tabpanel" aria-labelledby="metadata-tab-ranges">
+                <div class="mb-4 rounded-lg border border-border bg-bg p-4">
+                    <label class="flex items-start gap-3 text-sm text-primary">
+                        <input
+                            type="checkbox"
+                            class="mt-0.5 rounded border-border"
+                            :checked="Boolean(state.auto_assign_member_number)"
+                            :disabled="!canEdit || saving"
+                            @change="toggleAutoAssignMemberNumber"
+                        >
+                        <span>
+                            <span class="block font-semibold">{{ mt('autoAssignMemberNumber') }}</span>
+                            <span class="mt-0.5 block text-xs text-secondary">{{ mt('autoAssignMemberNumberHint') }}</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="grid gap-3 lg:grid-cols-2"><article v-for="item in state.number_ranges" :key="item.id" class="rounded-lg border border-border bg-bg p-4 text-sm"><div class="flex items-start justify-between gap-3"><div><p class="font-semibold text-primary">{{ item.name }}</p><p class="mt-1 text-secondary">{{ mt(item.scope) }}</p></div><span v-if="item.is_default" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ mt('default') }}</span></div><dl class="mt-3 grid grid-cols-2 gap-2 text-xs"><div><dt class="text-secondary">{{ mt('preview') }}</dt><dd class="mt-1 font-mono text-primary">{{ item.preview }}</dd></div><div><dt class="text-secondary">{{ mt('nextNumber') }}</dt><dd class="mt-1 text-primary">{{ item.next_number }}</dd></div><div><dt class="text-secondary">{{ mt('allocations') }}</dt><dd class="mt-1 text-primary">{{ item.allocations_count }}</dd></div><div><dt class="text-secondary">{{ mt('resetPolicy') }}</dt><dd class="mt-1 text-primary">{{ mt(item.reset_policy) }}</dd></div></dl><div v-if="canEdit || canDelete" class="mt-3 flex flex-wrap gap-3"><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editRange(item)">{{ mt('edit') }}</button><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" :disabled="saving || (!item.is_active && !item.is_default)" @click="toggleDefault(item)">{{ mt(item.is_default ? 'clearDefault' : 'setDefault') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-readable-red" @click="remove(`number-ranges/${item.id}`)">{{ mt('delete') }}</button></div></article></div>
                 <p v-if="!state.number_ranges.length" class="text-sm text-secondary">{{ mt('empty') }}</p>
                 <template v-if="canEdit">

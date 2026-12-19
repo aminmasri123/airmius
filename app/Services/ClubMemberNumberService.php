@@ -88,4 +88,29 @@ class ClubMemberNumberService
             return $number;
         }, 3);
     }
+
+    public function assignIfEnabled(Club $club, User|ClubExternalMember $member, ?User $actor = null): ?string
+    {
+        if (! $club->auto_assign_member_number) {
+            return null;
+        }
+
+        $existingNumber = $member instanceof ClubExternalMember
+            ? $member->member_number
+            : DB::table('club_user')
+                ->where('club_id', $club->id)
+                ->where('user_id', $member->id)
+                ->value('member_number');
+
+        if (filled($existingNumber)) {
+            return null;
+        }
+
+        $resolvedActor = $actor ?? $club->owner ?? ($club->owner_id ? User::query()->find($club->owner_id) : null);
+        if (! $resolvedActor) {
+            return null;
+        }
+
+        return $this->generate($club, $member, $resolvedActor);
+    }
 }

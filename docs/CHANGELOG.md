@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Nummernkreise: Automatische Mitgliedsnummern-Vergabe bei Erstellung
+
+- **Vereins-Nummernkreise (`Club.php`, `ClubMemberNumberService.php`, `ClubMetadataController.php`, `ClubMetadataSection.vue`, `clubMetadataLocalization.json`, `ClubAutoAssignMemberNumberTest.php`):** Vereine können im Tab **„Nummernkreise“** unter *Eigene Daten und Nummernkreise* jetzt die Option **„Mitgliedsnummer bei Erstellung automatisch vergeben“** (`auto_assign_member_number`) aktivieren. Ist die Option aktiv, erhalten neu angelegte interne und externe Mitglieder ohne manuell eingetragene Nummer automatisch die nächste Nummer aus dem Standard-Nummernkreis (oder dem Standardformat). Manuell angegebene Mitgliedsnummern bleiben unverändert.
+
 ## 19.12.2026 · Vereinsverwaltung (Rollen & Zugriffe): Profilbilder, zugewiesene Rollen & aktive Vertretungen direkt sichtbar
 
 - **Vereinsverwaltung (`ClubController.php`, `Clubs/Administration.vue`, `ClubAdministrationMembersPayloadTest.php`):** Im Tab **„Rollen & Zugriffe“** (`Rollen, Delegation & Übergabe`) werden jetzt pro Mitglied das Profilbild (`profile_photo_thumb`/`profile_photo_url` mit Initialen-Fallback), die übersetzte Basisrolle (z. B. *Inhaber*, *Mitglied*, *Trainer*), die zugewiesenen aktiven benutzerdefinierten Vereinsrollen (bis zu 3 Badges + `+N`-Überlauf mit Tooltip) sowie aktive befristete Vertretungen direkt in der Liste angezeigt. Die Mitgliedersuche filtert nun auch nach Basis- und zugewiesenen Rollennamen, und beim Schließen des Rollen-Modals wird die Liste automatisch aktualisiert.

@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Nummernkreise: Automatische Mitgliedsnummern-Vergabe bei Erstellung
+
+- Geändert / neu: `database/migrations/2026_12_19_000001_add_auto_assign_member_number_to_clubs_table.php`, `app/Models/Club.php`, `app/Services/ClubMemberNumberService.php`, `app/Http/Controllers/Api/V1/ClubMetadataController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/Api/V1/ExternalClubMemberController.php`, `app/Http/Controllers/ClubMembershipController.php`, `app/Services/ClubMembershipLifecycleService.php`, `app/Support/ClubAuditLog.php`, `routes/api.php`, `resources/js/Components/Clubs/ClubMetadataSection.vue`, `resources/js/i18n/clubMetadataLocalization.json`, `tests/Feature/ClubAutoAssignMemberNumberTest.php`, `public/build/*`.
+- `php -d extension=pdo_sqlite -d extension=sqlite3 vendor\bin\phpunit --bootstrap vendor\autoload.php tests\Feature\ClubAutoAssignMemberNumberTest.php tests\Feature\ClubMetadataConfigurationTest.php` (Windows, PHP 8.4.28, SQLite `:memory:`): **bestanden** (10/10 Tests, 153 Assertions, 8.73s) – prüft Berechtigungen (`403` für reguläre Mitglieder), Umschalten von `auto_assign_member_number`, automatische Vergabe aus dem Standard-Nummernkreis bei externer Mitgliederstellung sowie Erhalt manuell eingetragener Mitgliedsnummern.
+- `npm.cmd run build`: **ausgeführt** (Vite-Build). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Vereinsverwaltung (Rollen & Zugriffe): Profilbilder, zugewiesene Rollen & aktive Vertretungen
 
 - Geändert / neu: `app/Http/Controllers/ClubController.php`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `tests/Feature/ClubAdministrationMembersPayloadTest.php`, `public/build/*`.

@@ -83,6 +83,7 @@ class Club extends Model
         'membership_requests_enabled',
         'member_pause_requests_enabled',
         'member_pause_max_months',
+        'auto_assign_member_number',
         'membership_application_fields',
         'membership_payment_methods',
         'membership_application_documents',
@@ -115,6 +116,7 @@ class Club extends Model
     protected function casts(): array
     {
         return [
+            'auto_assign_member_number' => 'boolean',
             'sepa_iban' => EncryptedIban::class,
             'deletion_requested_at' => 'datetime',
             'deletion_scheduled_at' => 'datetime',

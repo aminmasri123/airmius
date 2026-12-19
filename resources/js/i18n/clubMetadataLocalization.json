@@ -66,7 +66,9 @@
     "optionEmpty": "Bitte gib einen Auswahlwert ein.",
     "optionDuplicate": "Dieser Auswahlwert ist bereits vorhanden.",
     "optionTooLong": "Ein Auswahlwert darf höchstens 160 Zeichen enthalten.",
-    "optionLimit": "Maximal 50 Auswahlwerte sind möglich."
+    "optionLimit": "Maximal 50 Auswahlwerte sind möglich.",
+    "autoAssignMemberNumber": "Mitgliedsnummer bei Erstellung automatisch vergeben",
+    "autoAssignMemberNumberHint": "Neue Mitglieder ohne eigene Nummer erhalten automatisch eine Nummer aus dem Standard-Nummernkreis."
   },
   "en": {
     "title": "Custom data and number ranges",
@@ -135,7 +137,9 @@
     "optionEmpty": "Please enter an option.",
     "optionDuplicate": "This option already exists.",
     "optionTooLong": "An option can contain at most 160 characters.",
-    "optionLimit": "You can add up to 50 options."
+    "optionLimit": "You can add up to 50 options.",
+    "autoAssignMemberNumber": "Automatically assign member number on creation",
+    "autoAssignMemberNumberHint": "New members without a manual number automatically receive a number from the default member number range."
   },
   "fr": {
     "title": "Données personnalisées et séries",
@@ -204,7 +208,9 @@
     "optionEmpty": "Saisissez une option.",
     "optionDuplicate": "Cette option existe déjà.",
     "optionTooLong": "Une option peut contenir au maximum 160 caractères.",
-    "optionLimit": "Vous pouvez ajouter jusqu’à 50 options."
+    "optionLimit": "Vous pouvez ajouter jusqu’à 50 options.",
+    "autoAssignMemberNumber": "Attribuer automatiquement un numéro de membre à la création",
+    "autoAssignMemberNumberHint": "Les nouveaux membres sans numéro manuel reçoivent automatiquement un numéro de la série par défaut."
   },
   "ar": {
     "title": "البيانات المخصصة وتسلسلات الأرقام",
@@ -273,6 +279,8 @@
     "optionEmpty": "يرجى إدخال خيار.",
     "optionDuplicate": "هذا الخيار موجود بالفعل.",
     "optionTooLong": "يجب ألا يتجاوز الخيار 160 حرفًا.",
-    "optionLimit": "يمكن إضافة 50 خيارًا كحد أقصى."
+    "optionLimit": "يمكن إضافة 50 خيارًا كحد أقصى.",
+    "autoAssignMemberNumber": "تعيين رقم العضوية تلقائيًا عند الإنشاء",
+    "autoAssignMemberNumberHint": "يحصل الأعضاء الجدد بدون رقم يدوي تلقائيًا على رقم من تسلسل الأرقام الافتراضي."
   }
 }

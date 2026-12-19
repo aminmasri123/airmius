@@ -799,6 +799,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/clubs/{club}/year-periods/{yearPeriod}', [ClubYearPeriodController::class, 'update'])->name('clubs.year-periods.update');
         Route::delete('/clubs/{club}/year-periods/{yearPeriod}', [ClubYearPeriodController::class, 'destroy'])->name('clubs.year-periods.destroy');
         Route::get('/clubs/{club}/metadata', [ClubMetadataController::class, 'index'])->name('clubs.metadata.index');
+        Route::put('/clubs/{club}/metadata/settings', [ClubMetadataController::class, 'updateSettings'])->name('clubs.metadata.settings.update');
         Route::post('/clubs/{club}/metadata/custom-fields', [ClubMetadataController::class, 'storeCustomField'])->name('clubs.metadata.custom-fields.store');
         Route::put('/clubs/{club}/metadata/custom-fields/{customField}', [ClubMetadataController::class, 'updateCustomField'])->name('clubs.metadata.custom-fields.update');
         Route::delete('/clubs/{club}/metadata/custom-fields/{customField}', [ClubMetadataController::class, 'destroyCustomField'])->name('clubs.metadata.custom-fields.destroy');
