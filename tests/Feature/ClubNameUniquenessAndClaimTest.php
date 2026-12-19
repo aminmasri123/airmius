@@ -387,9 +387,13 @@ class ClubNameUniquenessAndClaimTest extends TestCase
                 ->where('clubs.0.can_view_audit', true)
             );
 
-        // Finance-only staff sees finance tabs, has clubFinanceAvailable=true, but no audit logs
+        // Finance-only staff cannot open memberships workspace, sees finance workspace with clubFinanceAvailable=true, but no audit logs
         $this->actingAs($financeOnly)
             ->get(route('auth.club-memberships.index'))
+            ->assertForbidden();
+
+        $this->actingAs($financeOnly)
+            ->get(route('auth.club-finance.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('clubFinanceAvailable', true)
