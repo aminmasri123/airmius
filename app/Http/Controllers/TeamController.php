@@ -372,7 +372,9 @@ class TeamController extends Controller
         $canManage = $hasInternalAccess && $viewer->can('update', $team);
         $canViewPlanning = $hasInternalAccess && (
             ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::EVENTS_EDIT)
+            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::EVENTS_MANAGE)
             || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_PLANS_EDIT)
+            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINER_COCKPIT_VIEW)
         );
         $canRequestJoin = $hasInternalAccess
             && ! $isMember

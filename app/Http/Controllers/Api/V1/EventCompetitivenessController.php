@@ -217,15 +217,44 @@ class EventCompetitivenessController extends Controller
         ]);
     }
 
-    public function exportIcs(Event $event)
+    public function exportIcs(Request $request, Event $event)
     {
         $this->authorize('view', $event);
+
+        if ($request->query('scope') === 'series' && $event->recurrence_series_id) {
+            $seriesEvents = Event::query()
+                ->visibleTo($request->user())
+                ->where('recurrence_series_id', $event->recurrence_series_id)
+                ->orderBy('start_time')
+                ->get();
+
+            return response($this->formatIcsCollection($seriesEvents), 200, [
+                'Content-Type' => 'text/calendar; charset=utf-8',
+                'Cache-Control' => 'private, no-store',
+                'Content-Disposition' => 'attachment; filename="event-series-'.$event->recurrence_series_id.'.ics"',
+            ]);
+        }
+
         $payload = $this->formatIcs($event);
 
         return response($payload, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
             'Cache-Control' => 'private, no-store',
             'Content-Disposition' => 'attachment; filename="event-'.$event->id.'.ics"',
+        ]);
+    }
+
+    public function exportCalendarFeed(Request $request)
+    {
+        $events = $this->visibleEvents($request)
+            ->orderBy('start_time')
+            ->limit(1000)
+            ->get();
+
+        return response($this->formatIcsCollection($events), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => 'attachment; filename="airmius-calendar.ics"',
         ]);
     }
 
@@ -989,26 +1018,44 @@ class EventCompetitivenessController extends Controller
 
     private function formatIcs(Event $event): string
     {
+        return $this->formatIcsCollection([$event]);
+    }
+
+    /**
+     * @param  iterable<int, Event>  $events
+     */
+    private function formatIcsCollection(iterable $events): string
+    {
         $rows = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
             'PRODID:-//Airmius//DE',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
-            'BEGIN:VEVENT',
-            'UID:'.$event->id.'@airmius.local',
-            'DTSTAMP:'.now('UTC')->format('Ymd\THis\Z'),
-            'DTSTART:'.$this->icalDate($event->start_time),
-            $event->end_time ? 'DTEND:'.$this->icalDate($event->end_time) : '',
-            $event->status === 'cancelled' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
-            'SUMMARY:'.$this->icsEscape((string) $event->title),
-            $this->eventLocation($event) !== ''
-                ? 'LOCATION:'.$this->icsEscape($this->eventLocation($event))
-                : '',
-            $event->notes ? 'DESCRIPTION:'.$this->icsEscape((string) $event->notes) : '',
-            'END:VEVENT',
-            'END:VCALENDAR',
         ];
+
+        $dtStamp = now('UTC')->format('Ymd\THis\Z');
+
+        foreach ($events as $event) {
+            $rows[] = 'BEGIN:VEVENT';
+            $rows[] = 'UID:'.$event->id.'@airmius.local';
+            $rows[] = 'DTSTAMP:'.$dtStamp;
+            $rows[] = 'DTSTART:'.$this->icalDate($event->start_time);
+            if ($event->end_time) {
+                $rows[] = 'DTEND:'.$this->icalDate($event->end_time);
+            }
+            $rows[] = $event->status === 'cancelled' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED';
+            $rows[] = 'SUMMARY:'.$this->icsEscape((string) $event->title);
+            if ($this->eventLocation($event) !== '') {
+                $rows[] = 'LOCATION:'.$this->icsEscape($this->eventLocation($event));
+            }
+            if ($event->notes) {
+                $rows[] = 'DESCRIPTION:'.$this->icsEscape((string) $event->notes);
+            }
+            $rows[] = 'END:VEVENT';
+        }
+
+        $rows[] = 'END:VCALENDAR';
 
         return implode("\r\n", array_filter($rows));
     }

@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teams-Seite: Externe Vereinsmitglieder ohne Konto & Seitentitel „Teams“
+
+- **Web (`resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Auth/Layouts/AppLayout.vue`):**
+  - Seitentitel im App-Header für `Auth/Dashboard/Teams/Index` von „Vereine & Teams“ auf „Teams“ geändert.
+  - Externe Vereinsmitglieder ohne Konto (`team.external_members` / `club.external_members`) in der Kader-Ansicht von `/teams` ergänzt: Umschalter „Intern (mit Konto)“ / „Extern (ohne Konto)“ samt Suchfeld im Hinzufügen-Formular (nutzt `member.key` für `addTeamMember`), Anzeige im Kader inkl. „Ohne Konto“-/„Eingeladen“-Badges, Entfernen-Button (`removeTeamMember(team, member, true)`) sowie Berücksichtigung in den Mitglieder- und Kader-Zählern.
+
 ## 19.12.2026 · Vereins- & Team-Aufgaben (To-dos): Rechte, Checklisten, Kommentare, Anhänge, Priorität & Cockpit-UX
 
 - **Backend (`app/Http/Controllers/Api/V1/ClubTaskController.php`, `routes/api.php`):**

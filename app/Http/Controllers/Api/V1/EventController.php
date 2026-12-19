@@ -521,8 +521,16 @@ class EventController extends Controller
         ]);
 
         $token = DB::transaction(function () use ($event, $request, $data): EventCheckInToken {
+            $lockedEvent = Event::query()
+                ->whereKey($event->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_if($lockedEvent->status === 'cancelled', 422, 'Ein abgesagter Termin erlaubt keinen Check-in mehr.');
+            abort_unless($lockedEvent->qr_check_in_enabled, 422, 'Der QR-Check-in ist für diesen Termin nicht aktiviert.');
+
             $token = EventCheckInToken::query()
-                ->where('event_id', $event->id)
+                ->where('event_id', $lockedEvent->id)
                 ->where('token_hash', hash('sha256', $data['token']))
                 ->lockForUpdate()
                 ->first();

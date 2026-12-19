@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teams-Seite: Externe Vereinsmitglieder ohne Konto & Seitentitel „Teams“
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Auth/Layouts/AppLayout.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1275 modules transformed`, `✓ built in 16.93s`).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/TeamExternalMemberTest.php tests/Feature/TeamMemberManagementTest.php`: blockiert in dieser Windows-Sandbox (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Vereins- & Team-Aufgaben (To-dos): Rechte, Checklisten, Kommentare, Anhänge, Priorität & Cockpit-UX
 
 - Geändert: `routes/api.php`, `app/Http/Controllers/Api/V1/ClubTaskController.php`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskControls.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskDiscussion.vue`, `tests/Feature/ClubTaskApiTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
