@@ -18,7 +18,7 @@ class TeamExternalMemberTest extends TestCase
     {
         $owner = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $team = Team::factory()->create(['club_id' => $club->id]);
 
         $externalMember = ClubExternalMember::create([
@@ -55,7 +55,7 @@ class TeamExternalMemberTest extends TestCase
     {
         $owner = User::factory()->create();
         $clubA = Club::factory()->create(['owner_id' => $owner->id]);
-        $clubA->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $clubA->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $teamA = Team::factory()->create(['club_id' => $clubA->id]);
 
         $otherOwner = User::factory()->create();
@@ -85,7 +85,7 @@ class TeamExternalMemberTest extends TestCase
         $owner = User::factory()->create();
         $member = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
         $team = Team::factory()->create(['club_id' => $club->id]);
         $team->users()->attach($member->id, ['role' => 'Player']);
@@ -110,7 +110,7 @@ class TeamExternalMemberTest extends TestCase
         $owner = User::factory()->create();
         $registeredUser = User::factory()->create(['email' => 'merge.member@example.test']);
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $club->users()->attach($registeredUser->id, ['role' => 'member', 'membership_status' => 'active']);
         $team = Team::factory()->create(['club_id' => $club->id]);
 
@@ -143,7 +143,7 @@ class TeamExternalMemberTest extends TestCase
         $owner = User::factory()->create();
         $member = User::factory()->create(['email' => 'intern.invite@example.test']);
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
         $team = Team::factory()->create(['club_id' => $club->id]);
 
@@ -170,7 +170,7 @@ class TeamExternalMemberTest extends TestCase
         $owner = User::factory()->create(['email' => 'owner@example.test']);
         $member = User::factory()->create(['email' => 'intern@example.test']);
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'membership_status' => 'active']]);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
         $team = Team::factory()->create(['club_id' => $club->id]);
         $team->users()->attach($member->id, ['role' => 'Player']);

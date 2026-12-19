@@ -34,7 +34,7 @@ class TeamMemberRolesImprovementTest extends TestCase
         $owner = User::factory()->create();
         $player = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'roles' => json_encode(['owner'])]);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'roles' => json_encode(['owner'])]]);
         $club->users()->attach($player->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
 
         $team = Team::factory()->create(['club_id' => $club->id]);
@@ -67,7 +67,7 @@ class TeamMemberRolesImprovementTest extends TestCase
         $assistantCoach = User::factory()->create();
 
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'roles' => json_encode(['owner'])]);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'roles' => json_encode(['owner'])]]);
         $club->users()->attach($treasurer->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
         $club->users()->attach($captain->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
         $club->users()->attach($assistantCoach->id, ['role' => 'trainer', 'roles' => json_encode(['trainer'])]);

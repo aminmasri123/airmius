@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 19.12.2026 · CI-Fix für Hostinger-Deployment #420 (Lokalisierung & Routen-Inventar)
+
+- **Lokalisierung (`resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `public/build/*`):** Alle 9 zuvor hartcodierten deutschen UI-Texte und Platzhalter für externe Kader-Mitglieder, Einladungen und Team-Rundmails in die mehrsprachige `copy`-Tabelle (`de`, `en`, `fr`, `ar`) überführt, sodass `LocalizationIntegrityTest` und `ReleasePreflightTest` wieder grün sind.
+- **Routen-Inventar (`tests/Fixtures/route_cases.csv`):** Die 4 neuen Team-Routen (`auth.teams.broadcast-mail.store`, `auth.teams.external-members.store`, `auth.teams.external-members.destroy`, `auth.teams.external-members.invite`) mit ihren Prüffällen (`T23-03`, `T23-04`, `T23-07`) im Routen-Inventar für `RouteCaseInventoryTest` nachgetragen.
+- **Backend-Tests (`tests/Feature/TeamExternalMemberTest.php`, `tests/Feature/TeamMemberRolesImprovementTest.php`):** Doppeltes `attach($owner->id)` auf `club_user` nach `Club::factory()->create(['owner_id' => $owner->id])` auf `syncWithoutDetaching(...)` umgestellt, damit SQLite-Unique-Constraint-Fehler (`UNIQUE constraint failed: club_user.club_id, club_user.user_id`) in Shard 4 behoben sind.
+
 ## 19.12.2026 · Externe Vereinsmitglieder ohne Konto im Team-Kader verwalten (Backend & Web)
 
 - **Datenbank & Models (`2026_12_19_132000_create_club_external_member_team_table.php`, `Team.php`, `ClubExternalMember.php`):** Neue Zuordnungstabelle `club_external_member_team` und `externalMembers()`/`teams()`-Relationen, damit bestehende externe Vereinsmitglieder ohne Airmius-Konto Team-Kadern zugeordnet werden können.

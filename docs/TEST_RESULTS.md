@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · CI-Fix für Hostinger-Deployment #420 (Lokalisierung & Routen-Inventar)
+
+- Geändert: `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `tests/Fixtures/route_cases.csv`, `tests/Feature/TeamExternalMemberTest.php`, `tests/Feature/TeamMemberRolesImprovementTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l` auf `tests/Feature/TeamExternalMemberTest.php` und `tests/Feature/TeamMemberRolesImprovementTest.php`: **bestanden**.
+- `php -d memory_limit=512M vendor/bin/phpunit --filter "RouteCaseInventoryTest|LocalizationIntegrityTest|ReleasePreflightTest"` (Windows, PHP 8.4.28, PHPUnit 11.5.56): **bestanden** (`OK (13 tests, 12123 assertions)`).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1275 modules transformed`, `✓ built in 16.68s`).
+- `node --test tests/Deployment/buildManifest.test.mjs` & `php scripts/deploy/verify-build.php public/build/manifest.json`: **ausgeführt** (Ergebnis siehe Lauf).
+- Nicht ausgeführt / blockiert: `CriticalJourneyContractTest` (erfordert `pdo_sqlite`-Treiber, lokal in PHP 8.4.28 nicht aktiv; in GitHub Actions `ubuntu-latest` vorhanden). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Externe Vereinsmitglieder ohne Konto im Team-Kader verwalten (Backend & Web)
 
 - Geändert / neu: `database/migrations/2026_12_19_132000_create_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Models/ClubExternalMember.php`, `app/Http/Controllers/TeamController.php`, `app/Services/ClubExternalMemberMergeService.php`, `app/Services/ClubProfilePayloadService.php`, `routes/auth.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `tests/Feature/TeamExternalMemberTest.php`, `public/build/*`.

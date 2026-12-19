@@ -2305,6 +2305,10 @@ PUT;;teams/{team};auth.teams.update;App\Http\Controllers\TeamController@update;T
 DELETE;;teams/{team};auth.teams.destroy;App\Http\Controllers\TeamController@destroy;T23-10
 GET;;teams/{team}/attendance-stats;auth.teams.attendance-stats;App\Http\Controllers\TeamController@attendanceStats;T23-08
 HEAD;;teams/{team}/attendance-stats;auth.teams.attendance-stats;App\Http\Controllers\TeamController@attendanceStats;T23-08
+POST;;teams/{team}/broadcast-mail;auth.teams.broadcast-mail.store;App\Http\Controllers\TeamController@sendTeamBroadcastMail;T23-04
+POST;;teams/{team}/external-members;auth.teams.external-members.store;App\Http\Controllers\TeamController@storeExternalMember;T23-03
+DELETE;;teams/{team}/external-members/{externalMember};auth.teams.external-members.destroy;App\Http\Controllers\TeamController@removeExternalMember;T23-07
+POST;;teams/{team}/external-members/{externalMember}/invite;auth.teams.external-members.invite;App\Http\Controllers\TeamController@inviteExternalMember;T23-04
 POST;;teams/{team}/images;auth.teams.images.update;App\Http\Controllers\TeamController@updateImages;T23-02
 POST;;teams/{team}/invite;auth.teams.invite;App\Http\Controllers\TeamController@invite;T23-04
 POST;;teams/{team}/join-requests;auth.teams.join-requests.store;App\Http\Controllers\TeamController@requestJoin;T23-04

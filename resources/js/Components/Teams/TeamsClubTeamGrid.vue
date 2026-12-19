@@ -73,12 +73,15 @@ const inviteExternalRosterMember = (team, member) => {
     router.post(route('auth.teams.external-members.invite', [team.id, member.id]), {}, {
         preserveScroll: true,
         onSuccess: () => {
-            broadcastNotices.value[team.id] = { type: 'success', text: `E-Mail-Einladung an ${member.name} wurde gesendet.` }
+            broadcastNotices.value[team.id] = {
+                type: 'success',
+                text: labels.value.inviteSent.replace('{name}', member.name),
+            }
         },
         onError: (errors) => {
             broadcastNotices.value[team.id] = {
                 type: 'error',
-                text: errors.email || Object.values(errors)[0] || 'E-Mail-Einladung konnte nicht gesendet werden.',
+                text: errors.email || Object.values(errors)[0] || labels.value.inviteFailed,
             }
         },
         onFinish: () => {
@@ -103,12 +106,12 @@ const sendTeamBroadcast = (team) => {
                 include_external: true,
             }
             broadcastOpen.value[team.id] = false
-            broadcastNotices.value[team.id] = { type: 'success', text: 'Team-E-Mail wurde versendet.' }
+            broadcastNotices.value[team.id] = { type: 'success', text: labels.value.broadcastSent }
         },
         onError: (errors) => {
             broadcastNotices.value[team.id] = {
                 type: 'error',
-                text: errors.recipients || errors.subject || errors.body || Object.values(errors)[0] || 'Team-E-Mail konnte nicht gesendet werden.',
+                text: errors.recipients || errors.subject || errors.body || Object.values(errors)[0] || labels.value.broadcastFailed,
             }
         },
         onFinish: () => {
@@ -130,6 +133,35 @@ const copy = {
         reliability: 'Verlässlichkeit',
         noMissing: 'Alle haben geantwortet.',
         error: 'Team-Alltag konnte nicht geladen werden.',
+        withoutAccount: 'Ohne Konto',
+        withoutAccountParen: '(ohne Konto)',
+        invited: 'Eingeladen',
+        reinvite: 'Erneut einladen',
+        invite: 'Einladen',
+        internalWithAccount: 'Intern (mit Konto)',
+        externalWithoutAccount: 'Extern (ohne Konto)',
+        searchMemberPlaceholder: 'Mitglied suchen (Name oder E-Mail)...',
+        chooseExternalMember: 'Externes Vereinsmitglied wählen',
+        addAndInvite: 'Hinzufügen & einladen',
+        sendInvitation: 'Einladung senden',
+        sendEmailInvitation: 'E-Mail-Einladung senden',
+        channelInternal: 'Intern (App-Benachrichtigung)',
+        channelEmail: 'Extern (E-Mail)',
+        channelBoth: 'Intern & E-Mail',
+        externalMissingEmail: 'Dieses externe Mitglied hat keine E-Mail-Adresse hinterlegt.',
+        externalEmailOnlyHint: 'Für externe Mitglieder ohne Konto ist nur eine E-Mail-Einladung möglich.',
+        closeTeamEmail: 'Team-E-Mail schließen',
+        sendTeamEmail: 'E-Mail an Team senden',
+        broadcastSubjectPlaceholder: 'Betreff der Team-E-Mail...',
+        broadcastBodyPlaceholder: 'Nachricht an alle ausgewählten Kader-Mitglieder...',
+        internalMembers: 'Interne Mitglieder',
+        externalMembers: 'Externe Mitglieder (ohne Konto)',
+        sending: 'Wird gesendet...',
+        sendBroadcast: 'Rundmail senden',
+        inviteSent: 'E-Mail-Einladung an {name} wurde gesendet.',
+        inviteFailed: 'E-Mail-Einladung konnte nicht gesendet werden.',
+        broadcastSent: 'Team-E-Mail wurde versendet.',
+        broadcastFailed: 'Team-E-Mail konnte nicht gesendet werden.',
         actionLabels: {
             invite_members: 'Mitglieder einladen',
             assign_coach: 'Trainerrolle vergeben',
@@ -152,6 +184,35 @@ const copy = {
         reliability: 'Reliability',
         noMissing: 'Everyone has responded.',
         error: 'Team routine could not be loaded.',
+        withoutAccount: 'No account',
+        withoutAccountParen: '(no account)',
+        invited: 'Invited',
+        reinvite: 'Re-invite',
+        invite: 'Invite',
+        internalWithAccount: 'Internal (with account)',
+        externalWithoutAccount: 'External (no account)',
+        searchMemberPlaceholder: 'Search member (name or email)...',
+        chooseExternalMember: 'Select external club member',
+        addAndInvite: 'Add & invite',
+        sendInvitation: 'Send invitation',
+        sendEmailInvitation: 'Send email invitation',
+        channelInternal: 'Internal (app notification)',
+        channelEmail: 'External (email)',
+        channelBoth: 'Internal & email',
+        externalMissingEmail: 'This external member has no email address on file.',
+        externalEmailOnlyHint: 'Only email invitations are available for external members without an account.',
+        closeTeamEmail: 'Close team email',
+        sendTeamEmail: 'Send email to team',
+        broadcastSubjectPlaceholder: 'Team email subject...',
+        broadcastBodyPlaceholder: 'Message to all selected roster members...',
+        internalMembers: 'Internal members',
+        externalMembers: 'External members (no account)',
+        sending: 'Sending...',
+        sendBroadcast: 'Send broadcast',
+        inviteSent: 'Email invitation sent to {name}.',
+        inviteFailed: 'Email invitation could not be sent.',
+        broadcastSent: 'Team email has been sent.',
+        broadcastFailed: 'Team email could not be sent.',
         actionLabels: {
             invite_members: 'Invite members',
             assign_coach: 'Assign coach role',
@@ -174,6 +235,35 @@ const copy = {
         reliability: 'Fiabilité',
         noMissing: 'Tout le monde a répondu.',
         error: "La routine d'équipe n'a pas pu être chargée.",
+        withoutAccount: 'Sans compte',
+        withoutAccountParen: '(sans compte)',
+        invited: 'Invité',
+        reinvite: 'Réinviter',
+        invite: 'Inviter',
+        internalWithAccount: 'Interne (avec compte)',
+        externalWithoutAccount: 'Externe (sans compte)',
+        searchMemberPlaceholder: 'Rechercher un membre (nom ou e-mail)...',
+        chooseExternalMember: 'Choisir un membre externe du club',
+        addAndInvite: 'Ajouter et inviter',
+        sendInvitation: 'Envoyer une invitation',
+        sendEmailInvitation: 'Envoyer une invitation par e-mail',
+        channelInternal: "Interne (notification d'application)",
+        channelEmail: 'Externe (e-mail)',
+        channelBoth: 'Interne et e-mail',
+        externalMissingEmail: "Ce membre externe n'a pas d'adresse e-mail enregistrée.",
+        externalEmailOnlyHint: "Seule l'invitation par e-mail est possible pour les membres externes sans compte.",
+        closeTeamEmail: "Fermer l'e-mail d'équipe",
+        sendTeamEmail: "Envoyer un e-mail à l'équipe",
+        broadcastSubjectPlaceholder: "Objet de l'e-mail d'équipe...",
+        broadcastBodyPlaceholder: "Message à tous les membres sélectionnés de l'effectif...",
+        internalMembers: 'Membres internes',
+        externalMembers: 'Membres externes (sans compte)',
+        sending: 'Envoi...',
+        sendBroadcast: "Envoyer l'e-mail",
+        inviteSent: "L'invitation par e-mail a été envoyée à {name}.",
+        inviteFailed: "L'invitation par e-mail n'a pas pu être envoyée.",
+        broadcastSent: "L'e-mail d'équipe a été envoyé.",
+        broadcastFailed: "L'e-mail d'équipe n'a pas pu être envoyé.",
         actionLabels: {
             invite_members: 'Inviter des membres',
             assign_coach: 'Attribuer le rôle coach',
@@ -196,6 +286,35 @@ const copy = {
         reliability: 'الموثوقية',
         noMissing: 'أجاب الجميع.',
         error: 'تعذر تحميل روتين الفريق.',
+        withoutAccount: 'بدون حساب',
+        withoutAccountParen: '(بدون حساب)',
+        invited: 'مدعو',
+        reinvite: 'إعادة الدعوة',
+        invite: 'دعوة',
+        internalWithAccount: 'داخلي (بحساب)',
+        externalWithoutAccount: 'خارجي (بدون حساب)',
+        searchMemberPlaceholder: 'البحث عن عضو (الاسم أو البريد)...',
+        chooseExternalMember: 'اختر عضواً خارجياً في النادي',
+        addAndInvite: 'إضافة ودعوة',
+        sendInvitation: 'إرسال دعوة',
+        sendEmailInvitation: 'إرسال دعوة بالبريد الإلكتروني',
+        channelInternal: 'داخلي (إشعار التطبيق)',
+        channelEmail: 'خارجي (البريد الإلكتروني)',
+        channelBoth: 'داخلي وبريد إلكتروني',
+        externalMissingEmail: 'لا يوجد بريد إلكتروني مسجل لهذا العضو الخارجي.',
+        externalEmailOnlyHint: 'الدعوة عبر البريد الإلكتروني فقط متاحة للأعضاء الخارجيين بدون حساب.',
+        closeTeamEmail: 'إغلاق بريد الفريق',
+        sendTeamEmail: 'إرسال بريد للفريق',
+        broadcastSubjectPlaceholder: 'موضوع بريد الفريق...',
+        broadcastBodyPlaceholder: 'رسالة إلى جميع أعضاء القائمة المحددين...',
+        internalMembers: 'الأعضاء الداخليون',
+        externalMembers: 'الأعضاء الخارجيون (بدون حساب)',
+        sending: 'جارٍ الإرسال...',
+        sendBroadcast: 'إرسال البريد الجماعي',
+        inviteSent: 'تم إرسال دعوة البريد الإلكتروني إلى {name}.',
+        inviteFailed: 'تعذر إرسال دعوة البريد الإلكتروني.',
+        broadcastSent: 'تم إرسال بريد الفريق.',
+        broadcastFailed: 'تعذر إرسال بريد الفريق.',
         actionLabels: {
             invite_members: 'دعوة الأعضاء',
             assign_coach: 'تعيين دور المدرب',
@@ -326,13 +445,13 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                                 {{ member.name }}
                             </p>
                             <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary">
-                                Ohne Konto
+                                {{ labels.withoutAccount }}
                             </span>
                             <span
                                 v-if="member.invitation_status === 'pending'"
                                 class="shrink-0 rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-medium text-primary"
                             >
-                                Eingeladen
+                                {{ labels.invited }}
                             </span>
                         </div>
 
@@ -348,7 +467,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         :disabled="externalInviting[`${team.id}:${member.id}`]"
                         @click="inviteExternalRosterMember(team, member)"
                     >
-                        {{ member.invitation_status === 'pending' ? 'Erneut einladen' : 'Einladen' }}
+                        {{ member.invitation_status === 'pending' ? labels.reinvite : labels.invite }}
                     </button>
 
                     <span
@@ -384,7 +503,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                                 : 'text-secondary hover:text-primary'"
                             @click="teamMemberFormFor(team).member_type = 'internal'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).invitation_channel = 'internal'"
                         >
-                            Intern (mit Konto)
+                            {{ labels.internalWithAccount }}
                         </button>
                         <button
                             type="button"
@@ -394,14 +513,14 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                                 : 'text-secondary hover:text-primary'"
                             @click="teamMemberFormFor(team).member_type = 'external'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).role = 'Player'; teamMemberFormFor(team).invitation_channel = 'email'"
                         >
-                            Extern (ohne Konto)
+                            {{ labels.externalWithoutAccount }}
                         </button>
                     </div>
 
                     <input
                         v-model="teamMemberFormFor(team).search"
                         type="search"
-                        placeholder="Mitglied suchen (Name oder E-Mail)..."
+                        :placeholder="labels.searchMemberPlaceholder"
                         class="min-w-[12rem] flex-1 rounded border border-border bg-inputBg px-3 py-1.5 text-xs text-primary placeholder:text-secondary"
                     >
                 </div>
@@ -413,7 +532,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                     >
                         <option value="">
                             {{ teamMemberFormFor(team).member_type === 'external'
-                                ? 'Externes Vereinsmitglied wählen'
+                                ? labels.chooseExternalMember
                                 : $t('teams_workspace.ui.choose_member') }}
                         </option>
                         <option
@@ -421,7 +540,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                             :key="member.key"
                             :value="member.key"
                         >
-                            {{ member.name }}<template v-if="member.email"> · {{ member.email }}</template><template v-if="member.type === 'external'"> (ohne Konto)</template>
+                            {{ member.name }}<template v-if="member.email"> · {{ member.email }}</template><template v-if="member.type === 'external'"> {{ labels.withoutAccountParen }}</template>
                         </option>
                     </select>
 
@@ -445,7 +564,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         :disabled="!teamMemberFormFor(team).user_id"
                     >
                         {{ teamMemberFormFor(team).send_invitation
-                            ? (teamMemberFormFor(team).member_type === 'external' ? 'Hinzufügen & einladen' : 'Einladung senden')
+                            ? (teamMemberFormFor(team).member_type === 'external' ? labels.addAndInvite : labels.sendInvitation)
                             : $t('teams_workspace.ui.add_member') }}
                     </button>
                 </div>
@@ -463,8 +582,8 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         >
                         <span>
                             {{ teamMemberFormFor(team).member_type === 'external'
-                                ? 'E-Mail-Einladung senden'
-                                : 'Einladung senden' }}
+                                ? labels.sendEmailInvitation
+                                : labels.sendInvitation }}
                         </span>
                     </label>
 
@@ -473,23 +592,23 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         v-model="teamMemberFormFor(team).invitation_channel"
                         class="rounded border border-border bg-inputBg px-2.5 py-1 text-xs text-primary"
                     >
-                        <option value="internal">Intern (App-Benachrichtigung)</option>
-                        <option value="email">Extern (E-Mail)</option>
-                        <option value="both">Intern &amp; E-Mail</option>
+                        <option value="internal">{{ labels.channelInternal }}</option>
+                        <option value="email">{{ labels.channelEmail }}</option>
+                        <option value="both">{{ labels.channelBoth }}</option>
                     </select>
 
                     <span
                         v-if="selectedExternalMemberMissingEmail(team)"
                         class="text-xs text-readable-red"
                     >
-                        Dieses externe Mitglied hat keine E-Mail-Adresse hinterlegt.
+                        {{ labels.externalMissingEmail }}
                     </span>
 
                     <span
                         v-else-if="teamMemberFormFor(team).send_invitation && teamMemberFormFor(team).member_type === 'external'"
                         class="text-xs text-secondary"
                     >
-                        Für externe Mitglieder ohne Konto ist nur eine E-Mail-Einladung möglich.
+                        {{ labels.externalEmailOnlyHint }}
                     </span>
                 </div>
             </form>
@@ -504,7 +623,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         class="rounded border border-border bg-inputBg px-3 py-1.5 text-xs font-semibold text-primary hover:border-borderHover"
                         @click="broadcastOpen[team.id] = !broadcastOpen[team.id]"
                     >
-                        {{ broadcastOpen[team.id] ? 'Team-E-Mail schließen' : 'E-Mail an Team senden' }}
+                        {{ broadcastOpen[team.id] ? labels.closeTeamEmail : labels.sendTeamEmail }}
                     </button>
 
                     <p
@@ -526,7 +645,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         type="text"
                         required
                         maxlength="160"
-                        placeholder="Betreff der Team-E-Mail..."
+                        :placeholder="labels.broadcastSubjectPlaceholder"
                         class="w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary placeholder:text-secondary"
                     >
 
@@ -535,7 +654,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         rows="3"
                         required
                         maxlength="5000"
-                        placeholder="Nachricht an alle ausgewählten Kader-Mitglieder..."
+                        :placeholder="labels.broadcastBodyPlaceholder"
                         class="w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary placeholder:text-secondary"
                     />
 
@@ -547,7 +666,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                                     type="checkbox"
                                     class="rounded border-border text-buttonPrimary focus:ring-0"
                                 >
-                                <span>Interne Mitglieder</span>
+                                <span>{{ labels.internalMembers }}</span>
                             </label>
                             <label class="inline-flex cursor-pointer items-center gap-1.5">
                                 <input
@@ -555,7 +674,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                                     type="checkbox"
                                     class="rounded border-border text-buttonPrimary focus:ring-0"
                                 >
-                                <span>Externe Mitglieder (ohne Konto)</span>
+                                <span>{{ labels.externalMembers }}</span>
                             </label>
                         </div>
 
@@ -564,7 +683,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                             class="rounded bg-buttonPrimary px-3 py-1.5 text-xs font-semibold text-buttonTextPrimary disabled:opacity-50"
                             :disabled="broadcastSending[team.id] || (!broadcastFormFor(team).include_internal && !broadcastFormFor(team).include_external)"
                         >
-                            {{ broadcastSending[team.id] ? 'Wird gesendet...' : 'Rundmail senden' }}
+                            {{ broadcastSending[team.id] ? labels.sending : labels.sendBroadcast }}
                         </button>
                     </div>
                 </form>
