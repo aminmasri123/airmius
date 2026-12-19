@@ -574,8 +574,14 @@ const clubCalendarItems = computed(() => [
 
 const calendarEntry = computed(() => clubCalendarItems.value.find(item => item.id === calendarSelection.value))
 
-function openCalendarEditor(task = null) {
-    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+async function openCalendarEditor(task = null) {
+    if (taskDirty.value && !(await confirmDialog({
+        title: t('Änderungen verwerfen'),
+        message: t('clubTaskEditor.discardDraft'),
+        confirmText: t('Verwerfen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    }))) return
     const clubId = selectedClubId.value
     const date = clubCalendarCursor.value
     calendarSelection.value = null
@@ -835,8 +841,14 @@ async function openCreateTaskModal() {
     taskTitleInput.value?.focus({ preventScroll: true })
 }
 
-function cancelTaskEdit() {
-    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+async function cancelTaskEdit() {
+    if (taskDirty.value && !(await confirmDialog({
+        title: t('Änderungen verwerfen'),
+        message: t('clubTaskEditor.discardDraft'),
+        confirmText: t('Verwerfen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    }))) return
     resetTaskDraft()
     showTaskForm.value = false
     clubTaskError.value = ''
@@ -844,7 +856,13 @@ function cancelTaskEdit() {
 
 async function editTask(task) {
     if (!task.can_update || clubTasksSaving.value || Number(task.club_id) !== Number(selectedClubId.value)) return
-    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+    if (taskDirty.value && !(await confirmDialog({
+        title: t('Änderungen verwerfen'),
+        message: t('clubTaskEditor.discardDraft'),
+        confirmText: t('Verwerfen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    }))) return
     resetTaskDraft()
     editingTask.value = task
     showTaskForm.value = true
@@ -892,7 +910,14 @@ async function selectChecklistItem(task, index) {
 async function leaveTask(task) {
     const clubId = Number(task.club_id || selectedClubId.value)
     if (!task.can_leave || !clubId || clubTasksSaving.value) return
-    if (!window.confirm(t('Aufgabe wirklich verlassen?') + '\n' + task.title)) return
+    const confirmed = await confirmDialog({
+        title: t('Aufgabe verlassen'),
+        message: `${t('Aufgabe wirklich verlassen?')}\n${task.title}`,
+        confirmText: t('Verlassen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    })
+    if (!confirmed) return
     const context = taskContext
     clubTaskError.value = ''
     clubTasksSaving.value = true
@@ -975,7 +1000,14 @@ async function handleTaskFailure(error, fallback, context, retryable = false) {
 
 async function deleteTask(task) {
     if (!task.can_delete || clubTasksSaving.value) return
-    if (!window.confirm(t('clubTaskEditor.confirmDelete') + '\n' + task.title)) return
+    const confirmed = await confirmDialog({
+        title: t('clubTaskEditor.delete'),
+        message: `${t('clubTaskEditor.confirmDelete')}\n${task.title}`,
+        confirmText: t('Löschen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    })
+    if (!confirmed) return
     const context = taskContext
     clubTasksSaving.value = true
     clubTaskError.value = ''
@@ -1232,7 +1264,14 @@ async function editClubTaskComment(task, { comment, body }) {
 async function deleteClubTaskComment(task, comment) {
     const clubId = Number(task.club_id || selectedClubId.value)
     if (!clubId || !comment?.id || clubTasksSaving.value) return
-    if (!window.confirm(t('Kommentar wirklich löschen?'))) return
+    const confirmed = await confirmDialog({
+        title: t('Kommentar löschen'),
+        message: t('Kommentar wirklich löschen?'),
+        confirmText: t('Löschen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    })
+    if (!confirmed) return
     const context = taskContext
     clubTaskError.value = ''
     clubTasksSaving.value = true
@@ -1249,7 +1288,14 @@ async function deleteClubTaskComment(task, comment) {
 async function detachTaskFile(task, file) {
     const clubId = Number(task.club_id || selectedClubId.value)
     if (!(file.can_detach ?? task.can_update) || !clubId || !file.id || clubTasksSaving.value) return
-    if (!window.confirm(t('clubTaskEditor.confirmDetach') + '\n' + file.display_name)) return
+    const confirmed = await confirmDialog({
+        title: t('clubTaskEditor.detach'),
+        message: `${t('clubTaskEditor.confirmDetach')}\n${file.display_name}`,
+        confirmText: t('Entfernen'),
+        cancelText: t('Abbrechen'),
+        tone: 'danger',
+    })
+    if (!confirmed) return
     const context = taskContext
     clubTaskError.value = ''
     clubTasksSaving.value = true
