@@ -72,10 +72,9 @@ class ClubAuditLogPlacementTest extends TestCase
         $club->users()->attach($manager->id, [
             'role' => 'admin',
             'membership_status' => 'active',
-            'permissions' => json_encode([
-                ClubPermissions::CLUB_MANAGE => true,
+            'permission_overrides' => [
                 ClubPermissions::FINANCE_VIEW => false,
-            ]),
+            ],
         ]);
 
         ClubAuditLog::record($club, $owner, 'club.branding.updated', $club);
