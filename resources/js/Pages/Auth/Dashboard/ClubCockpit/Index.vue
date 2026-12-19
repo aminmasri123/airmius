@@ -620,35 +620,115 @@ function itemsInPeriod(start, end) {
     ))
 }
 
+function openCalendarEditorForDate(date) {
+    clubCalendarCursor.value = startOfDay(date)
+    return openCalendarEditor()
+}
+
+function isSameDay(a, b) {
+    return a.getFullYear() === b.getFullYear()
+        && a.getMonth() === b.getMonth()
+        && a.getDate() === b.getDate()
+}
+
+function isWeekend(date) {
+    const day = date.getDay()
+    return day === 0 || day === 6
+}
+
+const calendarWeekdayHeaders = computed(() => {
+    const monday = new Date(2026, 0, 5) // Monday
+    const shortFmt = new Intl.DateTimeFormat(locale.value, { weekday: 'short' })
+    return Array.from({ length: 7 }, (_, index) => {
+        const d = new Date(monday)
+        d.setDate(monday.getDate() + index)
+        return {
+            key: index,
+            label: shortFmt.format(d),
+            isWeekend: index >= 5,
+        }
+    })
+})
+
+function monthGridDays(value) {
+    const year = value.getFullYear()
+    const month = value.getMonth()
+    const firstOfMonth = new Date(year, month, 1)
+    const lastOfMonth = new Date(year, month + 1, 0)
+    const startOffset = (firstOfMonth.getDay() || 7) - 1
+    const gridStart = new Date(year, month, 1 - startOffset)
+    const totalDays = startOffset + lastOfMonth.getDate()
+    const cellCount = Math.ceil(totalDays / 7) * 7
+    return Array.from({ length: cellCount }, (_, index) => {
+        const date = new Date(gridStart)
+        date.setDate(gridStart.getDate() + index)
+        return {
+            date,
+            isCurrentMonth: date.getMonth() === month && date.getFullYear() === year,
+        }
+    })
+}
+
 const calendarBuckets = computed(() => {
+    const today = startOfDay(new Date())
+
     if (clubCalendarView.value === 'year') {
+        const monthFmt = new Intl.DateTimeFormat(locale.value, { month: 'long' })
+        const fullFmt = new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric' })
         return Array.from({ length: 12 }, (_, index) => {
             const date = new Date(clubCalendarCursor.value.getFullYear(), index, 1)
             return {
                 key: `${date.getFullYear()}-${index + 1}`,
-                label: new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric' }).format(date),
+                label: monthFmt.format(date),
+                fullLabel: fullFmt.format(date),
                 date,
+                isToday: date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth(),
+                isCurrentMonth: true,
+                isWeekend: false,
                 items: itemsInPeriod(date, new Date(date.getFullYear(), index + 1, 1)),
             }
         })
     }
 
+    const fullFmt = new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' })
+    const weekdayShortFmt = new Intl.DateTimeFormat(locale.value, { weekday: 'short' })
+
+    if (clubCalendarView.value === 'month') {
+        return monthGridDays(clubCalendarCursor.value).map(({ date, isCurrentMonth }) => ({
+            key: date.toISOString(),
+            label: fullFmt.format(date),
+            dayNumber: date.getDate(),
+            weekdayShort: weekdayShortFmt.format(date),
+            date,
+            isCurrentMonth,
+            isToday: isSameDay(date, today),
+            isWeekend: isWeekend(date),
+            items: itemsInPeriod(date, new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)),
+        }))
+    }
+
     const days = clubCalendarView.value === 'day'
         ? [startOfDay(clubCalendarCursor.value)]
-        : clubCalendarView.value === 'month'
-            ? monthDays(clubCalendarCursor.value)
-            : weekDays(clubCalendarCursor.value)
+        : weekDays(clubCalendarCursor.value)
     return days.map((date) => ({
         key: date.toISOString(),
-        label: new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }).format(date),
+        label: fullFmt.format(date),
+        dayNumber: date.getDate(),
+        weekdayShort: weekdayShortFmt.format(date),
         date,
+        isCurrentMonth: true,
+        isToday: isSameDay(date, today),
+        isWeekend: isWeekend(date),
         items: itemsInPeriod(date, new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)),
     }))
 })
+const calendarHasAnyItems = computed(() => calendarBuckets.value.some((bucket) => bucket.items.length > 0))
+const monthAgendaBuckets = computed(() => calendarBuckets.value.filter((bucket) => bucket.isCurrentMonth && bucket.items.length > 0))
 const expandedCalendarBuckets = ref([])
+const calendarBucketLimit = computed(() => (clubCalendarView.value === 'month' ? 3 : 8))
 const visibleCalendarItems = (bucket) => expandedCalendarBuckets.value.includes(bucket.key)
     ? bucket.items
-    : bucket.items.slice(0, 8)
+    : bucket.items.slice(0, calendarBucketLimit.value)
 const toggleCalendarBucket = (key) => {
     expandedCalendarBuckets.value = expandedCalendarBuckets.value.includes(key)
         ? expandedCalendarBuckets.value.filter((item) => item !== key)
@@ -1976,14 +2056,187 @@ async function uploadClubTaskAttachments(task, event) {
                         </div>
                     </div>
 
-                    <div :class="['mt-4 grid gap-3', ['month', 'year'].includes(clubCalendarView) ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))]' : 'grid-cols-1']">
-                        <article v-for="bucket in calendarBuckets" :key="bucket.key" class="rounded-lg border border-border bg-inputBg/40 p-4">
+                    <!-- Month view: classic 7-column Mon-Sun grid on md+, compact agenda on mobile -->
+                    <div v-if="clubCalendarView === 'month'" class="mt-4 space-y-3">
+                        <div class="hidden overflow-hidden rounded-xl border border-border bg-border md:block">
+                            <div class="grid grid-cols-7 gap-px bg-border">
+                                <div v-for="weekday in calendarWeekdayHeaders" :key="weekday.key"
+                                    :class="['px-3 py-2 text-center text-xs font-bold uppercase tracking-wider', weekday.isWeekend ? 'bg-inputBg/60 text-secondary' : 'bg-card text-secondary']">
+                                    {{ weekday.label }}
+                                </div>
+                            </div>
+                            <div class="mt-px grid grid-cols-7 gap-px bg-border">
+                                <article v-for="bucket in calendarBuckets" :key="bucket.key"
+                                    :class="[
+                                        'group flex min-h-[7.5rem] flex-col p-2 transition-colors',
+                                        !bucket.isCurrentMonth ? 'bg-inputBg/20 opacity-45' : bucket.isWeekend ? 'bg-inputBg/40' : 'bg-card',
+                                        bucket.isToday ? 'ring-1 ring-inset ring-primary/50' : '',
+                                    ]">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <button type="button" :aria-label="bucket.label" :title="bucket.label"
+                                            :class="[
+                                                'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                                                bucket.isToday ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-primary hover:bg-inputBg',
+                                            ]"
+                                            @click="openCalendarBucket(bucket.date)">
+                                            {{ bucket.dayNumber }}
+                                        </button>
+                                        <div class="flex items-center gap-1">
+                                            <span v-if="bucket.items.length" class="rounded-full bg-inputBg px-1.5 py-0.5 text-[11px] font-bold text-secondary">
+                                                {{ bucket.items.length }}
+                                            </span>
+                                            <button v-if="!taskAccessDenied && bucket.isCurrentMonth" type="button"
+                                                :aria-label="t('clubTaskEditor.add') + ' · ' + bucket.label"
+                                                :title="t('clubTaskEditor.add')"
+                                                class="flex h-6 w-6 items-center justify-center rounded-md text-secondary opacity-0 transition-opacity hover:bg-inputBg hover:text-primary focus-visible:opacity-100 group-hover:opacity-100"
+                                                @click="openCalendarEditorForDate(bucket.date)">
+                                                <i class="las la-plus text-xs" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div v-if="bucket.items.length" class="mt-1.5 space-y-1">
+                                        <button v-for="item in visibleCalendarItems(bucket)" :key="item.id" type="button" aria-haspopup="dialog"
+                                            :title="item.title + ' · ' + item.label"
+                                            class="flex w-full min-w-0 items-center gap-1.5 rounded-md bg-inputBg/70 px-2 py-1 text-start text-xs font-semibold text-primary hover:bg-inputBg focus-visible:ring-2 focus-visible:ring-primary"
+                                            @click="calendarSelection = item.id">
+                                            <i aria-hidden="true" :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'shrink-0 text-sm']"></i>
+                                            <span class="truncate">{{ item.title }}</span>
+                                        </button>
+                                        <button v-if="bucket.items.length > calendarBucketLimit" type="button"
+                                            class="w-full rounded-md px-1.5 py-0.5 text-start text-xs font-bold text-readable-accent hover:bg-inputBg"
+                                            :aria-expanded="expandedCalendarBuckets.includes(bucket.key)"
+                                            @click="toggleCalendarBucket(bucket.key)">
+                                            {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - calendarBucketLimit }) }}
+                                        </button>
+                                    </div>
+                                </article>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 md:hidden">
+                            <article v-for="bucket in monthAgendaBuckets" :key="bucket.key" class="rounded-lg border border-border bg-inputBg/40 p-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <button type="button" class="text-start text-sm font-bold text-primary hover:underline" @click="openCalendarBucket(bucket.date)">
+                                        {{ bucket.label }}
+                                    </button>
+                                    <span class="rounded-full bg-card px-2 py-0.5 text-xs font-bold text-secondary">{{ bucket.items.length }}</span>
+                                </div>
+                                <div class="mt-2 space-y-1.5">
+                                    <button v-for="item in bucket.items" :key="item.id" type="button" aria-haspopup="dialog"
+                                        class="flex w-full min-w-0 [overflow-wrap:anywhere] items-start gap-2.5 rounded-lg bg-card px-3 py-2.5 text-start hover:ring-1 focus-visible:ring-2 focus-visible:ring-primary"
+                                        @click="calendarSelection = item.id">
+                                        <i aria-hidden="true" :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 text-base']"></i>
+                                        <span class="min-w-0 flex-1 break-words">
+                                            <span class="block text-sm font-bold text-primary">{{ item.title }}</span>
+                                            <span class="block text-xs text-secondary">{{ item.label }}</span>
+                                        </span>
+                                    </button>
+                                </div>
+                            </article>
+                        </div>
+
+                        <p v-if="!calendarHasAnyItems" class="rounded-lg border border-border bg-inputBg/30 px-4 py-3 text-center text-sm text-secondary">
+                            {{ t('clubCalendar.empty') }}
+                        </p>
+                    </div>
+
+                    <!-- Week view: 7-column grid on lg+, stacked compact days on mobile/tablet -->
+                    <div v-else-if="clubCalendarView === 'week'" class="mt-4 space-y-3">
+                        <div class="grid grid-cols-1 gap-2 lg:grid-cols-7">
+                            <article v-for="bucket in calendarBuckets" :key="bucket.key"
+                                :class="[
+                                    'group flex flex-col rounded-xl border p-3 transition-colors',
+                                    bucket.isToday ? 'border-primary/60 bg-card' : bucket.isWeekend ? 'border-border bg-inputBg/35' : 'border-border bg-card',
+                                ]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <button type="button" :aria-label="bucket.label" class="flex min-w-0 items-center gap-2 text-start hover:underline" @click="openCalendarBucket(bucket.date)">
+                                        <span :class="['flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold', bucket.isToday ? 'bg-buttonPrimary text-buttonTextPrimary' : 'bg-inputBg text-primary']">
+                                            {{ bucket.dayNumber }}
+                                        </span>
+                                        <span class="truncate text-xs font-bold uppercase tracking-wide text-secondary">
+                                            {{ bucket.weekdayShort }}
+                                        </span>
+                                    </button>
+                                    <div class="flex items-center gap-1">
+                                        <span v-if="bucket.items.length" class="rounded-full bg-inputBg px-2 py-0.5 text-xs font-bold text-secondary">
+                                            {{ bucket.items.length }}
+                                        </span>
+                                        <button v-if="!taskAccessDenied" type="button"
+                                            :aria-label="t('clubTaskEditor.add') + ' · ' + bucket.label"
+                                            :title="t('clubTaskEditor.add')"
+                                            class="flex h-7 w-7 items-center justify-center rounded-md text-secondary opacity-0 transition-opacity hover:bg-inputBg hover:text-primary focus-visible:opacity-100 group-hover:opacity-100"
+                                            @click="openCalendarEditorForDate(bucket.date)">
+                                            <i class="las la-plus text-xs" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div v-if="bucket.items.length" class="mt-3 space-y-2">
+                                    <button v-for="item in visibleCalendarItems(bucket)" :key="item.id" type="button" aria-haspopup="dialog"
+                                        class="flex w-full min-w-0 [overflow-wrap:anywhere] scroll-mt-40 scroll-mb-28 items-start gap-2 rounded-lg bg-inputBg/60 px-2.5 py-2 text-start hover:bg-inputBg focus-visible:ring-2 focus-visible:ring-primary"
+                                        @click="calendarSelection = item.id">
+                                        <i aria-hidden="true" :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 shrink-0 text-base']"></i>
+                                        <span class="min-w-0 flex-1 break-words">
+                                            <span class="block text-xs font-bold text-primary">{{ item.title }}</span>
+                                            <span class="block text-[11px] text-secondary">{{ item.label }}</span>
+                                        </span>
+                                    </button>
+                                    <button v-if="bucket.items.length > calendarBucketLimit" type="button"
+                                        class="min-h-9 rounded-lg px-2 text-start text-xs font-bold text-readable-accent hover:bg-inputBg"
+                                        :aria-expanded="expandedCalendarBuckets.includes(bucket.key)"
+                                        @click="toggleCalendarBucket(bucket.key)">
+                                        {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - calendarBucketLimit }) }}
+                                    </button>
+                                </div>
+                            </article>
+                        </div>
+                        <p v-if="!calendarHasAnyItems" class="rounded-lg border border-border bg-inputBg/30 px-4 py-3 text-center text-sm text-secondary">
+                            {{ t('clubCalendar.empty') }}
+                        </p>
+                    </div>
+
+                    <!-- Year view: 12 clean month cards -->
+                    <div v-else-if="clubCalendarView === 'year'" class="mt-4 space-y-3">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <article v-for="bucket in calendarBuckets" :key="bucket.key"
+                                :class="['rounded-xl border p-4 transition-colors', bucket.isToday ? 'border-primary/60 bg-card' : 'border-border bg-inputBg/40']">
+                                <div class="flex items-center justify-between gap-3">
+                                    <h3 class="min-w-0 break-words font-bold text-primary">
+                                        <button type="button" :aria-label="bucket.fullLabel" class="min-h-9 max-w-full text-start [overflow-wrap:anywhere] hover:underline" @click="openCalendarBucket(bucket.date)">
+                                            {{ bucket.label }}
+                                        </button>
+                                    </h3>
+                                    <span v-if="bucket.items.length" class="rounded-full bg-card px-2 py-0.5 text-xs font-bold text-secondary">{{ bucket.items.length }}</span>
+                                </div>
+                                <div v-if="bucket.items.length" class="mt-3 space-y-1.5">
+                                    <button v-for="item in visibleCalendarItems(bucket)" :key="item.id" type="button" aria-haspopup="dialog"
+                                        class="flex w-full min-w-0 [overflow-wrap:anywhere] items-start gap-2 rounded-lg bg-card px-3 py-2 text-start hover:ring-1 focus-visible:ring-2 focus-visible:ring-primary"
+                                        @click="calendarSelection = item.id">
+                                        <i aria-hidden="true" :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 shrink-0 text-base']"></i>
+                                        <span class="min-w-0 flex-1 break-words">
+                                            <span class="block text-sm font-bold text-primary">{{ item.title }}</span>
+                                            <span class="block text-xs text-secondary">{{ item.label }} · {{ item.type === 'event' ? formatDateTime(item.date) : formatDate(item.date) }}</span>
+                                        </span>
+                                    </button>
+                                    <button v-if="bucket.items.length > calendarBucketLimit" type="button"
+                                        class="min-h-9 rounded-lg px-2 text-start text-xs font-bold text-readable-accent hover:bg-card"
+                                        :aria-expanded="expandedCalendarBuckets.includes(bucket.key)"
+                                        @click="toggleCalendarBucket(bucket.key)">
+                                        {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - calendarBucketLimit }) }}
+                                    </button>
+                                </div>
+                            </article>
+                        </div>
+                        <p v-if="!calendarHasAnyItems" class="rounded-lg border border-border bg-inputBg/30 px-4 py-3 text-center text-sm text-secondary">
+                            {{ t('clubCalendar.empty') }}
+                        </p>
+                    </div>
+
+                    <!-- Day view: single focused day card -->
+                    <div v-else class="mt-4">
+                        <article v-for="bucket in calendarBuckets" :key="bucket.key" class="rounded-xl border border-border bg-inputBg/40 p-4">
                             <div class="flex items-center justify-between gap-3">
-                                <h3 class="min-w-0 break-words font-bold text-primary">
-                                    <button v-if="clubCalendarView !== 'day'" type="button" class="min-h-10 max-w-full text-start [overflow-wrap:anywhere] hover:underline" @click="openCalendarBucket(bucket.date)">{{ bucket.label }}</button>
-                                    <template v-else>{{ bucket.label }}</template>
-                                </h3>
-                                <span class="rounded-full bg-card px-2 py-1 text-xs font-bold text-secondary">{{ bucket.items.length }}</span>
+                                <h3 class="min-w-0 break-words font-bold text-primary">{{ bucket.label }}</h3>
+                                <span v-if="bucket.items.length" class="rounded-full bg-card px-2 py-1 text-xs font-bold text-secondary">{{ bucket.items.length }}</span>
                             </div>
                             <div class="mt-3 space-y-2">
                                 <button v-for="item in visibleCalendarItems(bucket)" :key="item.id" type="button" aria-haspopup="dialog"
@@ -1997,8 +2250,8 @@ async function uploadClubTaskAttachments(task, event) {
                                     <i class="las la-angle-right mt-1 text-secondary rtl:rotate-180" aria-hidden="true"></i>
                                 </button>
                                 <p v-if="!bucket.items.length" class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-secondary">{{ t('clubCalendar.empty') }}</p>
-                                <button v-if="bucket.items.length > 8" type="button" class="min-h-10 rounded-lg px-2 text-left text-sm font-bold text-readable-accent hover:bg-card" :aria-expanded="expandedCalendarBuckets.includes(bucket.key)" @click="toggleCalendarBucket(bucket.key)">
-                                    {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - 8 }) }}
+                                <button v-if="bucket.items.length > calendarBucketLimit" type="button" class="min-h-10 rounded-lg px-2 text-start text-sm font-bold text-readable-accent hover:bg-card" :aria-expanded="expandedCalendarBuckets.includes(bucket.key)" @click="toggleCalendarBucket(bucket.key)">
+                                    {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - calendarBucketLimit }) }}
                                 </button>
                             </div>
                         </article>

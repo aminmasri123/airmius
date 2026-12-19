@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Vereins-Kalender (`ClubCockpit/Index.vue`): Monats-, Wochen- & Jahresansicht modernisiert
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1282 modules transformed`, `✓ built in 22.76s`).
+- Nicht ausgeführt: Playwright-Browsertests (`tests/Browser/airmius.spec.mjs`) wurden in diesem Schritt nicht gestartet (Leerzustand `clubCalendar.empty` bleibt für leere Zeiträume kompatibel erhalten).
+- Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Kader-Rollen für externe Mitglieder & Platzierung von Rollenangeboten im Team-Profil
 
 - Geändert: `database/migrations/2026_12_19_180000_add_roles_to_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Http/Controllers/TeamController.php`, `app/Services/TeamRoleOfferService.php`, `routes/auth.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`, `tests/Feature/TeamMemberRolesImprovementTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

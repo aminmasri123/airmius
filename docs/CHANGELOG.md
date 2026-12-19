@@ -1,5 +1,12 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Vereins-Kalender (`ClubCockpit/Index.vue`): Monats-, Wochen- & Jahresansicht modernisiert
+
+- **Web (`resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`):**
+  - **Monatsansicht:** Klassisches 7-Spalten-Wochenraster (Mo–So) mit Spaltenköpfen, kompakten Tageszahlen, Heute-Markierung, leicht abgesetztem Wochenende, dezentem `+`-Quick-Add beim Hover (vorbelegt auf den jeweiligen Tag) und automatischem Wechsel auf eine kompakte Agenda-Liste auf Mobilgeräten.
+  - **Wochen- & Jahresansicht:** 7-Spalten-Wochenansicht (Desktop) bzw. gestapelte Tage (Mobile/Tablet) sowie aufgeräumte 12-Monate-Karten ohne redundante Jahreszahl.
+  - **Weniger visuelles Rauschen:** Leere Tage zeigen keine `0`-Badge, keinen gestrichelten Rahmen und keinen wiederholten Platzhaltertext mehr; stattdessen erscheint ein einziger ruhiger Leerhinweis, wenn der gesamte Zeitraum leer ist.
+
 ## 19.12.2026 · Kader-Rollen für externe Mitglieder & saubere Platzierung von Rollenangeboten im Team-Profil
 
 - **Backend & Datenbank (`database/migrations/2026_12_19_180000_add_roles_to_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Http/Controllers/TeamController.php`, `routes/auth.php`, `app/Services/TeamRoleOfferService.php`):**
