@@ -1657,6 +1657,8 @@ POST;;checkout/subscriptions/{subscriptionPlan};subscription-checkout.store;App\
 GET;;club-cockpit;auth.club-cockpit.index;App\Http\Controllers\ClubCockpitController@index;T17-06
 HEAD;;club-cockpit;auth.club-cockpit.index;App\Http\Controllers\ClubCockpitController@index;T17-06
 POST;;club-external-members/{externalMember}/invite;auth.club-memberships.email-members.invite;App\Http\Controllers\ClubMembershipController@inviteEmailMember;T18-03
+GET;;club-finance;auth.club-finance.index;App\Http\Controllers\ClubMembershipController@finance;T21-01
+HEAD;;club-finance;auth.club-finance.index;App\Http\Controllers\ClubMembershipController@finance;T21-01
 GET;;club-inventory;auth.club-inventory.index;App\Http\Controllers\ClubInventoryPageController@index;T27-01
 HEAD;;club-inventory;auth.club-inventory.index;App\Http\Controllers\ClubInventoryPageController@index;T27-01
 GET;;club-member-invitations/token/{token};auth.club-member-invitations.show;App\Http\Controllers\ClubMembershipController@showExternalInvitation;T18-04,T08-06
