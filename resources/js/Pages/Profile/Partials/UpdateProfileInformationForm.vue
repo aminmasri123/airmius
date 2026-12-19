@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import ActionMessage from '@/Components/ActionMessage.vue';
 import FormSection from '@/Components/FormSection.vue';
+import ImageCropModal from '@/Components/ImageCropModal.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -62,7 +63,7 @@ const lengthMessage = limit => ({
 }[locale.value.split('-')[0]] ?? `Enter no more than ${limit} characters.`);
 
 const updateProfileInformation = () => {
-    if (photoInput.value) {
+    if (!form.photo && photoInput.value?.files?.[0]) {
         form.photo = photoInput.value.files[0];
     }
 
@@ -99,19 +100,33 @@ const selectNewPhoto = () => {
     photoInput.value.click();
 };
 
+const cropModalOpen = ref(false);
+const pendingCropFile = ref(null);
+
 const updatePhotoPreview = () => {
-    const photo = photoInput.value.files[0];
+    const photo = photoInput.value?.files?.[0];
 
     if (!photo) return;
-    form.photo = photo;
+    pendingCropFile.value = photo;
+    cropModalOpen.value = true;
+};
 
-    const reader = new FileReader();
+const closeCropModal = () => {
+    cropModalOpen.value = false;
+    pendingCropFile.value = null;
+    if (photoInput.value?.value) {
+        photoInput.value.value = null;
+    }
+};
 
-    reader.onload = (e) => {
-        if (photoInput.value?.files[0] === photo) photoPreview.value = e.target.result;
-    };
-
-    reader.readAsDataURL(photo);
+const applyCroppedPhoto = ({ file, previewUrl }) => {
+    form.photo = file;
+    photoPreview.value = previewUrl;
+    cropModalOpen.value = false;
+    pendingCropFile.value = null;
+    if (photoInput.value?.value) {
+        photoInput.value.value = null;
+    }
 };
 
 const deletePhoto = () => {
@@ -154,7 +169,7 @@ const clearPhotoFileInput = () => {
             <!-- Profile Photo -->
             <div v-if="$page.props.jetstream.managesProfilePhotos" class="col-span-6">
                 <!-- Profile Photo File Input -->
-                <input id="photo" ref="photoInput" type="file" class="hidden" @change="updatePhotoPreview">
+                <input id="photo" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="updatePhotoPreview">
 
                 <InputLabel for="photo" :value="t('settings.profile.photo')" />
 
@@ -277,4 +292,13 @@ const clearPhotoFileInput = () => {
             </PrimaryButton>
         </template>
     </FormSection>
+
+    <ImageCropModal
+        :show="cropModalOpen"
+        :file="pendingCropFile"
+        :title="t('settings.profile.photo')"
+        shape="circle"
+        @close="closeCropModal"
+        @confirm="applyCroppedPhoto"
+    />
 </template>

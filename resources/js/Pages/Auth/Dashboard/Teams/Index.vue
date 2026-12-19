@@ -5,6 +5,7 @@ import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import ClubMetadataSubjectEditor from "@/Components/Clubs/ClubMetadataSubjectEditor.vue"
 import AppEmptyState from "@/Components/UI/AppEmptyState.vue"
 import Modal from "@/Components/Modal.vue"
+import ImageCropModal from "@/Components/ImageCropModal.vue"
 import SearchableSelect from "@/Components/SearchableSelect.vue"
 import { useTeamsWorkspace } from "@/composables/useTeamsWorkspace"
 import { useClubSwitch } from "@/composables/useClubSwitch"
@@ -54,9 +55,12 @@ const teamMediaUrl = (path) => {
 const teamImageBusyKey = ref('')
 const teamImageError = ref({})
 const teamImageNotice = ref({})
-const uploadTeamImage = (team, field, event) => {
-    const file = event.target?.files?.[0]
-    if (!file) return
+const teamLogoCropOpen = ref(false)
+const teamLogoCropFile = ref(null)
+const teamLogoCropTarget = ref(null)
+
+const submitTeamImage = (team, field, file, onDone = null) => {
+    if (!team || !file) return
     const key = `${team.id}:${field}`
     teamImageBusyKey.value = key
     teamImageError.value = { ...teamImageError.value, [team.id]: '' }
@@ -83,10 +87,36 @@ const uploadTeamImage = (team, field, event) => {
             },
             onFinish: () => {
                 teamImageBusyKey.value = ''
-                if (event.target) event.target.value = ''
+                if (typeof onDone === 'function') onDone()
             },
         },
     )
+}
+
+const uploadTeamImage = (team, field, event) => {
+    const file = event.target?.files?.[0]
+    if (!file) return
+    if (event.target) event.target.value = ''
+    if (field === 'logo') {
+        teamLogoCropTarget.value = team
+        teamLogoCropFile.value = file
+        teamLogoCropOpen.value = true
+        return
+    }
+    submitTeamImage(team, field, file)
+}
+
+const closeTeamLogoCrop = () => {
+    teamLogoCropOpen.value = false
+    teamLogoCropFile.value = null
+    teamLogoCropTarget.value = null
+}
+
+const confirmTeamLogoCrop = ({ file }) => {
+    const team = teamLogoCropTarget.value
+    submitTeamImage(team, 'logo', file, () => {
+        closeTeamLogoCrop()
+    })
 }
 
 const {
@@ -2855,6 +2885,16 @@ onMounted(() => {
             </div>
         </form>
     </Modal>
+
+    <ImageCropModal
+        :show="teamLogoCropOpen"
+        :file="teamLogoCropFile"
+        :title="tAuto('Teamlogo / Profilbild')"
+        shape="circle"
+        :busy="Boolean(teamLogoCropTarget && teamImageBusyKey === `${teamLogoCropTarget.id}:logo`)"
+        @close="closeTeamLogoCrop"
+        @confirm="confirmTeamLogoCrop"
+    />
 </template>
 
 <style scoped>

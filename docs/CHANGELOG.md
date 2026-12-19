@@ -1,5 +1,10 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Profilbild-Vorschau mit Zoom & Verschieben für Nutzer, Vereine und Teams (Web)
+
+- **Neue Komponente (`resources/js/Components/ImageCropModal.vue`):** Wiederverwendbarer, barrierefreier Zuschneide-Dialog (`role="dialog"`, Tastatur-, Maus-, Touch-, Pinch-to-Zoom-, Doppelklick- & Mausrad-Steuerung, Ausrichtungsraster beim Verschieben, Zoom-Regler 100 %–300 %, Zurücksetzen, runde Vorschau-Maske, DE/EN/FR/AR, RTL-kompatibel), der das ausgewählte Bild vor dem Upload quadratisch (`512×512`) zuschneidet.
+- **Integration (`UpdateProfileInformationForm.vue`, `Clubs/Profile.vue`, `Teams/Index.vue`, `Teams/Profile.vue`, `public/build/*`):** Profilbild- und Logo-Uploads für Nutzer, Vereine und Teams öffnen nun zuerst die Vorschau zum Zoomen und Positionieren, bevor das Bild übernommen bzw. hochgeladen wird.
+
 ## 19.12.2026 · T30-01 bis T30-23: Marketplace, Checkout, Überweisung & Teamsammelbestellung – Jugendschutz-, GiroCode-, Multi-Vendor- & All-in-One-Ausbau (Backend, Web & Flutter)
 
 - **Backend (`app/Support/EpcQrPayload.php`, `CommerceCheckoutController.php`, `TeamBulkOrderResource.php`):**

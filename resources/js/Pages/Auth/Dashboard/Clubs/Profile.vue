@@ -5,6 +5,7 @@ import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import AppButton from '@/Components/UI/AppButton.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
+import ImageCropModal from '@/Components/ImageCropModal.vue'
 import SportSelect from '@/Components/UI/SportSelect.vue'
 import ClubGovernanceSection from '@/Components/Clubs/ClubGovernanceSection.vue'
 import ClubMasterDataChangeRequestsPanel from '@/Components/Clubs/ClubMasterDataChangeRequestsPanel.vue'
@@ -396,13 +397,11 @@ const setDefaultDocumentTemplate = (index, checked) => {
     selected.is_default = checked
 }
 
-const uploadImage = (field, event) => {
-    if (!canEditClubBranding.value) return
-    const file = event.target.files?.[0] || null
+const logoCropOpen = ref(false)
+const logoCropFile = ref(null)
 
-    if (!file) {
-        return
-    }
+const submitImageUpload = (field, file, onDone = null) => {
+    if (!canEditClubBranding.value || !file) return
 
     imageForm.logo = field === 'logo' ? file : null
     imageForm.cover_image = field === 'cover_image' ? file : null
@@ -413,7 +412,39 @@ const uploadImage = (field, event) => {
             imageForm.reset()
             if (logoInput.value) logoInput.value.value = null
             if (coverInput.value) coverInput.value.value = null
+            if (typeof onDone === 'function') onDone()
         },
+    })
+}
+
+const uploadImage = (field, event) => {
+    if (!canEditClubBranding.value) return
+    const file = event.target.files?.[0] || null
+
+    if (!file) {
+        return
+    }
+
+    if (field === 'logo') {
+        logoCropFile.value = file
+        logoCropOpen.value = true
+        if (event.target) event.target.value = ''
+        if (logoInput.value) logoInput.value.value = null
+        return
+    }
+
+    submitImageUpload(field, file)
+}
+
+const closeLogoCrop = () => {
+    logoCropOpen.value = false
+    logoCropFile.value = null
+    if (logoInput.value) logoInput.value.value = null
+}
+
+const confirmLogoCrop = ({ file }) => {
+    submitImageUpload('logo', file, () => {
+        closeLogoCrop()
     })
 }
 
@@ -2502,6 +2533,15 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </Teleport>
         </div>
+        <ImageCropModal
+            :show="logoCropOpen"
+            :file="logoCropFile"
+            :title="tAuto('Vereinslogo / Profilbild')"
+            shape="circle"
+            :busy="imageForm.processing"
+            @close="closeLogoCrop"
+            @confirm="confirmLogoCrop"
+        />
     </AppLayout>
 </template>
 

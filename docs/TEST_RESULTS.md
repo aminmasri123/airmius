@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Profilbild-Vorschau mit Zoom & Verschieben für Nutzer, Vereine und Teams (Web)
+
+- Geändert / neu: `resources/js/Components/ImageCropModal.vue`, `resources/js/Pages/Profile/Partials/UpdateProfileInformationForm.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `public/build/*`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.275 Module, `✓ built in 18.94s`).
+- Nicht ausgeführt: Interaktiver Browser-/Playwright-E2E-Test für Drag/Zoom-Zuschnitt und Upload sowie Flutter-App-Parität (in diesem Lauf nur Web-Komponente umgesetzt und per Vite-Build verifiziert). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · T28 & T29: Verein · Löschung/Rücknahme & Sponsor · Profil/Partnerschaften – All-in-One-Verzahnung & UX-Ausbau (Backend, Web & Flutter)
 
 - Geändert: `app/Services/ClubDeletionService.php`, `app/Services/SponsorWorkspaceService.php`, `resources/lang/de/club_deletion.php`, `resources/lang/en/club_deletion.php`, `resources/js/Pages/Auth/Dashboard/Clubs/DeletionSettings.vue`, `resources/js/Components/Sponsors/SponsorFormModal.vue`, `mobile/airmius_mobile/lib/screens/club_deletion_screen.dart`, `tests/Feature/ClubDeletionLifecycleTest.php`, `public/build/*`.

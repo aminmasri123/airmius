@@ -6,6 +6,7 @@ import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'
 import ClubFinanceWorkspace from '@/Components/ClubMemberships/ClubFinanceWorkspace.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
+import ImageCropModal from '@/Components/ImageCropModal.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -447,9 +448,10 @@ onMounted(() => {
     }
 })
 
-const uploadImage = (field, event) => {
-    const file = event.target.files?.[0] || null
+const logoCropOpen = ref(false)
+const logoCropFile = ref(null)
 
+const submitImageUpload = (field, file, onDone = null) => {
     if (!file) {
         return
     }
@@ -463,7 +465,37 @@ const uploadImage = (field, event) => {
             imageForm.reset()
             if (logoInput.value) logoInput.value.value = null
             if (coverInput.value) coverInput.value.value = null
+            if (typeof onDone === 'function') onDone()
         },
+    })
+}
+
+const uploadImage = (field, event) => {
+    const file = event.target.files?.[0] || null
+
+    if (!file) {
+        return
+    }
+
+    if (field === 'logo') {
+        logoCropFile.value = file
+        logoCropOpen.value = true
+        if (logoInput.value) logoInput.value.value = null
+        return
+    }
+
+    submitImageUpload(field, file)
+}
+
+const closeLogoCrop = () => {
+    logoCropOpen.value = false
+    logoCropFile.value = null
+    if (logoInput.value) logoInput.value.value = null
+}
+
+const confirmLogoCrop = ({ file }) => {
+    submitImageUpload('logo', file, () => {
+        closeLogoCrop()
     })
 }
 </script>
@@ -1217,5 +1249,14 @@ const uploadImage = (field, event) => {
                 </form>
             </div>
         </div>
+        <ImageCropModal
+            :show="logoCropOpen"
+            :file="logoCropFile"
+            :title="tAuto('Teamlogo / Profilbild')"
+            shape="circle"
+            :busy="imageForm.processing"
+            @close="closeLogoCrop"
+            @confirm="confirmLogoCrop"
+        />
     </AppLayout>
 </template>
