@@ -11,7 +11,7 @@ import { useClubSwitch } from "@/composables/useClubSwitch"
 import { usePermissions } from "@/composables/usePermissions"
 import { communicationLabel } from "@/Pages/Auth/Dashboard/Clubs/communicationLabels"
 import teamLifecycleLocalization from "@/i18n/teamLifecycleLocalization.json"
-import { Head, Link, router, usePage } from "@inertiajs/vue3"
+import { Head, Link, router } from "@inertiajs/vue3"
 import { useI18n } from "vue-i18n"
 import { computed, onMounted, ref, watch } from "vue"
 
@@ -43,7 +43,6 @@ const tAuto = (value, params = {}) => {
     return te(source) ? t(source, params) : source
 }
 
-const page = usePage()
 const teamMediaUrl = (path) => {
     if (!path) return null
     const value = String(path)
