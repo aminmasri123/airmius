@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 const props = defineProps({
     title: { type: String, required: true },
     description: { type: String, required: true },
-    image: { type: String, default: '/img/logo/Airmius-Logo-Light.png' },
+    image: { type: String, default: '/img/seo/airmius-og-default.png' },
     type: { type: String, default: 'website' },
     canonical: { type: [String, Boolean], default: null },
     canonicalLocale: { type: String, default: '' },
@@ -154,6 +154,7 @@ onBeforeUnmount(() => {
         <meta head-key="og:description" property="og:description" :content="description">
         <meta v-if="currentUrl" head-key="og:url" property="og:url" :content="currentUrl">
         <meta v-if="absoluteImage" head-key="og:image" property="og:image" :content="absoluteImage">
+        <meta v-if="absoluteImage" head-key="og:image:alt" property="og:image:alt" :content="fullTitle">
         <meta head-key="og:locale" property="og:locale" :content="ogLocale">
         <meta
             v-for="alternate in ogAlternateLocales"

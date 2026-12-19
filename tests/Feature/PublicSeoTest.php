@@ -86,7 +86,9 @@ class PublicSeoTest extends TestCase
             ->assertSee('<title inertia>Airmius Preise für Sportler, Trainer, Vereine, Partner und Werbeagentur</title>', false)
             ->assertSee('<meta name="description" content="Faire Airmius Pläne für Sportler, Trainer, Vereine, Eltern, Sponsoren, Anbieter, Verbände und Website-Services für Vereine."', false)
             ->assertSee('<link rel="canonical" href="'.route('guest.pricing').'"', false)
-            ->assertSee('<meta property="og:image"', false);
+            ->assertSee('<meta property="og:image" content="'.url('/img/seo/airmius-og-default.png').'"', false)
+            ->assertSee('<meta property="og:image:width" content="1200"', false)
+            ->assertSee('<meta property="og:image:height" content="630"', false);
 
         $this->get(route('guest.vereine'))
             ->assertOk()

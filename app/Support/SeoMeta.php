@@ -9,7 +9,13 @@ class SeoMeta
 {
     private const SITE_NAME = 'Airmius';
 
-    private const DEFAULT_IMAGE = '/img/logo/Airmius-Logo-Light.png';
+    private const DEFAULT_IMAGE = '/img/seo/airmius-og-default.png';
+
+    private const DEFAULT_IMAGE_WIDTH = 1200;
+
+    private const DEFAULT_IMAGE_HEIGHT = 630;
+
+    private const DEFAULT_IMAGE_TYPE = 'image/png';
 
     public static function fromInertiaPage(array $page, Request $request): array
     {
@@ -33,7 +39,12 @@ class SeoMeta
                 ?? app()->getLocale();
             $meta['canonical'] = LocalizedPublicUrl::forLocale($meta['canonical'], $canonicalLocale);
         }
+        $usesDefaultImage = empty($meta['image']);
         $meta['image'] = self::absoluteUrl($meta['image'] ?? self::DEFAULT_IMAGE, $request);
+        $meta['image_width'] = $usesDefaultImage ? self::DEFAULT_IMAGE_WIDTH : null;
+        $meta['image_height'] = $usesDefaultImage ? self::DEFAULT_IMAGE_HEIGHT : null;
+        $meta['image_type'] = $usesDefaultImage ? self::DEFAULT_IMAGE_TYPE : null;
+        $meta['image_alt'] = $meta['title'];
         $meta['type'] = $meta['type'] ?? 'website';
         $meta['site_name'] = self::SITE_NAME;
         $meta['robots'] = ! empty($meta['noindex']) ? 'noindex,nofollow' : 'index,follow';

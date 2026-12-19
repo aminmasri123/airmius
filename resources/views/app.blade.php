@@ -46,6 +46,18 @@
             <meta property="og:url" content="{{ $seo['canonical'] }}" inertia="og:url">
         @endif
         <meta property="og:image" content="{{ $seo['image'] }}" inertia="og:image">
+        @if (! empty($seo['image_type']))
+            <meta property="og:image:type" content="{{ $seo['image_type'] }}" inertia="og:image:type">
+        @endif
+        @if (! empty($seo['image_width']))
+            <meta property="og:image:width" content="{{ $seo['image_width'] }}" inertia="og:image:width">
+        @endif
+        @if (! empty($seo['image_height']))
+            <meta property="og:image:height" content="{{ $seo['image_height'] }}" inertia="og:image:height">
+        @endif
+        @if (! empty($seo['image_alt']))
+            <meta property="og:image:alt" content="{{ $seo['image_alt'] }}" inertia="og:image:alt">
+        @endif
         <meta property="og:locale" content="{{ $seo['locale'] }}" inertia="og:locale">
         @foreach ($seo['alternate_locales'] as $alternateLocale)
             <meta property="og:locale:alternate" content="{{ $alternateLocale }}" inertia="og:locale:alternate:{{ $alternateLocale }}">
