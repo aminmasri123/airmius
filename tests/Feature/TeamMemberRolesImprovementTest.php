@@ -1,0 +1,87 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Resources\Api\V1\TeamResource;
+use App\Models\Club;
+use App\Models\Team;
+use App\Models\User;
+use App\Services\TeamRoleOfferService;
+use App\Support\TeamRoles;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TeamMemberRolesImprovementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_assignable_team_roles_include_assistant_coach_and_team_manager_and_exclude_club_president(): void
+    {
+        $assignable = TeamRoles::all();
+
+        $this->assertContains(TeamRoles::COACH, $assignable);
+        $this->assertContains(TeamRoles::ASSISTANT_COACH, $assignable);
+        $this->assertContains(TeamRoles::TEAM_MANAGER, $assignable);
+        $this->assertContains(TeamRoles::CAPTAIN, $assignable);
+        $this->assertContains(TeamRoles::PLAYER, $assignable);
+        $this->assertContains(TeamRoles::TREASURER, $assignable);
+        $this->assertContains(TeamRoles::PARENT_CONTACT, $assignable);
+        $this->assertNotContains(TeamRoles::CLUB_PRESIDENT, $assignable);
+    }
+
+    public function test_multi_role_membership_preserves_player_role_when_becoming_captain_or_treasurer(): void
+    {
+        $owner = User::factory()->create();
+        $player = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($owner->id, ['role' => 'owner', 'roles' => json_encode(['owner'])]);
+        $club->users()->attach($player->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $team->users()->attach($player->id, [
+            'role' => TeamRoles::PLAYER,
+            'roles' => json_encode([TeamRoles::PLAYER]),
+        ]);
+
+        $service = app(TeamRoleOfferService::class);
+        $offer = $service->change($team, $owner, $player, TeamRoles::TREASURER);
+
+        $this->assertNotNull($offer);
+        $service->respond($offer, $player, 'accept');
+
+        $pivot = $team->users()->whereKey($player->id)->first()->pivot;
+        $roles = TeamRoles::memberRoles($pivot);
+
+        $this->assertSame(TeamRoles::TREASURER, $pivot->role);
+        $this->assertContains(TeamRoles::TREASURER, $roles);
+        $this->assertContains(TeamRoles::PLAYER, $roles);
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $player, [TeamRoles::PLAYER]));
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $player, TeamRoles::TEAM_FINANCE_ROLES));
+    }
+
+    public function test_treasurer_and_captain_do_not_receive_coaching_exercise_or_leadership_permissions(): void
+    {
+        $owner = User::factory()->create();
+        $treasurer = User::factory()->create();
+        $captain = User::factory()->create();
+        $assistantCoach = User::factory()->create();
+
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($owner->id, ['role' => 'owner', 'roles' => json_encode(['owner'])]);
+        $club->users()->attach($treasurer->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+        $club->users()->attach($captain->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+        $club->users()->attach($assistantCoach->id, ['role' => 'trainer', 'roles' => json_encode(['trainer'])]);
+
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $team->users()->attach($treasurer->id, ['role' => TeamRoles::TREASURER, 'roles' => json_encode([TeamRoles::TREASURER, TeamRoles::PLAYER])]);
+        $team->users()->attach($captain->id, ['role' => TeamRoles::CAPTAIN, 'roles' => json_encode([TeamRoles::CAPTAIN, TeamRoles::PLAYER])]);
+        $team->users()->attach($assistantCoach->id, ['role' => TeamRoles::ASSISTANT_COACH, 'roles' => json_encode([TeamRoles::ASSISTANT_COACH])]);
+
+        $this->assertFalse(TeamRoles::hasAnyRole($team, $treasurer, TeamRoles::TEAM_COACHING_ROLES));
+        $this->assertFalse(TeamRoles::hasAnyRole($team, $captain, TeamRoles::TEAM_LEADERSHIP_ROLES));
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $assistantCoach, TeamRoles::TEAM_COACHING_ROLES));
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $assistantCoach, TeamRoles::TEAM_LEADERSHIP_ROLES));
+        $this->assertFalse(TeamResource::canCreateTrainingExercises($team, $treasurer));
+        $this->assertFalse(TeamResource::canCreateTrainingExercises($team, $captain));
+    }
+}

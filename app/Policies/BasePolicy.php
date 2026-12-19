@@ -107,7 +107,7 @@ class BasePolicy
             return false;
         }
 
-        return TeamRoles::hasAnyRole($team, $user, [TeamRoles::COACH, TeamRoles::CAPTAIN]);
+        return TeamRoles::hasAnyRole($team, $user, TeamRoles::TEAM_LEADERSHIP_ROLES);
     }
 
     protected function managesTeam(User $user, $team): bool

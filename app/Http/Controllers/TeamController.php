@@ -1316,10 +1316,19 @@ class TeamController extends Controller
         $this->authorize('updateMemberRole', $team);
 
         $data = $request->validate([
-            'role' => ['required', Rule::in(Team::ROLES)],
+            'role' => ['required_without:roles', 'nullable', Rule::in(Team::ROLES)],
+            'roles' => ['sometimes', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in(Team::ROLES)],
         ]);
 
-        $offer = app(TeamRoleOfferService::class)->change($team, $request->user(), $user, $data['role']);
+        $requestedRoles = isset($data['roles'])
+            ? TeamRoles::normalize($data['role'] ?? null, $data['roles'])
+            : null;
+        $primaryRole = $requestedRoles !== null
+            ? TeamRoles::primary($requestedRoles)
+            : $data['role'];
+
+        $offer = app(TeamRoleOfferService::class)->change($team, $request->user(), $user, $primaryRole, $requestedRoles);
 
         if ($request->expectsJson()) {
             return new TeamResource($team->fresh()->load(['club.users', 'users', 'joinRequests.user'])->loadCount(['users', 'events']));

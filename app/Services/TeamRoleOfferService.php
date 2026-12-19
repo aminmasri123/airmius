@@ -14,40 +14,54 @@ use Illuminate\Support\Facades\Gate;
 
 class TeamRoleOfferService
 {
-    public function change(Team $team, User $actor, User $recipient, string $role): ?TeamRoleOffer
+    public function change(Team $team, User $actor, User $recipient, string $role, ?array $roles = null): ?TeamRoleOffer
     {
-        return DB::transaction(function () use ($team, $actor, $recipient, $role) {
+        return DB::transaction(function () use ($team, $actor, $recipient, $role, $roles) {
             $team = Team::query()->lockForUpdate()->findOrFail($team->id);
             Gate::forUser($actor)->authorize('updateMemberRole', $team);
-            abort_unless(in_array($role, Team::ROLES, true), 422);
+            $targetRoles = $roles !== null
+                ? TeamRoles::normalize($role, $roles)
+                : [$role];
+            foreach ($targetRoles as $targetRole) {
+                abort_unless(in_array($targetRole, Team::ROLES, true), 422);
+            }
+            $primaryRole = TeamRoles::primary($targetRoles);
             $member = $team->users()->whereKey($recipient->id)->firstOrFail();
             $previous = $member->pivot->role;
+            $currentRoles = TeamRoles::memberRoles($member->pivot);
             // Old membership invitations must not restore a role after it was withdrawn.
             $this->cancelMembershipInvitations($team, $recipient);
             // Resending the same offer is idempotent; selecting the active role cancels pending offers.
             $pending = TeamRoleOffer::where('team_id', $team->id)->where('recipient_id', $recipient->id)->where('status', 'pending');
-            if ($role !== $previous && $role !== TeamRoles::PLAYER) {
-                $existing = (clone $pending)->where('proposer_id', $actor->id)->where('role', $role)->where('previous_role', $previous)->where('expires_at', '>', now())->first();
+            $newlyAddedElevated = array_values(array_filter(
+                array_diff($targetRoles, $currentRoles),
+                fn (string $r) => $r !== TeamRoles::PLAYER
+            ));
+            if ($newlyAddedElevated !== [] && $primaryRole !== TeamRoles::PLAYER) {
+                $existing = (clone $pending)->where('proposer_id', $actor->id)->where('role', $primaryRole)->where('previous_role', $previous)->where('expires_at', '>', now())->first();
                 if ($existing) {
                     return $existing;
                 }
             }
             $pending->update(['status' => 'cancelled', 'responded_at' => now()]);
-            if ($role === $previous) {
+            if ($targetRoles === $currentRoles && $primaryRole === $previous) {
                 return null;
             }
-            if ($role === TeamRoles::PLAYER) {
-                $team->users()->updateExistingPivot($recipient->id, ['role' => $role]);
-                DB::afterCommit(fn () => $this->notify($team, $recipient, 'updated', $previous, $role));
+            if ($newlyAddedElevated === [] || $primaryRole === TeamRoles::PLAYER) {
+                $team->users()->updateExistingPivot($recipient->id, [
+                    'role' => $primaryRole,
+                    'roles' => json_encode($targetRoles),
+                ]);
+                DB::afterCommit(fn () => $this->notify($team, $recipient, 'updated', $previous, $primaryRole));
 
                 return null;
             }
             $offer = TeamRoleOffer::create([
                 'team_id' => $team->id, 'recipient_id' => $recipient->id, 'proposer_id' => $actor->id,
-                'previous_role' => $previous, 'role' => $role, 'membership_created_at' => $member->pivot->created_at,
+                'previous_role' => $previous, 'role' => $primaryRole, 'membership_created_at' => $member->pivot->created_at,
                 'expires_at' => now()->addDays(14),
             ]);
-            DB::afterCommit(fn () => $this->notify($team, $recipient, 'offered', $previous, $role, $offer));
+            DB::afterCommit(fn () => $this->notify($team, $recipient, 'offered', $previous, $primaryRole, $offer));
 
             return $offer;
         });
@@ -81,7 +95,13 @@ class TeamRoleOfferService
                     && $member->pivot->role === $offer->previous_role
                     && $member->pivot->created_at?->equalTo($offer->membership_created_at)
                     && $offer->proposer && Gate::forUser($offer->proposer)->allows('updateMemberRole', $team), 409, __('team_role_offers.stale'));
-                $team->users()->updateExistingPivot($actor->id, ['role' => $offer->role]);
+                $keepPlayer = in_array($offer->role, [TeamRoles::CAPTAIN, TeamRoles::TREASURER], true)
+                    && in_array(TeamRoles::PLAYER, TeamRoles::memberRoles($member->pivot), true);
+                $acceptedRoles = TeamRoles::normalize($offer->role, $keepPlayer ? [TeamRoles::PLAYER] : []);
+                $team->users()->updateExistingPivot($actor->id, [
+                    'role' => $offer->role,
+                    'roles' => json_encode($acceptedRoles),
+                ]);
             }
             $status = ['accept' => 'accepted', 'decline' => 'declined', 'cancel' => 'cancelled'][$decision];
             $offer->update(['status' => $status, 'responded_at' => now()]);

@@ -22,7 +22,7 @@ class TeamResource extends JsonResource
             ClubPermissions::allows($team->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
             || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
             || (! ClubPermissions::explicitlyDenies($team->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
-                && TeamRoles::hasAnyRole($team, $viewer, TeamRoles::TEAM_STAFF_ROLES))
+                && TeamRoles::hasAnyRole($team, $viewer, TeamRoles::TEAM_COACHING_ROLES))
         ));
 
         return $canEditTrainingExercises && app(PlanFeatureService::class)->allows($team->club, 'exercise_library_custom');

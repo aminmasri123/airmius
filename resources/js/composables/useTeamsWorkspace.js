@@ -124,9 +124,32 @@ const clubRoleList = (member) => Array.isArray(member.pivot.roles) && member.piv
 
 const teamRoleLabel = (role) => ({
     Coach: tx('team_roles.coach', 'Trainer'),
+    AssistantCoach: tx('team_roles.assistant_coach', 'Co-Trainer'),
+    TeamManager: tx('team_roles.team_manager', 'Team-Manager / Betreuer'),
     Captain: tx('team_roles.captain', 'Kapitän'),
-    Player: tx('team_roles.player', 'Spieler'),
+    Player: tx('team_roles.player', 'Spieler / Sportler'),
+    Treasurer: tx('team_roles.treasurer', 'Kassenwart'),
+    ParentContact: tx('team_roles.parent_contact', 'Elternkontakt'),
+    ClubPresident: tx('team_roles.club_president', 'Vorsitzender (Legacy)'),
 }[role] || role)
+
+const teamRoleList = (member) => {
+    const raw = member?.pivot?.roles
+    if (Array.isArray(raw) && raw.length) {
+        return raw
+    }
+    if (typeof raw === 'string' && raw.startsWith('[')) {
+        try {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed) && parsed.length) {
+                return parsed
+            }
+        } catch {
+            // fallback to primary role
+        }
+    }
+    return [member?.pivot?.role || 'Player']
+}
 
 const toggleClub = (club) => {
     openClubId.value = openClubId.value === club.id ? null : club.id

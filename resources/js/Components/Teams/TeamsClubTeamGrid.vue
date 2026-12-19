@@ -275,7 +275,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         </p>
 
                         <p class="text-xs text-secondary">
-                            {{ member.pivot.role }}
+                            {{ (Array.isArray(member.pivot.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot.role])).map((role) => teamRoleLabel(role)).join(' · ') }}
                         </p>
                     </div>
 

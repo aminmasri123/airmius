@@ -42,7 +42,7 @@ final class AirmiusRoleMatrix
                 'scope' => 'team',
                 'platform_roles' => ['coach', 'assistant_coach', 'performance_coach', 'fitness_coach'],
                 'club_roles' => ['trainer', 'member'],
-                'team_roles' => [TeamRoles::COACH],
+                'team_roles' => [TeamRoles::COACH, TeamRoles::ASSISTANT_COACH],
                 'capabilities' => [
                     'team.view',
                     'team.members.coordinate',
@@ -59,7 +59,7 @@ final class AirmiusRoleMatrix
                 'scope' => 'club',
                 'platform_roles' => ['club_owner', 'club_admin', 'club_manager', 'academy_manager', 'financial_controller', 'media_manager'],
                 'club_roles' => ClubRoles::ELEVATED,
-                'team_roles' => [TeamRoles::CLUB_PRESIDENT, TeamRoles::TREASURER, TeamRoles::COACH],
+                'team_roles' => [TeamRoles::TEAM_MANAGER, TeamRoles::TREASURER, TeamRoles::COACH],
                 'capabilities' => [
                     'club.profile.manage',
                     'club.members.manage',
