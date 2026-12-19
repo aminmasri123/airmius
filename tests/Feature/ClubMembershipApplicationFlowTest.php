@@ -442,7 +442,7 @@ class ClubMembershipApplicationFlowTest extends TestCase
         $this->assertSame(['10.00'], $invoice->payments()->pluck('amount')->all());
         $this->assertSame(7000, $invoice->fresh()->outstandingCents());
 
-        $financeUrl = route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'invoices']);
+        $financeUrl = route('auth.club-finance.index', ['club_id' => $club->id, 'tab' => 'invoices']);
         $this->get($financeUrl)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('clubs.0.invoices', 1)
             ->where('clubs.0.invoices.0.id', $invoice->id)
