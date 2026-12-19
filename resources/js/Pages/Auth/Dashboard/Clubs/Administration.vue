@@ -30,20 +30,22 @@ const ot = (key) => organizationText.value[key] || organizationTranslations.de[k
 
 const canManageWorkspace = computed(() => Boolean(props.viewer?.can_manage || props.viewer?.can_view_metadata || props.viewer?.can_view_finance))
 const canManageAccess = computed(() => Boolean(props.viewer?.can_manage))
+const canViewYearPeriods = computed(() => Boolean(props.viewer?.is_member || props.viewer?.can_manage))
 const canViewMasterData = computed(() => Boolean(props.viewer?.can_manage || props.viewer?.can_view_metadata || props.viewer?.can_view_finance))
 
 const tabs = computed(() => [
     { key: 'structure', label: 'Struktur', icon: 'las la-sitemap' },
     { key: 'governance', label: 'Gremien', icon: 'las la-users-cog' },
     canManageAccess.value ? { key: 'access', label: 'Rollen & Zugriffe', icon: 'las la-user-shield' } : null,
-    { key: 'documents', label: 'Dokumente & Vereinsjahre', icon: 'las la-file-contract' },
+    { key: 'documents', label: 'Dokumente', icon: 'las la-file-contract' },
+    canViewYearPeriods.value ? { key: 'year-periods', label: 'Vereinsjahre', icon: 'las la-calendar-alt' } : null,
     canViewMasterData.value ? { key: 'masterdata', label: 'Stammdaten & Metadaten', icon: 'las la-sliders-h' } : null,
 ].filter(Boolean))
 
 const resolveInitialTab = () => {
     if (typeof window === 'undefined') return 'structure'
     const requested = new URLSearchParams(window.location.search).get('tab')
-    return ['structure', 'governance', 'access', 'documents', 'masterdata'].includes(requested) ? requested : 'structure'
+    return ['structure', 'governance', 'access', 'documents', 'year-periods', 'masterdata'].includes(requested) ? requested : 'structure'
 }
 
 const activeTab = ref(resolveInitialTab())
@@ -727,13 +729,17 @@ onMounted(() => {
                 />
             </section>
 
-            <!-- TAB 4: DOKUMENTE & VEREINSJAHRE (T22-10, T22-11) -->
+            <!-- TAB 4: DOKUMENTE (T22-10) -->
             <section v-if="activeTab === 'documents'" class="space-y-5">
                 <ClubPolicyDocumentsSection :club-id="clubProfile.id" />
-                <ClubYearPeriodsSection v-if="viewer.is_member || viewer.can_manage" :club-id="clubProfile.id" />
             </section>
 
-            <!-- TAB 5: STAMMDATEN, METADATEN & AUDIT (T22-07, T22-08, T22-09, T22-12) -->
+            <!-- TAB 5: VEREINSJAHRE (T22-11) -->
+            <section v-if="activeTab === 'year-periods' && canViewYearPeriods" class="space-y-5">
+                <ClubYearPeriodsSection :club-id="clubProfile.id" />
+            </section>
+
+            <!-- TAB 6: STAMMDATEN, METADATEN & AUDIT (T22-07, T22-08, T22-09, T22-12) -->
             <section v-if="activeTab === 'masterdata' && canViewMasterData" class="space-y-5">
                 <ClubMetadataSection v-if="viewer.can_view_metadata" :club-id="clubProfile.id" />
 
