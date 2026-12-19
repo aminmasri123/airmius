@@ -99,10 +99,15 @@ class TeamExternalMemberTest extends TestCase
         ]);
 
         $this->actingAs($member)
-            ->post(route('auth.teams.external-members.store', $team), [
+            ->postJson(route('auth.teams.external-members.store', $team), [
                 'club_external_member_id' => $externalMember->id,
             ])
             ->assertForbidden();
+
+        $this->assertDatabaseMissing('club_external_member_team', [
+            'team_id' => $team->id,
+            'club_external_member_id' => $externalMember->id,
+        ]);
     }
 
     public function test_merge_service_transfers_external_member_team_assignments_to_user(): void
