@@ -518,6 +518,7 @@ class ClubMembershipController extends Controller
     {
         return ClubPermissions::allowsAnyClub($user, [
             ClubPermissions::MEMBERS_MANAGE,
+            ClubPermissions::MEMBERS_APPROVE,
             ClubPermissions::MEMBERS_ROLES,
         ]);
     }
@@ -532,6 +533,7 @@ class ClubMembershipController extends Controller
     private function canOpenMembershipWorkspace(Club $club, User $user): bool
     {
         return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
+            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_APPROVE)
             || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
     }
 

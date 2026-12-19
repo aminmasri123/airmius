@@ -435,11 +435,13 @@ class ClubMembershipLifecycleIntegrationTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $inbox = route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'requests']);
+        $financeWorkspace = route('auth.club-finance.index', ['club_id' => $club->id]);
         $this->actingAs($owner)->get($inbox)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('clubs.0.club_requests.0.type', 'termination')
             ->where('clubs.0.club_requests.0.requested_termination_on', $date)
             ->where('clubs.0.club_requests.0.message', 'Privater Umzug'));
-        $this->actingAs($finance)->get($inbox)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($finance)->get($inbox)->assertForbidden();
+        $this->actingAs($finance)->get($financeWorkspace)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('clubs.0.can_view_finance', true)
             ->has('clubs.0.club_requests', 0))->assertDontSee('Privater Umzug');
         $club->users()->updateExistingPivot($finance->id, ['permission_overrides' => [ClubPermissions::MEMBERS_APPROVE => true]]);
