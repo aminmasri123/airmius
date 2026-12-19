@@ -84,4 +84,84 @@ class TeamMemberRolesImprovementTest extends TestCase
         $this->assertFalse(TeamResource::canCreateTrainingExercises($team, $treasurer));
         $this->assertFalse(TeamResource::canCreateTrainingExercises($team, $captain));
     }
+
+    public function test_member_can_receive_and_hold_player_captain_and_treasurer_roles_simultaneously(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $outsider = User::factory()->create();
+
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'roles' => json_encode(['owner'])]]);
+        $club->users()->attach($member->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+        $club->users()->attach($outsider->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $team->users()->attach($member->id, [
+            'role' => TeamRoles::PLAYER,
+            'roles' => json_encode([TeamRoles::PLAYER]),
+        ]);
+        $team->users()->attach($outsider->id, [
+            'role' => TeamRoles::PLAYER,
+            'roles' => json_encode([TeamRoles::PLAYER]),
+        ]);
+
+        // Unauthorized member cannot assign multiple roles
+        $this->actingAs($outsider)
+            ->put(route('auth.teams.members.update', [$team, $member]), [
+                'roles' => [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            ])
+            ->assertForbidden();
+
+        // Owner assigns Player + Captain + Treasurer simultaneously via web route
+        $this->actingAs($owner)
+            ->put(route('auth.teams.members.update', [$team, $member]), [
+                'roles' => [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $offer = \App\Models\TeamRoleOffer::latest('id')->firstOrFail();
+        $this->assertSame(TeamRoles::CAPTAIN, $offer->role);
+        $this->assertEqualsCanonicalizing(
+            [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            $offer->roles
+        );
+
+        // Until accepted, member remains Player only
+        $pivotBefore = $team->users()->whereKey($member->id)->first()->pivot;
+        $this->assertSame([TeamRoles::PLAYER], TeamRoles::memberRoles($pivotBefore));
+
+        // Member accepts offer -> all three roles become active
+        $this->actingAs($member)
+            ->post(route('auth.team-role-offers.respond', [$offer, 'accept']))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $pivotAfter = $team->users()->whereKey($member->id)->first()->pivot;
+        $activeRoles = TeamRoles::memberRoles($pivotAfter);
+        $this->assertSame(TeamRoles::CAPTAIN, $pivotAfter->role);
+        $this->assertEqualsCanonicalizing(
+            [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            $activeRoles
+        );
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $member, [TeamRoles::PLAYER]));
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $member, [TeamRoles::CAPTAIN]));
+        $this->assertTrue(TeamRoles::hasAnyRole($team, $member, [TeamRoles::TREASURER]));
+
+        // Revoking only Treasurer takes effect immediately while keeping Player + Captain
+        $this->actingAs($owner)
+            ->put(route('auth.teams.members.update', [$team, $member]), [
+                'roles' => [TeamRoles::PLAYER, TeamRoles::CAPTAIN],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $pivotRevoked = $team->users()->whereKey($member->id)->first()->pivot;
+        $this->assertEqualsCanonicalizing(
+            [TeamRoles::PLAYER, TeamRoles::CAPTAIN],
+            TeamRoles::memberRoles($pivotRevoked)
+        );
+        $this->assertFalse(TeamRoles::hasAnyRole($team, $member, [TeamRoles::TREASURER]));
+    }
 }

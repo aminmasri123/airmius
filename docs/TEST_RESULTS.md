@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teams-Seite: Mehrfachrollen pro Teammitglied
+
+- Geändert / neu: `database/migrations/2026_12_19_000001_add_roles_to_team_role_offers_table.php`, `app/Models/TeamRoleOffer.php`, `app/Services/TeamRoleOfferService.php`, `app/Http/Controllers/Api/V1/TeamController.php`, `resources/js/Components/Teams/TeamMemberRolesEditor.vue`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`, `tests/Feature/TeamMemberRolesImprovementTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l` auf allen 5 geänderten/neuen PHP-Dateien (`database/migrations/2026_12_19_000001_add_roles_to_team_role_offers_table.php`, `app/Models/TeamRoleOffer.php`, `app/Services/TeamRoleOfferService.php`, `app/Http/Controllers/Api/V1/TeamController.php`, `tests/Feature/TeamMemberRolesImprovementTest.php`): **bestanden** (keine Syntaxfehler).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/TeamRoleOfferTest.php tests/Feature/TeamMemberRolesImprovementTest.php` und `npm run build`: blockiert in dieser Linux-Sandbox ohne `vendor/` und `node_modules/` (kein ausgehender Netzwerkzugriff auf `codeload.github.com` / `registry.npmjs.org`). Verifikation erfolgt über GitHub Actions CI nach dem Push.
+
 ## 19.12.2026 · Teams-Seite: Externe Vereinsmitglieder ohne Konto & Seitentitel „Teams“
 
 - Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Auth/Layouts/AppLayout.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

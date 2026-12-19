@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { confirmationMissing, pendingSubmission, submissionRetryHint } from '@/utils/pendingSubmission'
 import ClubTaskControls from './ClubTaskControls.vue'
 import ClubTaskDiscussion from './ClubTaskDiscussion.vue'

@@ -1,4 +1,4 @@
-﻿import { router, useForm, usePage } from '@inertiajs/vue3'
+import { router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import roleCopy from '@/../data/team-role-offers-copy.json'
@@ -868,14 +868,23 @@ const deleteSponsor = (club, sponsor) => {
 
 const sponsorLogoUrl = (sponsor) => sponsor.logo_light_url || sponsor.logo_url || sponsor.logo_light || sponsor.logo
 
-const updateTeamMemberRole = (team, member, role = member.pivot.role) => {
+const updateTeamMemberRole = (team, member, roleOrRoles = member.pivot.role) => {
     actionNotice.value = null
 
-    router.put(route('auth.teams.members.update', [team.id, member.id]), {
-        role,
-    }, {
+    const isArray = Array.isArray(roleOrRoles)
+    const payload = isArray ? { roles: roleOrRoles } : { role: roleOrRoles }
+    const currentRaw = member?.pivot?.roles
+    const currentRoles = Array.isArray(currentRaw) && currentRaw.length
+        ? currentRaw
+        : (typeof currentRaw === 'string' && currentRaw.trim().startsWith('[')
+            ? (() => { try { return JSON.parse(currentRaw) } catch { return [member?.pivot?.role || 'Player'] } })()
+            : [member?.pivot?.role || 'Player'])
+    const targetRoles = isArray ? roleOrRoles : [roleOrRoles]
+    const hasNewElevated = targetRoles.some((r) => r !== 'Player' && !currentRoles.includes(r))
+
+    router.put(route('auth.teams.members.update', [team.id, member.id]), payload, {
         preserveScroll: true,
-        onSuccess: () => setActionNotice('success', (role === 'Player' ? roleText.value.done : roleText.value.sent)),
+        onSuccess: () => setActionNotice('success', hasNewElevated ? roleText.value.sent : roleText.value.done),
         onError: () => setActionNotice('error', tx('messages.team_role_error', 'Teamrolle konnte nicht gespeichert werden.')),
     })
 }

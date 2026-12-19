@@ -462,7 +462,7 @@ class ClubTaskController extends Controller
             'due_time' => ['nullable', 'date_format:H:i'],
         ]);
         $this->ensureAssignableUsers($request, $club, $data);
-        $this->ensureMemberCanSetVisibility($request, $club, $data, $task);
+        $this->ensureMemberCanSetVisibility($request, $club, $data);
 
         return $data;
     }
@@ -483,7 +483,7 @@ class ClubTaskController extends Controller
             return;
         }
 
-        $managesClub = $this->canManageClub($request, $club);
+        $managesClub = $this->canManageClub($request, $club) && (int) $task->club_id === (int) $club->id;
         if ($ability === 'update') {
             abort_unless($this->canMutateTask($task, $user, $managesClub), 403);
         }

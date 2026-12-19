@@ -1000,6 +1000,8 @@ POST;;api/v1/editorial/preview;api.v1.editorial.preview;App\Http\Controllers\Api
 GET;;api/v1/events;api.v1.events.index;App\Http\Controllers\Api\V1\EventController@index;T25-02
 HEAD;;api/v1/events;api.v1.events.index;App\Http\Controllers\Api\V1\EventController@index;T25-02
 POST;;api/v1/events;api.v1.events.store;App\Http\Controllers\Api\V1\EventController@store;T25-06,T25-13
+GET;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
+HEAD;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
 GET;;api/v1/events/{event};api.v1.events.show;App\Http\Controllers\Api\V1\EventController@show;T25-04,T25-13
 HEAD;;api/v1/events/{event};api.v1.events.show;App\Http\Controllers\Api\V1\EventController@show;T25-04,T25-13
 PUT;;api/v1/events/{event};api.v1.events.update;App\Http\Controllers\Api\V1\EventController@update;T25-07
