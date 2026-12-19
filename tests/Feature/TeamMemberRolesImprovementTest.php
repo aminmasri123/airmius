@@ -108,10 +108,11 @@ class TeamMemberRolesImprovementTest extends TestCase
 
         // Unauthorized member cannot assign multiple roles
         $this->actingAs($outsider)
-            ->put(route('auth.teams.members.update', [$team, $member]), [
+            ->putJson(route('auth.teams.members.update', [$team, $member]), [
                 'roles' => [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
             ])
             ->assertForbidden();
+        $this->assertDatabaseCount('team_role_offers', 0);
 
         // Owner assigns Player + Captain + Treasurer simultaneously via web route
         $this->actingAs($owner)
