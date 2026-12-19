@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useAutoI18n } from '@/composables/useAutoI18n'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
     member: { type: Object, required: true },
@@ -11,7 +11,16 @@ const props = defineProps({
 
 const emit = defineEmits(['save'])
 
-const { tAuto } = useAutoI18n()
+const { t, te, locale, messages } = useI18n({ useScope: 'global' })
+const tAuto = (value, params = {}) => {
+    const source = String(value ?? '').trim()
+    if (!source || locale.value === 'de') return source
+
+    const dictionary = messages.value?.[locale.value]?.auto || {}
+    if (dictionary[source]) return dictionary[source]
+
+    return te(source) ? t(source, params) : source
+}
 
 const parseMemberRoles = (member) => {
     const raw = member?.pivot?.roles
