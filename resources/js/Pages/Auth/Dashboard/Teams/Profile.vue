@@ -3,7 +3,6 @@ import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
 import TeamCashBoxPanel from '@/Components/Teams/TeamCashBoxPanel.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
-import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'
 import ClubFinanceWorkspace from '@/Components/ClubMemberships/ClubFinanceWorkspace.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import ImageCropModal from '@/Components/ImageCropModal.vue'
@@ -381,8 +380,6 @@ const confirmLogoCrop = ({ file }) => {
                     <div class="text-sm text-secondary">{{ tAuto('Dateien') }}</div>
                 </div>
             </section>
-
-            <TeamDailyHomeWidget v-if="!isPublicView" :team-id="teamProfile.id" />
 
             <nav v-if="!isPublicView && teamProfile.club && (viewer.is_member || viewer.can_manage)" class="flex flex-wrap gap-4 border-y border-border py-3 text-sm" aria-label="Planung">
                 <Link :href="route('auth.family-calendar.index')" class="text-link"><i class="las la-calendar-check" /> {{ profileText.appointments }}</Link>

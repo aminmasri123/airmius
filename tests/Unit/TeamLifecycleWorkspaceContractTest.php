@@ -12,7 +12,7 @@ class TeamLifecycleWorkspaceContractTest extends TestCase
         $source = file_get_contents(resource_path('js/Pages/Auth/Dashboard/Teams/Index.vue'));
         $workspace = file_get_contents(resource_path('js/composables/useTeamsWorkspace.js'));
 
-        foreach (['roster', 'invitations', 'competition'] as $tab) {
+        foreach (['roster', 'invitations', 'daily_life', 'competition'] as $tab) {
             $this->assertStringContainsString("key: '{$tab}'", $source);
         }
 

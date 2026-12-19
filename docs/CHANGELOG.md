@@ -1,5 +1,13 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Team-Alltag (`TeamDailyHomeWidget`): Vom Team-Profil in den Bereich „Vereine & Teams“ verschoben
+
+- **Web (`resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/i18n/teamLifecycleLocalization.json`):**
+  - `TeamDailyHomeWidget` aus dem Team-Profil (`Teams/Profile.vue`) entfernt.
+  - Neuen Tab **Team-Alltag** (`daily_life`, DE/EN/FR/AR) im Team-Arbeitsbereich auf der Seite **Vereine & Teams** (`Teams/Index.vue`) für Teammitglieder und Team-Verantwortliche (`team.viewer_is_member || team.can_manage`) ergänzt und `TeamDailyHomeWidget` dort eingebunden.
+- **Tests (`tests/Feature/TeamDailyLifeApiTest.php`, `tests/Unit/TeamLifecycleWorkspaceContractTest.php`):**
+  - Vertragstests auf den neuen Einbindungsort (`Teams/Index.vue` statt `Teams/Profile.vue`) und den neuen Tab `daily_life` aktualisiert.
+
 ## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeHeroScrollytelling.vue`): Kino-Scrollytelling-Hero für Mobile & Desktop
 
 - **Web (`resources/js/Components/Guest/WelcomeHeroScrollytelling.vue`, `resources/js/Pages/Welcome.vue`):**

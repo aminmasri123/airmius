@@ -244,9 +244,12 @@ class TeamDailyLifeApiTest extends TestCase
         }
 
         $profile = (string) file_get_contents(resource_path('js/Pages/Auth/Dashboard/Teams/Profile.vue'));
+        $teamsIndex = (string) file_get_contents(resource_path('js/Pages/Auth/Dashboard/Teams/Index.vue'));
         $widget = (string) file_get_contents(resource_path('js/Components/Teams/TeamDailyHomeWidget.vue'));
-        $this->assertStringContainsString("import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'", $profile);
-        $this->assertStringContainsString('<TeamDailyHomeWidget v-if="!isPublicView" :team-id="teamProfile.id" />', $profile);
+        $this->assertStringNotContainsString("import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'", $profile);
+        $this->assertStringNotContainsString('<TeamDailyHomeWidget', $profile);
+        $this->assertStringContainsString("import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'", $teamsIndex);
+        $this->assertStringContainsString('<TeamDailyHomeWidget :team-id="team.id" />', $teamsIndex);
         $this->assertStringContainsString('/daily-life', $widget);
         $this->assertStringContainsString('AbortController', $widget);
         $this->assertStringNotContainsString('setInterval', $widget);

@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Team-Alltag (`TeamDailyHomeWidget`): Vom Team-Profil in „Vereine & Teams“ verschoben
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`, `tests/Feature/TeamDailyLifeApiTest.php`, `tests/Unit/TeamLifecycleWorkspaceContractTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `C:\Users\pcc\Documents\Codex\airmius-tools\php84\php.exe -d memory_limit=1024M vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/TeamDailyLifeApiTest.php tests/Unit/TeamLifecycleWorkspaceContractTest.php` (Windows lokal, PHP 8.4.27): **bestanden** (`7 tests, 308 assertions`).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1281 modules transformed`, `✓ built in 19.36s`).
+- Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeHeroScrollytelling.vue`): Kino-Scrollytelling-Hero
 
 - Geändert: `resources/js/Components/Guest/WelcomeHeroScrollytelling.vue`, `resources/js/Pages/Welcome.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
