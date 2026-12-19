@@ -925,10 +925,19 @@ class TeamController extends Controller
         abort_unless($team->users()->where('users.id', $user->id)->exists(), 404);
 
         $data = $request->validate([
-            'role' => ['required', Rule::in(Team::ROLES)],
+            'role' => ['required_without:roles', 'nullable', Rule::in(Team::ROLES)],
+            'roles' => ['sometimes', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in(Team::ROLES)],
         ]);
 
-        app(TeamRoleOfferService::class)->change($team, $request->user(), $user, $data['role']);
+        $requestedRoles = isset($data['roles'])
+            ? TeamRoles::normalize($data['role'] ?? null, $data['roles'])
+            : null;
+        $primaryRole = $requestedRoles !== null
+            ? TeamRoles::primary($requestedRoles)
+            : $data['role'];
+
+        app(TeamRoleOfferService::class)->change($team, $request->user(), $user, $primaryRole, $requestedRoles);
 
         return new TeamResource($team->fresh()->load(['club.users', 'users', 'joinRequests.user'])->loadCount(['users', 'events']));
     }

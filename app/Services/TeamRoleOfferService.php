@@ -38,7 +38,19 @@ class TeamRoleOfferService
                 fn (string $r) => $r !== TeamRoles::PLAYER
             ));
             if ($newlyAddedElevated !== [] && $primaryRole !== TeamRoles::PLAYER) {
-                $existing = (clone $pending)->where('proposer_id', $actor->id)->where('role', $primaryRole)->where('previous_role', $previous)->where('expires_at', '>', now())->first();
+                $existing = (clone $pending)
+                    ->where('proposer_id', $actor->id)
+                    ->where('role', $primaryRole)
+                    ->where('previous_role', $previous)
+                    ->where('expires_at', '>', now())
+                    ->get()
+                    ->first(function (TeamRoleOffer $candidate) use ($roles, $targetRoles) {
+                        if ($roles === null) {
+                            return $candidate->roles === null;
+                        }
+
+                        return TeamRoles::normalize($candidate->role, $candidate->roles) === $targetRoles;
+                    });
                 if ($existing) {
                     return $existing;
                 }
@@ -57,8 +69,13 @@ class TeamRoleOfferService
                 return null;
             }
             $offer = TeamRoleOffer::create([
-                'team_id' => $team->id, 'recipient_id' => $recipient->id, 'proposer_id' => $actor->id,
-                'previous_role' => $previous, 'role' => $primaryRole, 'membership_created_at' => $member->pivot->created_at,
+                'team_id' => $team->id,
+                'recipient_id' => $recipient->id,
+                'proposer_id' => $actor->id,
+                'previous_role' => $previous,
+                'role' => $primaryRole,
+                'roles' => $roles !== null ? $targetRoles : null,
+                'membership_created_at' => $member->pivot->created_at,
                 'expires_at' => now()->addDays(14),
             ]);
             DB::afterCommit(fn () => $this->notify($team, $recipient, 'offered', $previous, $primaryRole, $offer));
@@ -95,11 +112,16 @@ class TeamRoleOfferService
                     && $member->pivot->role === $offer->previous_role
                     && $member->pivot->created_at?->equalTo($offer->membership_created_at)
                     && $offer->proposer && Gate::forUser($offer->proposer)->allows('updateMemberRole', $team), 409, __('team_role_offers.stale'));
-                $keepPlayer = in_array($offer->role, [TeamRoles::CAPTAIN, TeamRoles::TREASURER], true)
-                    && in_array(TeamRoles::PLAYER, TeamRoles::memberRoles($member->pivot), true);
-                $acceptedRoles = TeamRoles::normalize($offer->role, $keepPlayer ? [TeamRoles::PLAYER] : []);
+                if (is_array($offer->roles) && $offer->roles !== []) {
+                    $acceptedRoles = TeamRoles::normalize($offer->role, $offer->roles);
+                } else {
+                    $keepPlayer = in_array($offer->role, [TeamRoles::CAPTAIN, TeamRoles::TREASURER], true)
+                        && in_array(TeamRoles::PLAYER, TeamRoles::memberRoles($member->pivot), true);
+                    $acceptedRoles = TeamRoles::normalize($offer->role, $keepPlayer ? [TeamRoles::PLAYER] : []);
+                }
+                $acceptedPrimary = TeamRoles::primary($acceptedRoles);
                 $team->users()->updateExistingPivot($actor->id, [
-                    'role' => $offer->role,
+                    'role' => $acceptedPrimary,
                     'roles' => json_encode($acceptedRoles),
                 ]);
             }
@@ -134,9 +156,15 @@ class TeamRoleOfferService
             ->with('recipient:id,name')->get()
             ->groupBy('team_id')
             ->map(fn ($offers) => $offers->map(fn (TeamRoleOffer $offer) => [
-                'id' => $offer->id, 'recipient_id' => $offer->recipient_id, 'recipient_name' => $offer->recipient?->name,
-                'role' => $offer->role, 'previous_role' => $offer->previous_role, 'expires_at' => $offer->expires_at->toJSON(),
-                'can_respond' => $offer->recipient_id === $viewer->id, 'can_cancel' => in_array($offer->team_id, $managed, true),
+                'id' => $offer->id,
+                'recipient_id' => $offer->recipient_id,
+                'recipient_name' => $offer->recipient?->name,
+                'role' => $offer->role,
+                'roles' => is_array($offer->roles) && $offer->roles !== [] ? $offer->roles : [$offer->role],
+                'previous_role' => $offer->previous_role,
+                'expires_at' => $offer->expires_at->toJSON(),
+                'can_respond' => $offer->recipient_id === $viewer->id,
+                'can_cancel' => in_array($offer->team_id, $managed, true),
             ])->all())->all();
     }
 
