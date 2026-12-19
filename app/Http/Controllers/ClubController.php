@@ -127,7 +127,7 @@ class ClubController extends Controller
         $canDeleteJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE);
         $jobs = $club->jobs()->latest()->get();
         if (! $canViewRecruiting && ! $canEditJobs && ! $canPublishJobs && ! $canDeleteJobs) {
-            $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+            $hasMembership = $user ? ClubActiveMembership::allows($club, $user, allowTeamMembership: false) : false;
             $jobs = $jobs->filter(fn (OrganizationJob $job) => $job->is_published
                 && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
                     || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values();
@@ -187,7 +187,7 @@ class ClubController extends Controller
         $canDeleteJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE);
         $jobs = $club->jobs()->latest()->get();
         if (! $canViewRecruiting && ! $canEditJobs && ! $canPublishJobs && ! $canDeleteJobs) {
-            $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+            $hasMembership = $user ? ClubActiveMembership::allows($club, $user, allowTeamMembership: false) : false;
             $jobs = $jobs->filter(fn (OrganizationJob $job) => $job->is_published
                 && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
                     || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values();
