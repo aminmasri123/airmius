@@ -350,7 +350,7 @@ const handleExploreRole = () => {
                         class="mt-8 sm:mt-10 flex flex-col items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-slate-400"
                         aria-hidden="true"
                     >
-                        <span>Scroll</span>
+                        <span>{{ t('guest.welcome.hero.scroll_cue') }}</span>
                         <span class="flex h-7 w-4 items-start justify-center rounded-full border border-white/25 p-1">
                             <span class="h-1.5 w-1 rounded-full bg-sky-400 animate-bounce"></span>
                         </span>

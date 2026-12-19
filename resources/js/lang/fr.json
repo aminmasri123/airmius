@@ -1920,6 +1920,7 @@
       },
       "hero": {
         "audience_label": "Pour les sportifs, entraîneurs et clubs",
+        "scroll_cue": "Défiler",
         "variant_a": {
           "badge": "En béta - commencez gratuitement",
           "title": "Le réseau social",

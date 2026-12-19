@@ -1920,6 +1920,7 @@
       },
       "hero": {
         "audience_label": "For athletes, coaches and clubs",
+        "scroll_cue": "Scroll",
         "variant_a": {
           "badge": "Now in beta - start for free",
           "title": "The social network",

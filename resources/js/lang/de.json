@@ -1919,6 +1919,7 @@
       },
       "hero": {
         "audience_label": "Für Sportler, Trainer und Vereine",
+        "scroll_cue": "Scrollen",
         "variant_a": {
           "badge": "Jetzt in der Beta - Kostenlos starten",
           "title": "Das soziale Netzwerk",
