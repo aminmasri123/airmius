@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ClubOnboardingService;
 use App\Services\PlanFeatureService;
 use App\Support\BillingOverview;
+use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
 use App\Support\ClubRoles;
 use App\Support\Roles;
@@ -125,6 +126,7 @@ class ClubCockpitController extends Controller
                     'upcoming_events' => 0,
                 ],
                 'upcoming_events' => [],
+                'recent_audit_logs' => [],
                 'actions' => [],
             ];
         }
@@ -239,6 +241,11 @@ class ClubCockpitController extends Controller
                 'start_time' => $event->start_time,
                 'location' => trim(collect([$event->location_name, $event->location_city])->filter()->implode(', ')),
             ])->values(),
+            'recent_audit_logs' => ClubAuditLog::forClub(
+                $club,
+                limit: 8,
+                includeFinance: ClubPermissions::allowsAnyScope($club, request()->user(), ClubPermissions::FINANCE_VIEW),
+            ),
             'actions' => $this->actions($club, $pendingMembershipRequests, $pendingTeamRequests, $openInvoices->count(), $sepaMissing, $upcomingCount),
         ];
     }

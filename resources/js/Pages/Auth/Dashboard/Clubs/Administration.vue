@@ -21,6 +21,8 @@ const props = defineProps({
     viewer: { type: Object, required: true },
     administrationMembers: { type: Array, default: () => [] },
     sports: { type: Array, default: () => [] },
+    canViewAuditLogs: { type: Boolean, default: false },
+    auditLogs: { type: Array, default: () => [] },
 })
 
 const { t, te, locale, messages } = useI18n()
@@ -32,6 +34,56 @@ const canManageWorkspace = computed(() => Boolean(props.viewer?.can_manage || pr
 const canManageAccess = computed(() => Boolean(props.viewer?.can_manage))
 const canViewYearPeriods = computed(() => Boolean(props.viewer?.is_member || props.viewer?.can_manage))
 const canViewMasterData = computed(() => Boolean(props.viewer?.can_manage || props.viewer?.can_view_metadata || props.viewer?.can_view_finance))
+const canViewAudit = computed(() => Boolean(props.canViewAuditLogs))
+
+const auditSearch = ref('')
+const auditCategory = ref('all')
+
+const auditCategoryFor = (type) => {
+    const value = String(type || '')
+    if (/^club\.(invoice|payment|donation|sepa|funding_program|procurement|finance|bank_transaction|contribution_rule|deletion\.financial)/.test(value)) {
+        return 'finance'
+    }
+    if (/^club\.(member|membership_|role_|permission_delegation|recruiting)/.test(value)) {
+        return 'members'
+    }
+    if (/^club\.(organization|governance|year_period|policy_document|custom_field|category|number_range|metadata_subject|legal_master_data|contact_master_data|master_data_change|branding|platform)/.test(value)) {
+        return 'organization'
+    }
+    if (/^club\.(event|team|competition|season_plan|sport_year|service_hour|inventory|learning)/.test(value)) {
+        return 'sport'
+    }
+    return 'other'
+}
+
+const filteredAuditLogs = computed(() => {
+    const q = auditSearch.value.trim().toLowerCase()
+    return (props.auditLogs || []).filter((entry) => {
+        if (auditCategory.value !== 'all' && auditCategoryFor(entry.type) !== auditCategory.value) {
+            return false
+        }
+        if (!q) return true
+        const haystack = [
+            entry.label,
+            entry.type,
+            entry.actor?.name,
+            entry.actor?.email,
+        ].filter(Boolean).join(' ').toLowerCase()
+        return haystack.includes(q)
+    })
+})
+
+const formatAuditDateTime = (value) => {
+    if (!value) return '—'
+    try {
+        return new Date(value).toLocaleString(locale.value || 'de-DE', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        })
+    } catch {
+        return value
+    }
+}
 
 const tabs = computed(() => [
     { key: 'structure', label: 'Struktur', icon: 'las la-sitemap' },
@@ -40,12 +92,13 @@ const tabs = computed(() => [
     { key: 'documents', label: 'Dokumente', icon: 'las la-file-contract' },
     canViewYearPeriods.value ? { key: 'year-periods', label: 'Vereinsjahre', icon: 'las la-calendar-alt' } : null,
     canViewMasterData.value ? { key: 'masterdata', label: 'Stammdaten & Metadaten', icon: 'las la-sliders-h' } : null,
+    canViewAudit.value ? { key: 'audit', label: 'Audit-Log', icon: 'las la-history' } : null,
 ].filter(Boolean))
 
 const resolveInitialTab = () => {
     if (typeof window === 'undefined') return 'structure'
     const requested = new URLSearchParams(window.location.search).get('tab')
-    return ['structure', 'governance', 'access', 'documents', 'year-periods', 'masterdata'].includes(requested) ? requested : 'structure'
+    return ['structure', 'governance', 'access', 'documents', 'year-periods', 'masterdata', 'audit'].includes(requested) ? requested : 'structure'
 }
 
 const activeTab = ref(resolveInitialTab())
@@ -770,15 +823,85 @@ onMounted(() => {
                             <i class="las la-hashtag" aria-hidden="true"></i>
                             <span>{{ tAuto('Nummernkreise & Regeln') }}</span>
                         </Link>
-                        <Link
-                            v-if="canManageAccess"
-                            :href="`${route('auth.club-memberships.index', { club_id: clubProfile.id })}&tab=audit`"
+                        <button
+                            v-if="canViewAudit"
+                            type="button"
                             class="inline-flex items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg"
+                            @click="selectTab('audit')"
                         >
                             <i class="las la-history" aria-hidden="true"></i>
                             <span>{{ tAuto('Audit-Protokoll öffnen') }}</span>
-                        </Link>
+                        </button>
                     </div>
+                </div>
+            </section>
+
+            <!-- TAB 7: AUDIT-LOG -->
+            <section v-if="activeTab === 'audit' && canViewAudit" class="space-y-5">
+                <div class="surface-card p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 class="text-lg font-semibold text-primary">{{ tAuto('Audit-Protokoll') }}</h2>
+                            <p class="mt-1 text-sm text-secondary">
+                                {{ filteredAuditLogs.length }} {{ tAuto('Vereinsaktion(en) in den letzten 7 Tagen') }}
+                            </p>
+                        </div>
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <input
+                                v-model="auditSearch"
+                                type="search"
+                                :placeholder="tAuto('Aktion oder Akteur suchen...')"
+                                :aria-label="tAuto('Audit-Log durchsuchen')"
+                                class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:w-60"
+                            />
+                            <select
+                                v-model="auditCategory"
+                                :aria-label="tAuto('Kategorie filtern')"
+                                class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                            >
+                                <option value="all">{{ tAuto('Alle Bereiche') }}</option>
+                                <option value="members">{{ tAuto('Mitglieder & Rollen') }}</option>
+                                <option value="organization">{{ tAuto('Organisation & Stammdaten') }}</option>
+                                <option value="sport">{{ tAuto('Sport, Teams & Events') }}</option>
+                                <option v-if="viewer.can_view_finance" value="finance">{{ tAuto('Finanzen & Beiträge') }}</option>
+                                <option value="other">{{ tAuto('Sonstige') }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div v-if="filteredAuditLogs.length" class="mt-4 overflow-x-auto">
+                        <table class="min-w-full divide-y divide-border text-sm">
+                            <thead>
+                                <tr class="text-start text-xs font-semibold uppercase tracking-wide text-secondary">
+                                    <th class="px-3 py-2.5 text-start">{{ tAuto('Zeitpunkt') }}</th>
+                                    <th class="px-3 py-2.5 text-start">{{ tAuto('Aktion') }}</th>
+                                    <th class="px-3 py-2.5 text-start">{{ tAuto('Ausgeführt von') }}</th>
+                                    <th class="px-3 py-2.5 text-start">{{ tAuto('Typ') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-border">
+                                <tr v-for="entry in filteredAuditLogs" :key="entry.id" class="hover:bg-inputBg/50">
+                                    <td class="whitespace-nowrap px-3 py-2.5 text-xs text-secondary">
+                                        {{ formatAuditDateTime(entry.created_at) }}
+                                    </td>
+                                    <td class="px-3 py-2.5 font-medium text-primary">
+                                        {{ entry.label }}
+                                    </td>
+                                    <td class="px-3 py-2.5 text-secondary">
+                                        <span v-if="entry.actor?.name">{{ entry.actor.name }}</span>
+                                        <span v-else>{{ tAuto('System') }}</span>
+                                    </td>
+                                    <td class="px-3 py-2.5 font-mono text-xs text-secondary">
+                                        {{ entry.type }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p v-else class="py-8 text-center text-sm text-secondary">
+                        {{ tAuto('Keine passenden Audit-Einträge vorhanden.') }}
+                    </p>
                 </div>
             </section>
         </div>

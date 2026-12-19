@@ -1,5 +1,13 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Vereins-Audit-Log in Vereinsverwaltung und Vereins-Cockpit integriert
+
+- **Vereinsverwaltung & Vereins-Cockpit (`ClubController.php`, `ClubCockpitController.php`, `Clubs/Administration.vue`, `ClubCockpit/Index.vue`, `ClubAuditLogPlacementTest.php`, `public/build/*`):** Das Vereins-Audit-Protokoll (`ClubAuditLog`) ist jetzt als eigener Tab **„Audit-Log“** (`?tab=audit`) direkt in der Vereinsverwaltung verfügbar — inklusive Suche nach Aktion/Akteur, Bereichsfilter (Mitglieder & Rollen, Organisation & Stammdaten, Sport/Teams/Events, Finanzen & Beiträge, Sonstige) sowie serverseitiger Rechteprüfung (`canViewAuditLogs`, Finanz-Logs nur bei Finanzrecht). Im **Vereins-Cockpit** erscheint zusätzlich eine kompakte Übersicht **„Letzte Vereinsaktivitäten“** (bis zu 8 Einträge) mit Direktlink zum vollständigen Audit-Log in der Vereinsverwaltung.
+
+## 19.12.2026 · Bugfix: Leere Seite auf `/club-memberships` behoben
+
+- **Mitgliederverwaltung (`ClubMemberships/Index.vue`, `clubMembershipsInitOrder.test.mjs`, `public/build/*`):** Ein `watch([selectedClub, showAddMemberModal], ...)`-Aufruf in `<script setup>` stand vor der Deklaration von `const selectedClub = computed(...)` und löste beim Laden von `/club-memberships` einen `ReferenceError` (Temporal Dead Zone) aus, wodurch kein Inhalt gerendert wurde. Der Watcher wurde hinter die Deklaration von `selectedClub` verschoben und durch einen Frontend-Regressionstest abgesichert.
+
 ## 19.12.2026 · T22-09: Oberfläche für Stammdaten-Änderungsanträge (Web & Flutter)
 
 - **Vereinsstammdaten & Vieraugenprinzip (`ClubMasterDataChangeRequestsPanel.vue`, `clubMasterDataChangeRequestLocalization.json`, `Clubs/Profile.vue`, `Clubs/Administration.vue`, `airmius_api_client.dart`, `club_master_data_change_requests_card.dart`, `club_profile_editor_screen.dart`):** Berechtigte Vereinsverantwortliche können sensible Stammdaten-Änderungsanträge (Register-, Steuer- und SEPA-Felder) jetzt direkt über die Oberfläche im Vereinsprofil (`?tab=management`), in der Vereinsverwaltung (Tab *Stammdaten & Metadaten*) sowie im Flutter-Vereinseditor stellen, einsehen und nach dem Vieraugenprinzip mit optionaler Prüfnotiz genehmigen oder ablehnen. Eigene offene Anträge zeigen einen Vieraugen-Hinweis statt Selbstfreigabe; nach Genehmigung werden die Vereinsdaten automatisch neu geladen.

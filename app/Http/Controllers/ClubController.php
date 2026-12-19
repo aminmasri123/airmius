@@ -140,8 +140,14 @@ class ClubController extends Controller
         abort_unless($hasAccess, 403);
 
         $canManageAccess = (bool) ($viewer['can_manage'] ?? false);
+        $canViewFinance = (bool) ($viewer['can_view_finance'] ?? false);
+        $canViewAuditLogs = $canManageAccess || $canViewFinance;
         $payload['administrationMembers'] = $canManageAccess
             ? $this->administrationMembersPayload($club)
+            : [];
+        $payload['canViewAuditLogs'] = $canViewAuditLogs;
+        $payload['auditLogs'] = $canViewAuditLogs
+            ? ClubAuditLog::forClub($club, includeFinance: $canViewFinance)
             : [];
 
         $payload['sports'] = Sport::query()

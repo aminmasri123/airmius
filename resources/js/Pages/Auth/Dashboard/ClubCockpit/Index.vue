@@ -1164,6 +1164,44 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
+            <section v-if="activeCockpitView === 'overview' && selectedClub" class="surface-card p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Audit-Log') }}</p>
+                        <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Letzte Vereinsaktivitäten') }}</h2>
+                    </div>
+                    <Link
+                        :href="`${route('auth.clubs.administration', selectedClub.id)}?tab=audit`"
+                        class="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-readable-accent hover:underline"
+                    >
+                        <span>{{ t('Alle Logs in der Vereinsverwaltung öffnen') }}</span>
+                        <i class="las la-arrow-right" aria-hidden="true"></i>
+                    </Link>
+                </div>
+
+                <div v-if="(selectedClub.recent_audit_logs || []).length" class="mt-4 divide-y divide-border rounded-lg border border-border bg-inputBg/30">
+                    <div
+                        v-for="entry in selectedClub.recent_audit_logs"
+                        :key="entry.id"
+                        class="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-primary">{{ entry.label }}</p>
+                            <p class="text-xs text-secondary">
+                                {{ entry.actor?.name || t('System') }}
+                            </p>
+                        </div>
+                        <span class="whitespace-nowrap text-xs text-secondary">
+                            {{ formatDateTime(entry.created_at) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div v-else class="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-secondary">
+                    {{ t('Noch keine aktuellen Vereinsaktivitäten in den letzten 7 Tagen.') }}
+                </div>
+            </section>
+
             <section v-if="onboarding && (activeCockpitView === 'setup' || (activeCockpitView === 'overview' && openSetupSteps.length))" class="surface-card overflow-hidden">
                 <div class="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div class="min-w-0">

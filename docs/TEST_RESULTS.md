@@ -1,5 +1,19 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Vereins-Audit-Log in Vereinsverwaltung und Vereins-Cockpit
+
+- Geändert / neu: `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/ClubCockpitController.php`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `tests/Feature/ClubAuditLogPlacementTest.php`, `public/build/*`.
+- `php -l app/Http/Controllers/ClubController.php`, `php -l app/Http/Controllers/ClubCockpitController.php`, `php -l tests/Feature/ClubAuditLogPlacementTest.php`: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 16.00s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubAuditLogPlacementTest.php` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · Bugfix: Leere Seite auf `/club-memberships` (TDZ-Fehler `selectedClub`)
+
+- Geändert / neu: `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `tests/Frontend/clubMembershipsInitOrder.test.mjs`, `public/build/*`.
+- `node --test tests/Frontend/clubMembershipsInitOrder.test.mjs tests/Frontend/clubMembershipProspectsRender.test.mjs tests/Frontend/clubMembershipChangeRender.test.mjs` (Windows, Node): **bestanden** (4/4 Tests, 0 Fehler) – prüft u. a., dass `selectedClub` vor allen `watch([..., selectedClub, ...])`-Aufrufen deklariert wird.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (Frontend-Bundle in `public/build/` neu gebaut).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubMembershipAccessTest.php` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar; Änderung betrifft ausschließlich `<script setup>` in `Index.vue`). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · T22-09: Stammdaten-Änderungsanträge (Web-UI & Flutter-App)
 
 - Geändert / neu: `resources/js/Components/Clubs/ClubMasterDataChangeRequestsPanel.vue`, `resources/js/i18n/clubMasterDataChangeRequestLocalization.json`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/widgets/club_master_data_change_requests_card.dart`, `mobile/airmius_mobile/lib/screens/club_profile_editor_screen.dart`, `tests/Frontend/clubMasterDataChangeRequestsPanel.test.mjs`, `public/build/*`.

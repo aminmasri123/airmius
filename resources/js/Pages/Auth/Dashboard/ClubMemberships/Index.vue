@@ -220,11 +220,6 @@ const loadMemberMetadataConfig = async (club) => {
         memberMetadataCanEdit.value = false
     }
 }
-watch([selectedClub, showAddMemberModal], ([club, open]) => {
-    if (open && club) {
-        loadMemberMetadataConfig(club)
-    }
-}, { immediate: true })
 const emailMemberForm = ref({
     send_invitation: true,
     invitation_expires_at: '',
@@ -374,6 +369,11 @@ const createMembershipDocumentRow = () => ({
 })
 
 const selectedClub = computed(() => props.clubs.find((club) => club.id === selectedClubId.value) || null)
+watch([selectedClub, showAddMemberModal], ([club, open]) => {
+    if (open && club) {
+        loadMemberMetadataConfig(club)
+    }
+}, { immediate: true })
 const pageError = computed(() => {
     const errors = page.props.errors || {}
     // The duplicate review already associates this error with its input.
