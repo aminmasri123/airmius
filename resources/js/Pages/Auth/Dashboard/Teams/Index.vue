@@ -2,6 +2,7 @@
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
 import TeamMemberRolesEditor from '@/Components/Teams/TeamMemberRolesEditor.vue'
 import TeamCashBoxPanel from '@/Components/Teams/TeamCashBoxPanel.vue'
+import TeamDailyHomeWidget from '@/Components/Teams/TeamDailyHomeWidget.vue'
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import ClubMetadataSubjectEditor from "@/Components/Clubs/ClubMetadataSubjectEditor.vue"
@@ -198,18 +199,6 @@ const {
     decrementInvitationLimit,
     openDeleteModal,
     closeDeleteModal,
-    closeJobModal,
-    deleteJob,
-    editJob,
-    editingJobId,
-    isSubmittingJob,
-    jobFormFor,
-    jobModalNotice,
-    openJobModal,
-    resetJobForm,
-    selectedJobClub,
-    showJobModal,
-    submitJob,
     confirmDelete,
     createClub,
     applyFilters,
@@ -297,19 +286,67 @@ watch(() => visibleClubs.value[0]?.id, id => {
     }
 }, { immediate: true })
 
+const readTeamTabUrlParams = () => {
+    const search = typeof window !== 'undefined'
+        ? window.location.search
+        : (page.url.includes('?') ? `?${page.url.split('?')[1]}` : '')
+    const params = new URLSearchParams(search)
+    return {
+        teamId: params.get('team_id'),
+        tab: params.get('tab'),
+    }
+}
+
+const syncTeamTabUrl = (teamId, tab) => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (teamId && tab && tab !== 'roster') {
+        url.searchParams.set('team_id', String(teamId))
+        url.searchParams.set('tab', tab)
+    } else if (url.searchParams.get('team_id') === String(teamId)) {
+        url.searchParams.delete('team_id')
+        url.searchParams.delete('tab')
+    }
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+}
+
 const activeTeamTabs = ref({})
 const teamTabFor = (team) => activeTeamTabs.value[team.id] || 'roster'
 const selectTeamTab = (team, tab) => {
     activeTeamTabs.value[team.id] = tab
+    syncTeamTabUrl(team.id, tab)
     if (tab === 'competition' && !teamInsights.value[team.id]) loadTeamInsights(team)
 }
 const teamTabItems = (team) => [
     { key: 'roster', label: tl('tabs.roster'), count: (team.users?.length || 0) + (team.external_members?.length || 0) },
     { key: 'invitations', label: tl('tabs.invitations'), count: team.pending_join_requests?.length || 0 },
+    ...(team.viewer_is_member || team.can_manage ? [{ key: 'daily_life', label: tl('tabs.daily_life') }] : []),
     ...(team.viewer_is_member || team.can_manage ? [{ key: 'appointments', label: tl('tabs.appointments') }] : []),
     ...(team.viewer_is_member || team.can_manage ? [{ key: 'cashbox', label: tl('tabs.cashbox') }] : []),
     ...(team.can_view_competition_insights ? [{ key: 'competition', label: tl('tabs.competition'), count: teamInsights.value[team.id]?.events?.upcoming ?? null }] : []),
 ]
+
+const restoreTeamTabFromUrl = () => {
+    const { teamId, tab } = readTeamTabUrlParams()
+    if (!teamId || !tab) return
+    for (const club of visibleClubs.value) {
+        const team = (club.teams || []).find((item) => String(item.id) === String(teamId))
+        if (!team) continue
+        openClubId.value = club.id
+        const allowedTabs = teamTabItems(team).map((item) => item.key)
+        if (allowedTabs.includes(tab)) {
+            activeTeamTabs.value[team.id] = tab
+            if (tab === 'competition' && !teamInsights.value[team.id]) {
+                loadTeamInsights(team)
+            }
+        }
+        break
+    }
+}
+
+watch(visibleClubs, () => {
+    restoreTeamTabFromUrl()
+}, { immediate: true })
 const formatTeamPercent = (value) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(Number(value || 0))
 const formatTeamDate = (value) => value
     ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -1561,6 +1598,14 @@ onMounted(() => {
                     </section>
 
                     <section
+                        v-if="teamTabFor(team) === 'daily_life' && (team.viewer_is_member || team.can_manage)"
+                        role="tabpanel"
+                        :aria-label="tl('tabs.daily_life')"
+                    >
+                        <TeamDailyHomeWidget :team-id="team.id" />
+                    </section>
+
+                    <section
                         v-if="teamTabFor(team) === 'appointments'"
                         class="space-y-3"
                         role="tabpanel"
@@ -1815,239 +1860,6 @@ onMounted(() => {
                             <i class="las la-id-badge text-xl" aria-hidden="true"></i>
                         </template>
                     </AppEmptyState>
-                </div>
-            </div>
-
-            <!-- JOBS -->
-            <div
-                v-if="openClubId === club.id"
-                class="rounded-xl border border-border bg-bg p-4"
-            >
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Engagement') }}</p>
-                        <h2 class="mt-1 text-lg font-semibold text-primary">
-                            {{ tAuto('Jobs & Ehrenamt') }}
-                        </h2>
-
-                        <p class="text-xs text-secondary">
-                            {{ tAuto('Veröffentliche bezahlte Stellen, Ehrenamtsrollen und konkrete Aufgaben direkt auf der Jobs-Seite.') }}
-                        </p>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="rounded-full bg-muted px-3 py-1 text-xs text-secondary">
-                            {{ club.jobs?.length || 0 }} {{ tAuto('Einträge') }}
-                        </span>
-                        <Link
-                            v-if="club.can_view_recruiting ?? club.can_manage_jobs"
-                            :href="route('auth.recruiting-pipeline.index')"
-                            class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted"
-                        >
-                            {{ t('recruiting_pipeline.page_title') }}
-                        </Link>
-                        <button
-                            v-if="club.can_edit_jobs"
-                            type="button"
-                            class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary"
-                            @click="openJobModal(club)"
-                        >
-                            {{ tAuto('Eintrag hinzufügen') }}
-                        </button>
-                    </div>
-                </div>
-
-                <form
-                    v-if="false"
-                    class="grid gap-3 rounded-lg border border-border bg-card p-4 md:grid-cols-2"
-                    @submit.prevent="submitJob(club)"
-                >
-                    <input
-                        v-model="jobFormFor(club).title"
-                        required
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        :placeholder="tAuto('Titel, z.B. Jugendtrainer U15')"
-                    >
-
-                    <select
-                        v-model="jobFormFor(club).type"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                    >
-                        <option value="volunteer">{{ tAuto('Ehrenamt') }}</option>
-                        <option value="professional">{{ tAuto('Beruf / bezahlte Stelle') }}</option>
-                    </select>
-
-                    <input
-                        v-model="jobFormFor(club).location"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        :placeholder="tAuto('Ort / Remote')"
-                    >
-
-                    <input
-                        v-model="jobFormFor(club).workload"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        :placeholder="tAuto('Umfang, z.B. 6 Std./Woche')"
-                    >
-
-                    <input
-                        v-model="jobFormFor(club).employment_type"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        :placeholder="tAuto('Art, z.B. Teilzeit, Minijob, Ehrenamt')"
-                    >
-
-                    <input
-                        v-model="jobFormFor(club).contact_email"
-                        type="email"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        :placeholder="tAuto('Kontakt E-Mail')"
-                    >
-
-                    <input
-                        v-model="jobFormFor(club).application_url"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary md:col-span-2"
-                        :placeholder="tAuto('Externer Bewerbungslink optional')"
-                    >
-
-                    <textarea
-                        v-model="jobFormFor(club).description"
-                        required
-                        rows="4"
-                        class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary md:col-span-2"
-                        :placeholder="tAuto('Beschreibung, Aufgaben, Voraussetzungen')"
-                    ></textarea>
-
-                    <label class="flex items-center gap-2 text-sm text-primary">
-                        <input
-                            v-model="jobFormFor(club).is_published"
-                            type="checkbox"
-                            class="rounded border-border bg-inputBg"
-                        >
-                        {{ tAuto('Auf Webseite veröffentlichen') }}
-                    </label>
-
-                    <div class="flex gap-2 md:justify-end">
-                        <button
-                            v-if="editingJobId"
-                            type="button"
-                            class="rounded-lg border border-border px-4 py-2 text-sm text-primary"
-                            @click="resetJobForm(club)"
-                        >
-                            {{ tAuto('Abbrechen') }}
-                        </button>
-
-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
-                            {{ editingJobId ? tAuto('Aktualisieren') : tAuto('Stelle erstellen') }}
-                        </button>
-                    </div>
-                </form>
-
-                <div class="mt-4 grid gap-3 lg:grid-cols-2">
-                    <article
-                        v-for="job in club.jobs"
-                        :key="job.id"
-                        class="relative isolate min-w-0 rounded-lg border border-border bg-card p-4 [overflow-wrap:anywhere] [&_button]:relative [&_button]:z-10"
-                        :class="job.is_published && 'transition hover:border-air-blue hover:shadow-sm focus-within:ring-2 focus-within:ring-air-blue'"
-                    >
-                        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div class="min-w-0">
-                                <span
-                                    class="rounded-full px-2 py-1 text-xs"
-                                    :class="job.type === 'volunteer'
-                                        ? 'bg-air-green/15 text-readable-emerald'
-                                        : 'bg-air-blue/15 text-readable-accent'"
-                                >
-                                    {{ job.type === 'volunteer' ? tAuto('Ehrenamt') : tAuto('Beruf') }}
-                                </span>
-
-                                <h3 class="mt-3 font-semibold text-primary">
-                                    <Link
-                                        v-if="job.is_published"
-                                        :href="route('guest.jobs', { job_id: job.id })"
-                                        class="text-readable-accent underline underline-offset-4 after:absolute after:inset-0"
-                                    >
-                                        {{ job.title }} <span aria-hidden="true">→</span>
-                                    </Link>
-                                    <template v-else>{{ job.title }}</template>
-                                </h3>
-
-                                <p class="mt-1 break-words text-xs text-secondary">
-                                    {{ job.location || tAuto('Ort offen') }} · {{ job.workload || tAuto('Umfang offen') }} · {{ job.employment_type || tAuto('Art offen') }}
-                                </p>
-                            </div>
-
-                            <span
-                                class="rounded-full px-2 py-1 text-xs"
-                                :class="job.is_published ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'"
-                            >
-                                {{ job.is_published ? tAuto('Online') : tAuto('Entwurf') }}
-                                <span v-if="job.audience === 'members'"> · {{ t('recruiting.audience.members') }}</span>
-                            </span>
-                        </div>
-
-                        <p class="mt-3 line-clamp-3 text-sm text-secondary">
-                            {{ job.description }}
-                        </p>
-
-                        <div
-                            v-if="job.contact_email || job.application_url"
-                            class="mt-3 flex flex-wrap gap-2 text-xs"
-                        >
-                            <a
-                                v-if="job.contact_email"
-                                :href="`mailto:${job.contact_email}`"
-                                class="relative z-10 rounded-full border border-border px-3 py-1 text-secondary hover:bg-muted hover:text-primary"
-                            >
-                                {{ tAuto('Kontakt') }}: {{ job.contact_email }}
-                            </a>
-                            <a
-                                v-if="job.application_url"
-                                :href="job.application_url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="relative z-10 rounded-full border border-air-blue/30 px-3 py-1 text-readable-accent hover:bg-air-blue/10"
-                            >
-                                {{ tAuto('Bewerbungslink prüfen') }}
-                            </a>
-                        </div>
-
-                        <div v-if="club.can_edit_jobs || club.can_delete_jobs" class="mt-4 grid grid-cols-2 gap-2 sm:flex">
-                            <button
-                                v-if="club.can_edit_jobs"
-                                type="button"
-                                class="rounded border border-border px-3 py-2 text-sm text-primary hover:bg-muted"
-                                @click="editJob(club, job)"
-                            >
-                                {{ tAuto('Bearbeiten') }}
-                            </button>
-
-                            <button
-                                v-if="club.can_delete_jobs"
-                                type="button"
-                                class="rounded bg-error px-3 py-2 text-sm text-white"
-                                @click="deleteJob(job)"
-                            >
-                                {{ tAuto('Löschen') }}
-                            </button>
-                        </div>
-                    </article>
-
-                    <div
-                        v-if="!club.jobs?.length"
-                        class="rounded-lg border border-dashed border-border bg-card p-5 text-sm text-secondary lg:col-span-2"
-                    >
-                        <p class="font-semibold text-primary">{{ tAuto('Noch keine Stellen veröffentlicht.') }}</p>
-                        <p class="mt-1">
-                            {{ tAuto('Lege den ersten Eintrag an, damit interessierte Menschen passende Jobs oder Ehrenamtsrollen finden.') }}
-                        </p>
-                        <button
-                            v-if="club.can_edit_jobs"
-                            type="button"
-                            class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary"
-                            @click="openJobModal(club)"
-                        >
-                            {{ tAuto('Ersten Eintrag erstellen') }}
-                        </button>
-                    </div>
                 </div>
             </div>
         </div>
@@ -2529,214 +2341,6 @@ onMounted(() => {
                 {{ tAuto('Erstellen') }}
             </button>
         </div>
-    </Modal>
-
-    <Modal :show="showJobModal" max-width="xl" @close="closeJobModal">
-        <form
-            v-if="selectedJobClub"
-            class="space-y-5"
-            @submit.prevent="submitJob(selectedJobClub)"
-            aria-labelledby="job-modal-title"
-        >
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-secondary">
-                    {{ selectedJobClub.name }}
-                </p>
-                <h2 id="job-modal-title" class="mt-1 text-lg font-bold text-primary">
-                    {{ editingJobId ? tAuto('Eintrag bearbeiten') : tAuto('Jobs- oder Ehrenamtsangebot erstellen') }}
-                </h2>
-                <p class="mt-2 text-sm text-secondary">
-                    {{ tAuto('Beschreibe die Aufgabe klar genug, damit Interessierte sofort verstehen, ob sie passt und wie sie Kontakt aufnehmen können.') }}
-                </p>
-            </div>
-
-            <div
-                v-if="jobModalNotice"
-                class="rounded-lg border px-4 py-3 text-sm"
-                role="alert"
-                :class="jobModalNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-readable-emerald'
-                    : 'border-error/30 bg-error/10 text-readable-red'"
-            >
-                {{ jobModalNotice.message }}
-            </div>
-
-            <section class="space-y-3">
-                <h3 class="text-sm font-semibold text-primary">{{ tAuto('Was wird gesucht?') }}</h3>
-
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label class="block sm:col-span-2">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Titel') }} *</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).title"
-                            required
-                            autocomplete="off"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            :placeholder="tAuto('z.B. Jugendtrainer U15')"
-                        >
-                        <span v-if="errors.title" class="mt-1 block text-xs text-readable-red">{{ errors.title }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Kategorie') }}</span>
-                        <select
-                            v-model="jobFormFor(selectedJobClub).type"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                        >
-                            <option value="volunteer">{{ tAuto('Ehrenamt') }}</option>
-                            <option value="professional">{{ tAuto('Beruf / bezahlte Stelle') }}</option>
-                        </select>
-                        <span v-if="errors.type" class="mt-1 block text-xs text-readable-red">{{ errors.type }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Art') }}</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).employment_type"
-                            autocomplete="off"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            :placeholder="tAuto('Teilzeit, Minijob, Ehrenamt')"
-                        >
-                        <span v-if="errors.employment_type" class="mt-1 block text-xs text-readable-red">{{ errors.employment_type }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ t('recruiting.criteria.sport') }}</span>
-                        <select v-model="jobFormFor(selectedJobClub).sport_id" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
-                            <option value="">{{ t('recruiting.criteria.no_sport') }}</option>
-                            <option v-for="sport in sports" :key="sport.id" :value="sport.id">{{ sportLabel(sport.slug || sport.name) }}</option>
-                        </select>
-                        <span v-if="errors.sport_id" class="mt-1 block text-xs text-readable-red">{{ errors.sport_id }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ t('recruiting.criteria.minimum_experience') }}</span>
-                        <select v-model="jobFormFor(selectedJobClub).minimum_experience_level" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
-                            <option value="">{{ t('recruiting.criteria.no_minimum') }}</option>
-                            <option v-for="level in ['beginner', 'intermediate', 'advanced', 'expert', 'elite']" :key="level" :value="level">{{ t(`recruiting.experience.${level}`) }}</option>
-                        </select>
-                        <span v-if="errors.minimum_experience_level" class="mt-1 block text-xs text-readable-red">{{ errors.minimum_experience_level }}</span>
-                    </label>
-                </div>
-            </section>
-
-            <section class="space-y-3">
-                <h3 class="text-sm font-semibold text-primary">{{ tAuto('Rahmen') }}</h3>
-
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Adresse / Ort') }}</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).location"
-                            autocomplete="address-line1"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            :placeholder="tAuto('Sportanlage, Adresse, Stadt oder Remote')"
-                        >
-                        <span v-if="errors.location" class="mt-1 block text-xs text-readable-red">{{ errors.location }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Umfang') }}</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).workload"
-                            autocomplete="off"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            :placeholder="tAuto('z.B. 6 Std./Woche')"
-                        >
-                        <span v-if="errors.workload" class="mt-1 block text-xs text-readable-red">{{ errors.workload }}</span>
-                    </label>
-                </div>
-            </section>
-
-            <section class="space-y-3">
-                <h3 class="text-sm font-semibold text-primary">{{ tAuto('Beschreibung & Kontakt') }}</h3>
-
-                <label class="block">
-                    <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Beschreibung') }} *</span>
-                    <textarea
-                        v-model="jobFormFor(selectedJobClub).description"
-                        required
-                        rows="5"
-                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                        :placeholder="tAuto('Aufgaben, Voraussetzungen, Zeitraum und was die Person wissen sollte.')"
-                    ></textarea>
-                    <span v-if="errors.description" class="mt-1 block text-xs text-readable-red">{{ errors.description }}</span>
-                </label>
-
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Kontakt E-Mail') }}</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).contact_email"
-                            type="email"
-                            autocomplete="email"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            placeholder="kontakt@verein.de"
-                        >
-                        <span v-if="errors.contact_email" class="mt-1 block text-xs text-readable-red">{{ errors.contact_email }}</span>
-                    </label>
-
-                    <label class="block">
-                        <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Externer Bewerbungslink optional') }}</span>
-                        <input
-                            v-model="jobFormFor(selectedJobClub).application_url"
-                            type="url"
-                            inputmode="url"
-                            autocomplete="url"
-                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                            :placeholder="'https://formular.verein.de'"
-                        >
-                        <span v-if="errors.application_url" class="mt-1 block text-xs text-readable-red">{{ errors.application_url }}</span>
-                        <span class="mt-1 block text-xs text-secondary">
-                            {{ tAuto('Nur ausfüllen, wenn Interessierte zusätzlich auf ein externes Formular weitergeleitet werden sollen.') }}
-                        </span>
-                    </label>
-                </div>
-            </section>
-
-            <label class="block">
-                <span class="text-xs font-semibold uppercase text-secondary">{{ t('recruiting.audience.label') }}</span>
-                <select
-                    v-model="jobFormFor(selectedJobClub).audience"
-                    :disabled="jobFormFor(selectedJobClub).is_published && !selectedJobClub.can_publish_jobs"
-                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
-                >
-                    <option value="public">{{ t('recruiting.audience.public') }}</option>
-                    <option value="members">{{ t('recruiting.audience.members') }}</option>
-                </select>
-                <span v-if="errors.audience" class="mt-1 block text-xs text-readable-red">{{ errors.audience }}</span>
-            </label>
-
-            <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-primary">
-                <input
-                    v-model="jobFormFor(selectedJobClub).is_published"
-                    type="checkbox"
-                    :disabled="!selectedJobClub.can_publish_jobs"
-                    class="mt-1 rounded border-border bg-inputBg"
-                >
-                <span>
-                    <span class="block font-semibold">{{ tAuto('Auf Webseite veröffentlichen') }}</span>
-                    <span class="block text-xs text-secondary">{{ tAuto('Wenn deaktiviert, bleibt der Eintrag als Entwurf im Dashboard.') }}</span>
-                </span>
-            </label>
-
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
-                    type="button"
-                    class="rounded-lg border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted"
-                    @click="closeJobModal"
-                >
-                    {{ tAuto('Abbrechen') }}
-                </button>
-                <button
-                    class="rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60"
-                    :disabled="isSubmittingJob"
-                    :aria-busy="isSubmittingJob"
-                >
-                    {{ isSubmittingJob ? tAuto('Wird gespeichert…') : (editingJobId ? tAuto('Aktualisieren') : tAuto('Eintrag erstellen')) }}
-                </button>
-            </div>
-        </form>
     </Modal>
 
     <Modal :show="showDeleteModal" max-width="md" @close="closeDeleteModal">
