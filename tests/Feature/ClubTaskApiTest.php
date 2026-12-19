@@ -852,7 +852,7 @@ class ClubTaskApiTest extends TestCase
         foreach ([$trainer, $player, $outsider] as $member) {
             $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
         }
-        $team = Team::create(['club_id' => $club->id, 'name' => 'U19', 'sport' => 'Fußball']);
+        $team = Team::factory()->create(['club_id' => $club->id, 'name' => 'U19']);
         $team->users()->attach([$trainer->id, $player->id]);
 
         $url = '/api/v1/clubs/'.$club->id.'/tasks';
