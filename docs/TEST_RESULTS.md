@@ -1,5 +1,20 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Vereinsverwaltung (Rollen & Zugriffe): Profilbilder, zugewiesene Rollen & aktive Vertretungen
+
+- Geändert / neu: `app/Http/Controllers/ClubController.php`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `tests/Feature/ClubAdministrationMembersPayloadTest.php`, `public/build/*`.
+- `php -l app/Http/Controllers/ClubController.php` und `php -l tests/Feature/ClubAdministrationMembersPayloadTest.php`: **bestanden** (keine Syntaxfehler).
+- `$env:PHP_INI_SCAN_DIR = "."; php artisan test tests/Feature/ClubAdministrationMembersPayloadTest.php` (Windows, PHP 8.4, SQLite `:memory:` via `php-test.ini`): **bestanden** (2/2 Tests, 37 Assertions, 11.64s) – prüft `profile_photo_url`/`profile_photo_thumb`, aktive benutzerdefinierte Rollen (`assigned_roles`), aktive Vertretungen (`active_delegations_count`), leeres Payload für reguläre Mitglieder sowie `403` für Vereinsfremde.
+- `npm.cmd run build`: **bestanden** (1.272 Module, `✓ built in 19.88s`).
+- `git diff --check`: **bestanden**. Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · Lokale PHP-Testumgebung geprüft
+
+- `vendor/autoload.php`, Laravel 12.64.0 und PHPUnit 11.5.56 sind bereits vorhanden; die Composer-CLI ist nicht installiert. Eine Composer-Installation war daher nicht erforderlich.
+- Umgebung: Windows, PHP 8.4.28. In der Standard-CLI fehlte ein PDO-Treiber und das Speicherlimit lag bei 128 MB. Für den zweiten Versuch wurde [php-test.ini](../php-test.ini) nur für den Testprozess über `PHP_INI_SCAN_DIR` eingebunden; es aktiviert PDO SQLite, SQLite3, OpenSSL, Fileinfo und 512 MB Speicher. Die PHPUnit-Konfiguration erzwingt `APP_ENV=testing`, SQLite `:memory:` sowie Array-Treiber für Cache, Mail und Sitzung.
+- `php artisan test`: Der erste Lauf brach nach zwei bestandenen Tests wegen des 128-MB-Speicherlimits ab. Der zweite Lauf führte Tests aus, meldete auch fehlgeschlagene Fälle und brach anschließend mit erschöpftem 512-MB-Speicher in `FinfoMimeTypeDetector.php` ab (Exit-Code 255). Dadurch gibt es keinen vollständigen Testbericht; die Suite ist nicht als bestanden bestätigt.
+- Die temporäre Umgebungsvariable galt nur für den Testprozess; die globale `php.ini` blieb unverändert. Während des Prüfzeitraums änderte sich der Repository-Stand; der unvollständige Lauf ist daher nicht als Ergebnis für den aktuellen Stand zu werten. Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 18.12.2026 · 10 Verbesserungen für Verein, Mitglied und Finanzen (UX, UI & Cybersecurity)
 
 - Neu/Geändert: `app/Services/ClubFinanceSecurityService.php`, `app/Services/MemberVisibilityPreviewService.php`, `app/Http/Middleware/FinanceNoStore.php`, `app/Services/ClubInvoiceSearchService.php`, `app/Services/ClubMemberHubService.php`, `app/Services/ClubReceiptExtractionService.php`, `app/Services/ClubOnboardingPreviewService.php`, `app/Support/ClubRolePresets.php`, `app/Services/ClubSepaDryRunService.php`, `app/Http/Controllers/Api/V1/ClubEnhancementsController.php`, `routes/api.php`, `resources/js/utils/financePrivacy.js`, `resources/js/Components/Club/AccessibleFinanceCardList.vue`, `tests/Feature/ClubMemberFinanceEnhancementsTest.php`, `tests/Frontend/financePrivacy.test.mjs`, `public/build/*`.

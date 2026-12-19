@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Club;
+use App\Models\ClubPermissionDelegation;
+use App\Models\ClubRoleAssignment;
 use App\Models\Sponsor;
 use App\Models\Sport;
 use App\Models\User;
@@ -22,6 +24,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -138,19 +141,7 @@ class ClubController extends Controller
 
         $canManageAccess = (bool) ($viewer['can_manage'] ?? false);
         $payload['administrationMembers'] = $canManageAccess
-            ? $club->users()
-                ->select('users.id', 'users.name', 'users.email')
-                ->orderBy('users.name')
-                ->get()
-                ->map(fn ($member) => [
-                    'id' => $member->id,
-                    'name' => $member->name,
-                    'email' => $member->email,
-                    'club_role' => $member->pivot->role ?? 'member',
-                    'is_owner' => (int) $club->owner_id === (int) $member->id,
-                ])
-                ->values()
-                ->all()
+            ? $this->administrationMembersPayload($club)
             : [];
 
         $payload['sports'] = Sport::query()
@@ -163,6 +154,62 @@ class ClubController extends Controller
             'Auth/Dashboard/Clubs/Administration',
             $payload,
         );
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function administrationMembersPayload(Club $club): array
+    {
+        $roleAssignmentsByUser = Schema::hasTable('club_role_assignments') && Schema::hasTable('club_role_definitions')
+            ? ClubRoleAssignment::query()
+                ->where('club_id', $club->id)
+                ->with('roleDefinition')
+                ->orderBy('id')
+                ->get()
+                ->filter(fn (ClubRoleAssignment $assignment) => $assignment->roleDefinition !== null && $assignment->roleDefinition->is_active)
+                ->groupBy('user_id')
+            : collect();
+
+        $activeDelegationsByUser = Schema::hasTable('club_permission_delegations')
+            ? ClubPermissionDelegation::query()
+                ->where('club_id', $club->id)
+                ->active()
+                ->select('grantee_user_id', DB::raw('COUNT(*) as aggregate'))
+                ->groupBy('grantee_user_id')
+                ->pluck('aggregate', 'grantee_user_id')
+            : collect();
+
+        return $club->users()
+            ->select('users.id', 'users.name', 'users.email', 'users.profile_photo_path')
+            ->orderBy('users.name')
+            ->get()
+            ->map(function (User $member) use ($club, $roleAssignmentsByUser, $activeDelegationsByUser) {
+                $assignedRoles = ($roleAssignmentsByUser->get($member->id) ?? collect())
+                    ->map(fn (ClubRoleAssignment $assignment) => [
+                        'id' => (int) $assignment->club_role_definition_id,
+                        'name' => (string) $assignment->roleDefinition->name,
+                        'scope_type' => (string) ($assignment->scope_type ?? 'club'),
+                        'scope_id' => $assignment->scope_id ? (int) $assignment->scope_id : null,
+                    ])
+                    ->unique(fn (array $role) => $role['id'].':'.$role['scope_type'].':'.($role['scope_id'] ?? 'club'))
+                    ->values()
+                    ->all();
+
+                return [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'email' => $member->email,
+                    'profile_photo_url' => $member->profile_photo_url,
+                    'profile_photo_thumb' => $member->profile_photo_thumb,
+                    'club_role' => $member->pivot->role ?? 'member',
+                    'is_owner' => (int) $club->owner_id === (int) $member->id,
+                    'assigned_roles' => $assignedRoles,
+                    'active_delegations_count' => (int) ($activeDelegationsByUser->get($member->id) ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     public function update(Request $request, Club $club)

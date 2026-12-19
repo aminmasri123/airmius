@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Vereinsverwaltung (Rollen & Zugriffe): Profilbilder, zugewiesene Rollen & aktive Vertretungen direkt sichtbar
+
+- **Vereinsverwaltung (`ClubController.php`, `Clubs/Administration.vue`, `ClubAdministrationMembersPayloadTest.php`):** Im Tab **„Rollen & Zugriffe“** (`Rollen, Delegation & Übergabe`) werden jetzt pro Mitglied das Profilbild (`profile_photo_thumb`/`profile_photo_url` mit Initialen-Fallback), die übersetzte Basisrolle (z. B. *Inhaber*, *Mitglied*, *Trainer*), die zugewiesenen aktiven benutzerdefinierten Vereinsrollen (bis zu 3 Badges + `+N`-Überlauf mit Tooltip) sowie aktive befristete Vertretungen direkt in der Liste angezeigt. Die Mitgliedersuche filtert nun auch nach Basis- und zugewiesenen Rollennamen, und beim Schließen des Rollen-Modals wird die Liste automatisch aktualisiert.
+
 ## 18.12.2026 · 10 Verbesserungen für Verein, Mitglied und Finanzen (UX, UI & Cybersecurity)
 
 - **Sicherheit & Finanzen (`ClubFinanceSecurityService.php`, `FinanceNoStore.php`, `financePrivacy.js`):** Vier-Augen-Schwellenwert (Standard 500 €) und 15-Minuten-Step-Up-Passwortbestätigung für sensible Finanz-/SEPA-Aktionen, strikte `Cache-Control: no-store`- und `Vary`-Header (`Cookie, Authorization, X-Club-Id`) sowie Frontend-Helfer für IBAN-Maskierung, Inaktivitäts-Timer und Session-Bereinigung.

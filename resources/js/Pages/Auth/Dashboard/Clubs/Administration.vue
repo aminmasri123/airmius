@@ -11,7 +11,7 @@ import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSe
 import ClubYearPeriodsSection from '@/Components/Clubs/ClubYearPeriodsSection.vue'
 import organizationTranslations from '@/i18n/clubOrganizationLocalization.json'
 import { confirmDialog } from '@/services/dialogService'
-import { Link } from '@inertiajs/vue3'
+import { Link, router } from '@inertiajs/vue3'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -273,6 +273,48 @@ const saveTeamAssignment = async (team) => {
 const memberSearch = ref('')
 const accessManagerOpen = ref(false)
 const selectedMemberForAccess = ref(null)
+const failedAvatarIds = ref(new Set())
+
+const markAvatarFailed = (memberId) => {
+    const next = new Set(failedAvatarIds.value)
+    next.add(memberId)
+    failedAvatarIds.value = next
+}
+
+const memberAvatarUrl = (member) => {
+    if (!member || failedAvatarIds.value.has(member.id)) return ''
+    return member.profile_photo_thumb || member.profile_photo_url || ''
+}
+
+const memberInitials = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+    if (!parts.length) return '?'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase()
+}
+
+const baseRoleLabels = {
+    owner: 'Inhaber',
+    admin: 'Administrator',
+    board: 'Vorstand',
+    finance: 'Finanzen',
+    treasurer: 'Kassenwart',
+    trainer: 'Trainer',
+    coach: 'Trainer',
+    manager: 'Verwaltung',
+    staff: 'Mitarbeiter',
+    member: 'Mitglied',
+}
+
+const baseRoleLabel = (member) => {
+    if (member?.is_owner) return tAuto('Inhaber')
+    const raw = String(member?.club_role || 'member').trim().toLowerCase()
+    return tAuto(baseRoleLabels[raw] || member?.club_role || 'Mitglied')
+}
+
+const assignedRolesFor = (member) => Array.isArray(member?.assigned_roles) ? member.assigned_roles : []
+const visibleAssignedRoles = (member) => assignedRolesFor(member).slice(0, 3)
+const hiddenAssignedRoles = (member) => assignedRolesFor(member).slice(3)
 
 const filteredMembers = computed(() => {
     const query = memberSearch.value.trim().toLowerCase()
@@ -281,6 +323,8 @@ const filteredMembers = computed(() => {
         String(member.name || '').toLowerCase().includes(query)
         || String(member.email || '').toLowerCase().includes(query)
         || String(member.club_role || '').toLowerCase().includes(query)
+        || baseRoleLabel(member).toLowerCase().includes(query)
+        || assignedRolesFor(member).some((role) => String(role.name || '').toLowerCase().includes(query))
     ))
 })
 
@@ -291,6 +335,7 @@ const openAccessManager = (member) => {
 
 const closeAccessManager = () => {
     accessManagerOpen.value = false
+    router.reload({ only: ['administrationMembers'], preserveScroll: true, preserveState: true })
 }
 
 onMounted(() => {
@@ -603,23 +648,60 @@ onMounted(() => {
                         :key="member.id"
                         class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <p class="font-semibold text-primary">{{ member.name }}</p>
-                                <span
-                                    v-if="member.is_owner"
-                                    class="rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-semibold text-link"
-                                >
-                                    {{ tAuto('Inhaber') }}
-                                </span>
-                                <span
-                                    v-else
-                                    class="rounded-full bg-inputBg px-2 py-0.5 text-[11px] font-medium text-secondary"
-                                >
-                                    {{ member.club_role }}
-                                </span>
+                        <div class="flex min-w-0 items-start gap-3">
+                            <img
+                                v-if="memberAvatarUrl(member)"
+                                :src="memberAvatarUrl(member)"
+                                :alt="member.name"
+                                class="h-10 w-10 shrink-0 rounded-full border border-border bg-inputBg object-cover"
+                                loading="lazy"
+                                @error="markAvatarFailed(member.id)"
+                            />
+                            <div
+                                v-else
+                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-inputBg text-xs font-semibold text-primary"
+                                aria-hidden="true"
+                            >
+                                {{ memberInitials(member.name) }}
                             </div>
-                            <p v-if="member.email" class="mt-0.5 text-xs text-secondary">{{ member.email }}</p>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <p class="font-semibold text-primary">{{ member.name }}</p>
+                                    <span
+                                        v-if="member.is_owner"
+                                        class="rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-semibold text-link"
+                                    >
+                                        {{ baseRoleLabel(member) }}
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="rounded-full bg-inputBg px-2 py-0.5 text-[11px] font-medium text-secondary"
+                                    >
+                                        {{ baseRoleLabel(member) }}
+                                    </span>
+                                    <span
+                                        v-for="role in visibleAssignedRoles(member)"
+                                        :key="`${role.id}-${role.scope_type}-${role.scope_id || 'club'}`"
+                                        class="rounded-full border border-buttonPrimary/30 bg-buttonPrimary/10 px-2 py-0.5 text-[11px] font-medium text-link"
+                                    >
+                                        {{ role.name }}
+                                    </span>
+                                    <span
+                                        v-if="hiddenAssignedRoles(member).length"
+                                        :title="hiddenAssignedRoles(member).map((r) => r.name).join(', ')"
+                                        class="rounded-full border border-border bg-inputBg px-2 py-0.5 text-[11px] font-medium text-secondary"
+                                    >
+                                        +{{ hiddenAssignedRoles(member).length }}
+                                    </span>
+                                    <span
+                                        v-if="member.active_delegations_count > 0"
+                                        class="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-readable-amber"
+                                    >
+                                        {{ member.active_delegations_count === 1 ? tAuto('1 Vertretung') : `${member.active_delegations_count} ${tAuto('Vertretungen')}` }}
+                                    </span>
+                                </div>
+                                <p v-if="member.email" class="mt-0.5 truncate text-xs text-secondary">{{ member.email }}</p>
+                            </div>
                         </div>
                         <button
                             type="button"
