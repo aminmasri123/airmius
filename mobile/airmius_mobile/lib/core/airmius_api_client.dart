@@ -2354,10 +2354,21 @@ class AirmiusApiClient {
         : '/api/v1/teams/$teamId/attendance-stats?days=$days',
   );
 
-  Future<AirmiusJson> teamPenalties(int teamId, {int? eventId}) => _json(
+  Future<AirmiusJson> teamPenalties(
+    int teamId, {
+    int? eventId,
+    String? status,
+    String? category,
+    int? page,
+  }) => _json(
     'GET',
     '/api/v1/teams/$teamId/penalties',
-    query: {if (eventId != null) 'event_id': '$eventId'},
+    query: {
+      if (eventId != null) 'event_id': '$eventId',
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (page != null && page > 1) 'page': '$page',
+    },
   );
 
   Future<AirmiusJson> createTeamPenaltyRule(int teamId, AirmiusJson payload) {
@@ -2406,8 +2417,18 @@ class AirmiusApiClient {
     body: payload,
   );
 
-  Future<AirmiusJson> cancelTeamPenaltyFee(int teamId, int feeId) {
-    return _json('POST', '/api/v1/teams/$teamId/penalty-fees/$feeId/cancel');
+  Future<AirmiusJson> cancelTeamPenaltyFee(
+    int teamId,
+    int feeId, {
+    String? cancelReason,
+  }) {
+    return _json(
+      'POST',
+      '/api/v1/teams/$teamId/penalty-fees/$feeId/cancel',
+      body: cancelReason != null && cancelReason.trim().isNotEmpty
+          ? {'cancel_reason': cancelReason.trim()}
+          : null,
+    );
   }
 
   Future<AirmiusJson> createClubMembershipRequest(

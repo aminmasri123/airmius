@@ -1,5 +1,22 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teamkasse & Strafen: Bugfixes, Ausgaben/Kassenstand, Filter/Pagination, Sammelbuchung, Benachrichtigungen & Flutter-Parität
+
+- **Datenbank & Models (`database/migrations/2026_12_19_000001_add_cancel_reason_to_team_fees_table.php`, `app/Models/TeamFee.php`):** Neues Feld `team_fees.cancel_reason` für optionale Stornogründe.
+- **Backend (`app/Http/Controllers/Api/V1/TeamPenaltyController.php`):**
+  - Filter (`status`, `category`, `user_id`, `search`) und Pagination (`page`, `per_page`) statt hartem `limit(100)`.
+  - Teamkassen-Ausgaben (`category: 'expense'`), Einzahlungen (`category: 'deposit'`) sowie `expense_amount` und `cashbox_balance` (Kassenstand) in `summary`; Ausgaben buchen bei Vereins-Teams automatisch einen `ClubFinanceEntry`.
+  - Sammelbuchung über `user_ids` (abwärtskompatibel zu `user_id`), Währungskonsistenz (`EUR`), `ClubAuditLog` für Regel-CRUD, Buchungsanlage und Stornierung sowie optionaler `cancel_reason`.
+  - In-App-/Push-Benachrichtigungen (`AppNotification::send`, Typ `team.penalty_assigned`) an betroffene Mitglieder und aktive Erziehungsberechtigte (`GuardianChildRelationship`), sowie Guardian-Leserechte für Strafen zugeordneter Kinder.
+- **Web (`resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`):**
+  - 4-Spalten-Übersicht inkl. Kassenstand & Ausgaben, Filterleiste (Status, Art, Mitglied, Suche) und Pagination.
+  - Buchungsformular mit Art (`Strafe`, `Einzahlung`, `Ausgabe`) und optionaler Sammelbuchung (Multi-Select Mitglieder).
+  - Inaktive Regeln einblendbar & reaktivierbar, Sachstrafen-Badge statt `0,00 €`, Stornogrund-Abfrage/Anzeige und vollständige i18n-Anbindung zuvor hartcodierter Texte.
+- **Flutter (`mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/screens/team_detail_screen.dart`):**
+  - Bugfix für gescopte Kassenwarte (`canManage = payload['can_manage'] == true` statt Verknüpfung mit `widget.canManageTeam`).
+  - Regel-Dialog erweitert um `threshold_minutes`, `max_amount` und `unit_label`; Buchungsdialog erweitert um Art (`penalty`/`deposit`/`expense`), Regelauswahl, Minuten und Sachstrafen; Kassenstand in Metriken ergänzt.
+- **Tests (`tests/Feature/MobileTeamPenaltyApiTest.php`):** Feature-Test für Sammelbuchung, Ausgaben/Kassenstand, Filter/Pagination, Stornogrund, Währungskonsistenz (`USD` -> `422`) und Guardian-Sicht ergänzt.
+
 ## 19.12.2026 · Teamalltag: Bugfix (`$viewerRole`), Aufgaben-Zähler, Sportarten-Logik & Interaktivität im Widget
 
 - **Backend (`app/Services/TeamDailyLifeService.php`):**

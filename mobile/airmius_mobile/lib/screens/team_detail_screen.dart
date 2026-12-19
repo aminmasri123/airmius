@@ -954,6 +954,9 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
   Future<void> _addRule() async {
     final titleController = TextEditingController();
     final amountController = TextEditingController();
+    final thresholdController = TextEditingController();
+    final maxAmountController = TextEditingController();
+    final unitLabelController = TextEditingController();
     final descriptionController = TextEditingController();
     var trigger = 'late';
     var calculation = 'fixed';
@@ -1018,17 +1021,54 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
                   onChanged: (value) =>
                       setDialogState(() => calculation = value ?? calculation),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                if (calculation != 'item') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: t('teamDetail.penaltyAmount'),
+                      hintText: '5,00',
+                    ),
                   ),
-                  decoration: InputDecoration(
-                    labelText: t('teamDetail.penaltyAmount'),
-                    hintText: '5,00',
+                ],
+                if (calculation == 'threshold_fixed') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: thresholdController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Minuten-Grenze',
+                      hintText: '10',
+                    ),
                   ),
-                ),
+                ],
+                if (calculation == 'per_minute' ||
+                    calculation == 'threshold_fixed') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: maxAmountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Max. Betrag (optional)',
+                      hintText: '20,00',
+                    ),
+                  ),
+                ],
+                if (calculation == 'item') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: unitLabelController,
+                    decoration: const InputDecoration(
+                      labelText: 'Sachstrafe / Einheit',
+                      hintText: 'Kiste, Kuchen, Teamdienst',
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 TextField(
                   controller: descriptionController,
@@ -1060,6 +1100,12 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
                 final amount = double.tryParse(
                   amountController.text.trim().replaceAll(',', '.'),
                 );
+                final threshold = int.tryParse(
+                  thresholdController.text.trim(),
+                );
+                final maxAmount = double.tryParse(
+                  maxAmountController.text.trim().replaceAll(',', '.'),
+                );
                 if (title.isEmpty ||
                     (calculation != 'item' && amount == null)) {
                   setDialogState(
@@ -1071,8 +1117,13 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
                   'title': title,
                   'trigger': trigger,
                   'calculation_type': calculation,
-                  'amount': amount,
+                  'amount': calculation == 'item' ? 0 : amount,
                   'currency': 'EUR',
+                  if (calculation == 'threshold_fixed' && threshold != null)
+                    'threshold_minutes': threshold,
+                  if (maxAmount != null) 'max_amount': maxAmount,
+                  if (unitLabelController.text.trim().isNotEmpty)
+                    'unit_label': unitLabelController.text.trim(),
                   'description': descriptionController.text.trim().isEmpty
                       ? null
                       : descriptionController.text.trim(),
@@ -1087,6 +1138,9 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
     );
     titleController.dispose();
     amountController.dispose();
+    thresholdController.dispose();
+    maxAmountController.dispose();
+    unitLabelController.dispose();
     descriptionController.dispose();
     if (payload == null || !mounted) return;
     await _run(
@@ -1095,102 +1149,193 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
     );
   }
 
-  Future<void> _addFee() async {
+  Future<void> _addFee(List<Map<String, dynamic>> rules) async {
     if (widget.team.users.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(t('teamDetail.noMembers'))));
       return;
     }
+    final activeRules = rules
+        .where((r) => _teamPenaltyBool(r['is_active']))
+        .toList();
     final amountController = TextEditingController();
+    final minutesController = TextEditingController();
     final noteController = TextEditingController();
+    var category = 'penalty';
     var selectedUser = widget.team.users.first.id;
+    int? selectedRuleId;
     String? formError;
     final payload = await showDialog<AirmiusJson>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(t('teamDetail.addPenaltyFee')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<int>(
-                  initialValue: selectedUser,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: t('teamDetail.member'),
+        builder: (context, setDialogState) {
+          Map<String, dynamic>? selectedRule;
+          for (final r in activeRules) {
+            if (_teamPenaltyInt(r['id']) == selectedRuleId) {
+              selectedRule = r;
+              break;
+            }
+          }
+          final calcType = _teamPenaltyText(selectedRule?['calculation_type']);
+          final isItemRule = calcType == 'item';
+          final needsMinutes =
+              calcType == 'per_minute' || calcType == 'threshold_fixed';
+          return AlertDialog(
+            title: Text(t('teamDetail.addPenaltyFee')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Art'),
+                    items: const [
+                      DropdownMenuItem(value: 'penalty', child: Text('Strafe')),
+                      DropdownMenuItem(
+                        value: 'deposit',
+                        child: Text('Einzahlung'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'expense',
+                        child: Text('Ausgabe (Teamkasse)'),
+                      ),
+                    ],
+                    onChanged: (value) => setDialogState(() {
+                      category = value ?? 'penalty';
+                      if (category != 'penalty') selectedRuleId = null;
+                    }),
                   ),
-                  items: [
-                    for (final user in widget.team.users)
-                      DropdownMenuItem(value: user.id, child: Text(user.name)),
+                  if (category != 'expense') ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedUser,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: t('teamDetail.member'),
+                      ),
+                      items: [
+                        for (final user in widget.team.users)
+                          DropdownMenuItem(
+                            value: user.id,
+                            child: Text(user.name),
+                          ),
+                      ],
+                      onChanged: (value) => setDialogState(
+                        () => selectedUser = value ?? selectedUser,
+                      ),
+                    ),
                   ],
-                  onChanged: (value) => setDialogState(
-                    () => selectedUser = value ?? selectedUser,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: amountController,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: t('teamDetail.penaltyAmount'),
-                    hintText: '5,00',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: noteController,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: t('teamDetail.penaltyNote'),
-                  ),
-                ),
-                if (formError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    formError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  if (category == 'penalty' && activeRules.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<int?>(
+                      initialValue: selectedRuleId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: t('teamDetail.penaltyRules'),
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('Manueller Betrag'),
+                        ),
+                        for (final rule in activeRules)
+                          DropdownMenuItem<int?>(
+                            value: _teamPenaltyInt(rule['id']),
+                            child: Text(_teamPenaltyText(rule['title'])),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => selectedRuleId = value),
+                    ),
+                  ],
+                  if (category == 'penalty' && needsMinutes) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: minutesController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Minuten',
+                        hintText: '10',
+                      ),
+                    ),
+                  ],
+                  if (!isItemRule) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: t('teamDetail.penaltyAmount'),
+                        hintText: selectedRule != null
+                            ? 'Automatisch'
+                            : '5,00',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: t('teamDetail.penaltyNote'),
                     ),
                   ),
+                  if (formError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      formError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(t('common.cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final amount = double.tryParse(
-                  amountController.text.trim().replaceAll(',', '.'),
-                );
-                if (amount == null || amount <= 0) {
-                  setDialogState(
-                    () => formError = t('teamDetail.penaltyRequired'),
-                  );
-                  return;
-                }
-                Navigator.pop(dialogContext, <String, dynamic>{
-                  'user_id': selectedUser,
-                  'amount': amount,
-                  if (noteController.text.trim().isNotEmpty)
-                    'note': noteController.text.trim(),
-                });
-              },
-              child: Text(t('teamDetail.savePenaltyFee')),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(t('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final amountText = amountController.text.trim();
+                  final amount = amountText.isEmpty
+                      ? null
+                      : double.tryParse(amountText.replaceAll(',', '.'));
+                  final minutes = int.tryParse(minutesController.text.trim());
+                  if (!isItemRule &&
+                      selectedRule == null &&
+                      (amount == null || amount <= 0)) {
+                    setDialogState(
+                      () => formError = t('teamDetail.penaltyRequired'),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, <String, dynamic>{
+                    'category': category,
+                    if (category != 'expense') 'user_id': selectedUser,
+                    if (category == 'penalty' && selectedRuleId != null)
+                      'penalty_rule_id': selectedRuleId,
+                    if (amount != null) 'amount': amount,
+                    if (minutes != null) 'minutes': minutes,
+                    if (noteController.text.trim().isNotEmpty)
+                      'note': noteController.text.trim(),
+                  });
+                },
+                child: Text(t('teamDetail.savePenaltyFee')),
+              ),
+            ],
+          );
+        },
       ),
     );
     amountController.dispose();
+    minutesController.dispose();
     noteController.dispose();
     if (payload == null || !mounted) return;
     await _run(
@@ -1231,8 +1376,7 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
         final rules = _teamPenaltyList(payload['rules']);
         final fees = _teamPenaltyList(payload['fees']);
         final summary = _teamPenaltyMap(payload['summary']);
-        final canManage =
-            widget.canManageTeam && payload['can_manage'] != false;
+        final canManage = payload['can_manage'] == true;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1265,6 +1409,10 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
                     runSpacing: 8,
                     children: [
                       _PenaltyMetric(
+                        value: _teamPenaltyMoney(summary['cashbox_balance']),
+                        label: 'Kassenstand',
+                      ),
+                      _PenaltyMetric(
                         value: _teamPenaltyMoney(summary['open_amount']),
                         label: t('teamDetail.openPenalties'),
                       ),
@@ -1284,7 +1432,7 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
                           label: t('teamDetail.addPenaltyFee'),
                           icon: Icons.receipt_long_outlined,
                           secondary: true,
-                          onPressed: _busy ? null : _addFee,
+                          onPressed: _busy ? null : () => _addFee(rules),
                         ),
                     ],
                   ),

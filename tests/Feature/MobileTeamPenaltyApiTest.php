@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Club;
 use App\Models\ClubRoleAssignment;
 use App\Models\ClubRoleDefinition;
+use App\Models\GuardianChildRelationship;
 use App\Models\Team;
 use App\Models\TeamFee;
 use App\Models\TeamPenaltyRule;
@@ -190,6 +191,80 @@ class MobileTeamPenaltyApiTest extends TestCase
             'title' => 'Trotz Sperre',
             'amount' => 4,
         ])->assertForbidden();
+    }
+
+    public function test_bulk_fees_expenses_filters_cancel_reason_currency_and_guardian_visibility(): void
+    {
+        [$team, $coach, $player] = $this->teamWithMembers();
+        $playerTwo = User::factory()->create();
+        $guardian = User::factory()->create();
+        $team->users()->attach($playerTwo->id, ['role' => TeamRoles::PLAYER]);
+        $team->users()->attach($guardian->id, ['role' => TeamRoles::PLAYER]);
+
+        GuardianChildRelationship::query()->create([
+            'club_id' => $team->club_id,
+            'child_user_id' => $player->id,
+            'guardian_user_id' => $guardian->id,
+            'guardian_email' => $guardian->email,
+            'relationship_type' => 'guardian',
+            'status' => GuardianChildRelationship::STATUS_ACCEPTED,
+            'accepted_at' => now(),
+        ]);
+
+        Sanctum::actingAs($coach);
+
+        // USD rules are rejected for currency consistency
+        $this->postJson('/api/v1/teams/'.$team->id.'/penalty-rules', [
+            'title' => 'USD Regel',
+            'amount' => 5,
+            'currency' => 'USD',
+        ])->assertStatus(422);
+
+        // Bulk fee creation for two players
+        $bulkResponse = $this->postJson('/api/v1/teams/'.$team->id.'/penalty-fees', [
+            'user_ids' => [$player->id, $playerTwo->id],
+            'amount' => 10,
+            'note' => 'Zu spät beim Turnier',
+        ])->assertCreated()
+            ->assertJsonPath('created_count', 2);
+
+        $firstFeeId = (int) $bulkResponse->json('items.0.id');
+        $secondFeeId = (int) $bulkResponse->json('items.1.id');
+
+        // Pay first fee (10 EUR) and cancel second fee with reason
+        $this->postJson('/api/v1/teams/'.$team->id.'/penalty-fees/'.$firstFeeId.'/paid')
+            ->assertOk();
+        $this->postJson('/api/v1/teams/'.$team->id.'/penalty-fees/'.$secondFeeId.'/cancel', [
+            'cancel_reason' => 'Entschuldigt',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.cancel_reason', 'Entschuldigt');
+
+        // Record cashbox expense (4 EUR)
+        $this->postJson('/api/v1/teams/'.$team->id.'/penalty-fees', [
+            'category' => 'expense',
+            'amount' => 4,
+            'note' => 'Getränkekiste',
+        ])->assertCreated()
+            ->assertJsonPath('data.category', 'expense')
+            ->assertJsonPath('data.status', 'paid');
+
+        // Summary reflects cashbox balance (10 - 4 = 6) and filters/pagination work
+        $this->getJson('/api/v1/teams/'.$team->id.'/penalties?status=cancelled&per_page=1')
+            ->assertOk()
+            ->assertJsonPath('data.summary.paid_amount', 10)
+            ->assertJsonPath('data.summary.expense_amount', 4)
+            ->assertJsonPath('data.summary.cashbox_balance', 6)
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.fees.0.cancel_reason', 'Entschuldigt');
+
+        // Guardian can see linked child's penalty
+        Sanctum::actingAs($guardian);
+        $this->getJson('/api/v1/teams/'.$team->id.'/penalties')
+            ->assertOk()
+            ->assertJsonPath('data.can_manage', false)
+            ->assertJsonCount(1, 'data.fees')
+            ->assertJsonPath('data.fees.0.user_id', $player->id);
     }
 
     /** @return array{0: Team, 1: User, 2: User} */

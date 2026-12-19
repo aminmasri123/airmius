@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teamkasse & Strafen: Bugfixes, Ausgaben/Kassenstand, Filter/Pagination, Sammelbuchung, Benachrichtigungen & Flutter-Parität
+
+- Geändert / neu: `database/migrations/2026_12_19_000001_add_cancel_reason_to_team_fees_table.php`, `app/Models/TeamFee.php`, `app/Http/Controllers/Api/V1/TeamPenaltyController.php`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/screens/team_detail_screen.dart`, `tests/Feature/MobileTeamPenaltyApiTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l` auf `app/Http/Controllers/Api/V1/TeamPenaltyController.php`, `app/Models/TeamFee.php`, `database/migrations/2026_12_19_000001_add_cancel_reason_to_team_fees_table.php` und `tests/Feature/MobileTeamPenaltyApiTest.php`: **bestanden** (keine Syntaxfehler).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test --filter=MobileTeamPenaltyApiTest` und `vendor/bin/phpunit tests/Feature/MobileTeamPenaltyApiTest.php`: blockiert in dieser Windows-Sandbox (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - `flutter analyze`: blockiert (`flutter`-CLI im PATH dieser Umgebung nicht verfügbar).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Teamalltag: Bugfix (`$viewerRole`), Aufgaben-Zähler, Sportarten-Logik & Interaktivität im Widget
 
 - Geändert: `app/Services/TeamDailyLifeService.php`, `resources/js/Components/Teams/TeamDailyHomeWidget.vue`, `tests/Feature/TeamDailyLifeApiTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

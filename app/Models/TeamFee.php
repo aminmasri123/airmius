@@ -21,6 +21,7 @@ class TeamFee extends Model
         'currency',
         'status',
         'note',
+        'cancel_reason',
         'due_date',
         'paid_at',
     ];
