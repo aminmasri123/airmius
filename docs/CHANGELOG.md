@@ -1,5 +1,12 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teams-Seite: Teamkasse / Strafen als eigener Tab auf `/teams`
+
+- **Web (`resources/js/Components/Teams/TeamCashBoxPanel.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`):**
+  - Bestehende Teamkasse-/Strafen-Oberfläche (`#team-cash-box`) aus `Teams/Profile.vue` in die wiederverwendbare Vue-Komponente `TeamCashBoxPanel.vue` ausgelagert (inkl. RTL-logischer Abstände `ms-*` und sauberem Reload-Aufruf).
+  - `TeamCashBoxPanel.vue` in `Teams/Profile.vue` (weiterhin unter `#team-cash-box`) sowie als neuen Tab `cashbox` („Teamkasse / Strafen“) pro Team in `Teams/Index.vue` eingebunden (sichtbar für `team.viewer_is_member || team.can_manage`).
+  - Übersetzungen für `tabs.cashbox` in `resources/js/i18n/teamLifecycleLocalization.json` für `de`, `en`, `fr` und `ar` (RTL) ergänzt.
+
 ## 19.12.2026 · Teams-Seite: Mehrfachrollen pro Teammitglied (z. B. Spieler + Kassenwart + Kapitän)
 
 - **Backend (`database/migrations/2026_12_19_000001_add_roles_to_team_role_offers_table.php`, `app/Models/TeamRoleOffer.php`, `app/Services/TeamRoleOfferService.php`, `app/Http/Controllers/Api/V1/TeamController.php`):**

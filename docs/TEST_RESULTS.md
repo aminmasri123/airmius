@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teams-Seite: Teamkasse / Strafen als eigener Tab auf `/teams`
+
+- Geändert / neu: `resources/js/Components/Teams/TeamCashBoxPanel.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- Vue-SFC- & JSON-Validierung (`node` mit `@vue/compiler-sfc` + `JSON.parse` auf `TeamCashBoxPanel.vue`, `Teams/Profile.vue`, `Teams/Index.vue` und `teamLifecycleLocalization.json`, Windows lokal, Stand `main` `2ab2dc989` + lokale Änderungen): **bestanden** (alle 3 SFCs und JSON fehlerfrei kompiliert).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **fehlgeschlagen wegen bestehendem Fehler außerhalb dieses Auftrags** — `resources/js/Components/Teams/TeamMemberRolesEditor.vue` importiert `@/composables/useAutoI18n`, diese Datei existiert im Repository nicht (`ENOENT: no such file or directory, open 'C:\resources\js\composables\useAutoI18n'`).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/MobileTeamPenaltyApiTest.php tests/Unit/TeamLifecycleWorkspaceContractTest.php tests/Feature/TeamProfileVisibilityTest.php`: blockiert in dieser lokalen Windows-Umgebung (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Teams-Seite: Mehrfachrollen pro Teammitglied
 
 - Geändert / neu: `database/migrations/2026_12_19_000001_add_roles_to_team_role_offers_table.php`, `app/Models/TeamRoleOffer.php`, `app/Services/TeamRoleOfferService.php`, `app/Http/Controllers/Api/V1/TeamController.php`, `resources/js/Components/Teams/TeamMemberRolesEditor.vue`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`, `tests/Feature/TeamMemberRolesImprovementTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

@@ -1,6 +1,6 @@
 {
   "de": {
-    "tabs": { "roster": "Kader", "invitations": "Einladungen", "competition": "Wettbewerb", "appointments": "Alle Termine verwalten" },
+    "tabs": { "roster": "Kader", "invitations": "Einladungen", "competition": "Wettbewerb", "appointments": "Alle Termine verwalten", "cashbox": "Teamkasse / Strafen" },
     "tab_label": "Teambeteiligung für {name}",
     "appointments_description": "Eigene und für dich freigegebene Termine sowie Termine, an denen du teilnimmst.",
     "competition": {
@@ -19,7 +19,7 @@
     }
   },
   "en": {
-    "tabs": { "roster": "Roster", "invitations": "Invitations", "competition": "Competition", "appointments": "Manage all appointments" },
+    "tabs": { "roster": "Roster", "invitations": "Invitations", "competition": "Competition", "appointments": "Manage all appointments", "cashbox": "Team cash box / Penalties" },
     "tab_label": "Team participation for {name}",
     "appointments_description": "Your own and shared appointments, plus events you participate in.",
     "competition": {
@@ -38,7 +38,7 @@
     }
   },
   "fr": {
-    "tabs": { "roster": "Effectif", "invitations": "Invitations", "competition": "Compétition", "appointments": "Gérer tous les rendez-vous" },
+    "tabs": { "roster": "Effectif", "invitations": "Invitations", "competition": "Compétition", "appointments": "Gérer tous les rendez-vous", "cashbox": "Caisse d’équipe / Amendes" },
     "tab_label": "Participation de l’équipe {name}",
     "appointments_description": "Vos rendez-vous et ceux partagés avec vous, ainsi que les événements auxquels vous participez.",
     "competition": {
@@ -57,7 +57,7 @@
     }
   },
   "ar": {
-    "tabs": { "roster": "القائمة", "invitations": "الدعوات", "competition": "المنافسة", "appointments": "إدارة جميع المواعيد" },
+    "tabs": { "roster": "القائمة", "invitations": "الدعوات", "competition": "المنافسة", "appointments": "إدارة جميع المواعيد", "cashbox": "صندوق الفريق / الغرامات" },
     "tab_label": "مشاركة فريق {name}",
     "appointments_description": "مواعيدك والمواعيد التي تمت مشاركتها معك، بالإضافة إلى الفعاليات التي تشارك فيها.",
     "competition": {

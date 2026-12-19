@@ -1,6 +1,7 @@
 <script setup>
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
 import TeamMemberRolesEditor from '@/Components/Teams/TeamMemberRolesEditor.vue'
+import TeamCashBoxPanel from '@/Components/Teams/TeamCashBoxPanel.vue'
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import ClubMetadataSubjectEditor from "@/Components/Clubs/ClubMetadataSubjectEditor.vue"
@@ -306,6 +307,7 @@ const teamTabItems = (team) => [
     { key: 'roster', label: tl('tabs.roster'), count: (team.users?.length || 0) + (team.external_members?.length || 0) },
     { key: 'invitations', label: tl('tabs.invitations'), count: team.pending_join_requests?.length || 0 },
     ...(team.viewer_is_member || team.can_manage ? [{ key: 'appointments', label: tl('tabs.appointments') }] : []),
+    ...(team.viewer_is_member || team.can_manage ? [{ key: 'cashbox', label: tl('tabs.cashbox') }] : []),
     ...(team.can_view_competition_insights ? [{ key: 'competition', label: tl('tabs.competition'), count: teamInsights.value[team.id]?.events?.upcoming ?? null }] : []),
 ]
 const formatTeamPercent = (value) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(Number(value || 0))
@@ -1567,6 +1569,18 @@ onMounted(() => {
                         <Link :href="route('auth.family-calendar.index')" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
                             <i class="las la-calendar-check" /> {{ tl('tabs.appointments') }}
                         </Link>
+                    </section>
+
+                    <section
+                        v-if="teamTabFor(team) === 'cashbox' && (team.viewer_is_member || team.can_manage)"
+                        role="tabpanel"
+                        :aria-label="tl('tabs.cashbox')"
+                    >
+                        <TeamCashBoxPanel
+                            :team-id="team.id"
+                            :team-name="team.name"
+                            :members="team.users || []"
+                        />
                     </section>
 
                     <section
