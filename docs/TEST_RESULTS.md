@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Vereins- & Team-Aufgaben (To-dos): Rechte, Checklisten, Kommentare, Anhänge, Priorität & Cockpit-UX
+
+- Geändert: `routes/api.php`, `app/Http/Controllers/Api/V1/ClubTaskController.php`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskControls.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskDiscussion.vue`, `tests/Feature/ClubTaskApiTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `php -l` auf `app/Http/Controllers/Api/V1/ClubTaskController.php`, `routes/api.php` und `tests/Feature/ClubTaskApiTest.php`: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): gestartet/geprüft (Ergebnis im Abschlussbericht).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/ClubTaskApiTest.php` und `php vendor/bin/phpunit tests/Feature/ClubTaskApiTest.php`: blockiert in dieser Windows-Sandbox (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Teamkasse & Strafen: Bugfixes, Ausgaben/Kassenstand, Filter/Pagination, Sammelbuchung, Benachrichtigungen & Flutter-Parität
 
 - Geändert / neu: `database/migrations/2026_12_19_000001_add_cancel_reason_to_team_fees_table.php`, `app/Models/TeamFee.php`, `app/Http/Controllers/Api/V1/TeamPenaltyController.php`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/screens/team_detail_screen.dart`, `tests/Feature/MobileTeamPenaltyApiTest.php`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
@@ -2632,3 +2641,12 @@ Windows, Node.js, lokaler Arbeitsstand. `node --test tests/Frontend/navigationUx
 - **Syntax-Checks (`php -l`):** `ClubBankReconciliationRule.php`, `2026_12_18_000002_create_club_bank_reconciliation_rules_table.php`, `BankCsvMapper.php`, `ClubMembershipBankReconciliationService.php`, `ClubMembershipController.php`, `Api/V1/ClubController.php` → **OK (0 Fehler)**.
 - **Unit-Tests:** Alle 4 Tests in `ClubMembershipBankReconciliationServiceTest.php` bestanden.
 - **Übersprungen:** `php artisan test` (Feature-Tests), `npm run build`, `flutter test` (wie im vorherigen Lauf wegen lokaler PHP-`php.ini`-Konfiguration). Vor Deployment: `php artisan migrate` ausführen.
+
+## 19.12.2026 · Kalender, Events, Check-in, Planungsnavigation & ICS-Serien/Feed-Export
+
+- **Umgebung:** Windows, PHP 8.4.28, SQLite `:memory:` (`php -d memory_limit=512M -d extension=openssl -d extension=pdo_sqlite -d extension=sqlite3 -d extension=fileinfo vendor/bin/phpunit ...`)
+- **Ausgeführt & bestanden:**
+  - `tests/Feature/EventCalendarExportTest.php`, `tests/Feature/EventControlledCheckInTest.php`, `tests/Feature/EventAttendanceFinalizationTest.php`, `tests/Feature/EventParticipationLifecycleTest.php`, `tests/Feature/EventCreationPermissionTest.php` → **OK (24 Tests, 278 Assertions)**
+  - `tests/Feature/EventServiceTest.php`, `tests/Feature/EventIndexTest.php` → **OK (9 Tests, 116 Assertions)**
+- **Auffälligkeit außerhalb dieses Diffs:** `tests/Feature/ClubTaskApiTest.php` scheiterte in dieser Umgebung an bestehenden Fehlern im Task-Create-Pfad (`Undefined variable $task`) und im Test-Setup (`teams.sport_type NOT NULL`), nicht an der Kalenderfenster-Erweiterung in `metaPayload`.
+- **Nicht ausgeführt / weiterhin offen:** Isolierte MariaDB-Lasttests für parallele Schreibzugriffe (letzter Platz & gleichzeitiger Check-in/Absage), physische Gerätetests (QR-Kamera, Zeitzonenwechsel auf Reisen) und Screenreader-/Zoom-Prüfung (T46-02/03).

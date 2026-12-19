@@ -845,10 +845,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/tasks', [ClubTaskController::class, 'store'])->name('clubs.tasks.store');
         Route::put('/clubs/{club}/tasks/{task}', [ClubTaskController::class, 'update'])->name('clubs.tasks.update');
         Route::put('/clubs/{club}/tasks/{task}/progress', [ClubTaskController::class, 'updateProgress'])->name('clubs.tasks.progress.update');
+        Route::patch('/clubs/{club}/tasks/{task}/checklist/{index}', [ClubTaskController::class, 'toggleChecklistItem'])->whereNumber('index')->name('clubs.tasks.checklist.toggle');
         Route::post('/clubs/{club}/tasks/{task}/assignment/accept', [ClubTaskController::class, 'acceptAssignment'])->name('clubs.tasks.assignment.accept');
         Route::post('/clubs/{club}/tasks/{task}/assignment/decline', [ClubTaskController::class, 'declineAssignment'])->name('clubs.tasks.assignment.decline');
         Route::post('/clubs/{club}/tasks/{task}/leave', [ClubTaskController::class, 'leave'])->name('clubs.tasks.leave');
         Route::post('/clubs/{club}/tasks/{task}/comments', [ClubTaskController::class, 'comment'])->name('clubs.tasks.comments.store');
+        Route::put('/clubs/{club}/tasks/{task}/comments/{comment}', [ClubTaskController::class, 'updateComment'])->name('clubs.tasks.comments.update');
+        Route::delete('/clubs/{club}/tasks/{task}/comments/{comment}', [ClubTaskController::class, 'deleteComment'])->name('clubs.tasks.comments.destroy');
         Route::post('/clubs/{club}/tasks/{task}/attachments', [ClubTaskController::class, 'attach'])->name('clubs.tasks.attachments.store');
         Route::delete('/clubs/{club}/tasks/{task}/attachments/{file}', [ClubTaskController::class, 'detach'])->name('clubs.tasks.attachments.destroy');
         Route::delete('/clubs/{club}/tasks/{task}', [ClubTaskController::class, 'destroy'])->name('clubs.tasks.destroy');
@@ -1215,6 +1218,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/sport-matching/{sportMatching}/attendance', [SportMatchingController::class, 'updateAttendance'])->name('sport-matching.attendance.update');
         Route::post('/sport-matching/{sportMatching}/attendance/no-show', [SportMatchingController::class, 'reportNoShow'])->name('sport-matching.attendance.no-show');
         Route::post('/events', [EventController::class, 'store'])->name('events.store');
+        Route::get('/events/calendar.ics', [EventCompetitivenessController::class, 'exportCalendarFeed'])->name('events.calendar.feed');
         Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
         Route::get('/events/{event}/comments', [EventController::class, 'comments'])->name('events.comments.index');
         Route::post('/events/{event}/comments', [EventController::class, 'comment'])->middleware('throttle:content-comments')->name('events.comments.store');

@@ -841,4 +841,74 @@ class ClubTaskApiTest extends TestCase
         Sanctum::actingAs($second);
         $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
     }
+
+    public function test_team_member_can_create_team_task_assign_teammate_toggle_checklist_and_edit_comment(): void
+    {
+        $owner = User::factory()->create();
+        $trainer = User::factory()->create();
+        $player = User::factory()->create();
+        $outsider = User::factory()->create();
+        $club = Club::create(['owner_id' => $owner->id, 'name' => 'Team Task Club']);
+        foreach ([$trainer, $player, $outsider] as $member) {
+            $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        }
+        $team = Team::create(['club_id' => $club->id, 'name' => 'U19', 'sport' => 'Fußball']);
+        $team->users()->attach([$trainer->id, $player->id]);
+
+        $url = '/api/v1/clubs/'.$club->id.'/tasks';
+        Sanctum::actingAs($trainer);
+        // Team visibility requires team_id
+        $this->postJson($url, ['title' => 'Missing team', 'visibility' => 'team'])->assertUnprocessable();
+
+        $taskId = $this->postJson($url, [
+            'title' => 'Prepare cones',
+            'visibility' => 'team',
+            'team_id' => $team->id,
+            'assigned_to' => $player->id,
+            'checklist' => [['title' => 'Pack balls', 'done' => false]],
+        ])->assertCreated()
+            ->assertJsonPath('data.visibility', 'team')
+            ->assertJsonPath('data.team_id', $team->id)
+            ->json('data.id');
+
+        // Assigned player accepts and toggles checklist item without full edit rights
+        Sanctum::actingAs($player);
+        $this->postJson($url.'/'.$taskId.'/assignment/accept')->assertOk();
+        $this->patchJson($url.'/'.$taskId.'/checklist/0')
+            ->assertOk()
+            ->assertJsonPath('data.checklist.0.done', true);
+
+        // Player can create, edit and delete own comment
+        $commentId = $this->postJson($url.'/'.$taskId.'/comments', ['body' => 'On it'])
+            ->assertCreated()
+            ->assertJsonPath('data.can_edit', true)
+            ->json('data.id');
+        $this->putJson($url.'/'.$taskId.'/comments/'.$commentId, ['body' => 'Done packing'])
+            ->assertOk()
+            ->assertJsonPath('data.body', 'Done packing');
+        $this->deleteJson($url.'/'.$taskId.'/comments/'.$commentId)->assertNoContent();
+
+        // Club manager can edit and delete team task created by trainer
+        Sanctum::actingAs($owner);
+        $this->putJson($url.'/'.$taskId, ['title' => 'Prepare cones & bibs'])
+            ->assertOk()
+            ->assertJsonPath('data.can_update', true)
+            ->assertJsonPath('data.can_delete', true);
+        $this->deleteJson($url.'/'.$taskId)->assertNoContent();
+    }
+
+    public function test_tasks_can_be_sorted_by_priority(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::create(['owner_id' => $owner->id, 'name' => 'Priority Club']);
+        Sanctum::actingAs($owner);
+        $url = '/api/v1/clubs/'.$club->id.'/tasks';
+
+        $lowId = $this->postJson($url, ['title' => 'Low', 'priority' => 'low'])->assertCreated()->json('data.id');
+        $urgentId = $this->postJson($url, ['title' => 'Urgent', 'priority' => 'urgent'])->assertCreated()->json('data.id');
+        $highId = $this->postJson($url, ['title' => 'High', 'priority' => 'high'])->assertCreated()->json('data.id');
+
+        $ids = collect($this->getJson($url.'?sort=priority')->assertOk()->json('data'))->pluck('id')->all();
+        $this->assertSame([$urgentId, $highId, $lowId], $ids);
+    }
 }

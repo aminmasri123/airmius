@@ -1,5 +1,20 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Vereins- & Team-Aufgaben (To-dos): Rechte, Checklisten, Kommentare, Anhänge, Priorität & Cockpit-UX
+
+- **Backend (`app/Http/Controllers/Api/V1/ClubTaskController.php`, `routes/api.php`):**
+  - Vereins-Manager (`canManageClub`) dürfen nun auch fremde `club`- und `team`-Aufgaben bearbeiten und löschen (`personal`-Aufgaben bleiben privat geschützt).
+  - Team-Mitglieder dürfen `team`-Aufgaben für ihre eigenen Teams erstellen und Teamkollegen zuweisen; `visibility: 'team'` erfordert serverseitig eine gültige `team_id`.
+  - Neuer Endpunkt `PATCH /api/v1/clubs/{club}/tasks/{task}/checklist/{index}` (`toggleChecklistItem`) erlaubt zugewiesenen aktiven Teilnehmern das Abhaken von Checklistenpunkten ohne volle Bearbeitungsrechte (`can_toggle_checklist`).
+  - Neue Kommentar-Endpunkte `PUT/DELETE /api/v1/clubs/{club}/tasks/{task}/comments/{comment}` für Bearbeiten/Löschen eigener Kommentare sowie Admin-Moderation auf `club`/`team`-Aufgaben.
+  - Uploader dürfen eigene Dateianhänge selbst lösen (`can_detach`); neue Anhänge benachrichtigen Beteiligte (`notifyAttachmentRecipients`).
+  - Optionale Sortierung `?sort=due|priority|newest` in `index()` und `mine()`.
+- **Web (`resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `ClubTaskControls.vue`, `ClubTaskDiscussion.vue`):**
+  - Schnell-Anlage (Quick-Add) + einklappbares Formular, Tab-Zähler, Zurück/Weiter-Buttons, `start_at`-Feld, Zuweisung pro Checklistenpunkt und durchsuchbare Personen-Auswahl statt `<select multiple>`.
+  - Strukturierte Link-Eingabe statt `Titel | URL`-Textarea, Prioritäts-Farbcodierung + Sortier-Auswahl, `open`-Schnellstatus, `Verlassen`-Button (`can_leave`), Kommentar-Bearbeitung/-Löschung, Aktivitätsdetails (`from → to`) und korrigiertes `404`-Handling (sperrt nicht mehr das gesamte Aufgaben-Panel).
+  - System-Hinweise in „Nächste Aufgaben“ lassen sich per Ein-Klick-Button direkt als vorbefüllte Aufgabe übernehmen.
+- **Tests (`tests/Feature/ClubTaskApiTest.php`):** Feature-Tests für Team-Aufgaben, Checklisten-Toggle durch Zugewiesene, Kommentar-Bearbeitung/-Löschung, Manager-Rechte und Prioritäts-Sortierung ergänzt.
+
 ## 19.12.2026 · Teamkasse & Strafen: Bugfixes, Ausgaben/Kassenstand, Filter/Pagination, Sammelbuchung, Benachrichtigungen & Flutter-Parität
 
 - **Datenbank & Models (`database/migrations/2026_12_19_000001_add_cancel_reason_to_team_fees_table.php`, `app/Models/TeamFee.php`):** Neues Feld `team_fees.cancel_reason` für optionale Stornogründe.
@@ -1099,3 +1114,10 @@ Angemeldete Nutzer sehen in der Sidebar unter „Entdecken“ jetzt getrennte Li
 - 2026-12-18: Budgets: Ausgabenplanung der Unterbudgets (Summe inkl. Geschwister) darf das übergeordnete Budget nicht überschreiten. Das übergeordnete Budget darf nicht unter die Summe seiner Unterbudgets sinken (ClubBudgetController, Regressionstest in ClubBudgetHierarchyTest). Tests nicht ausgeführt: PHP-mbstring fehlt lokal.
 
 - 2026-12-18: Budgets: Löschen-Endpunkt (DELETE /api/v1/clubs/{club}/budgets/{budget}) mit Berechtigungs-, Unterbudget- und Referenzprüfung ergänzt; UI auf /club-memberships?tab=budgets um Löschen-Button, Anzeige des übergeordneten Budgets, verbleibendes verteilbares Restbudget im Modal und Notizen-Feld erweitert.
+
+## 19.12.2026 · Kalender, Events und Anwesenheit (Verein, Trainer, Sportler)
+
+- **Vereinskalender-Zeitfenster (`ClubTaskController::metaPayload`):** Optionale Abfrageparameter `calendar_from` und `calendar_to` ergänzt, Limit bei explizitem Zeitfenster auf 2000 angehoben und `meta.calendar_window` (`from`, `to`, `has_more`) ergänzt.
+- **Check-in-Nebenläufigkeit (`Api\V1\EventController::checkIn`):** `Event`-Datensatz wird innerhalb der Transaktion vor dem Token per `lockForUpdate()` gesperrt und `status !== 'cancelled'` sowie `qr_check_in_enabled` erneut geprüft.
+- **Team-Planungsnavigation (`TeamController::show`):** Lesende Trainer/Verantwortliche mit `TRAINER_COCKPIT_VIEW` oder `EVENTS_MANAGE` erhalten bei internem Teamzugriff ebenfalls den Planungszugang (`$canViewPlanning`).
+- **Serien- und Kalender-Feed-Export (`EventCompetitivenessController`, `routes/api.php`):** Einzeltermin-Export um `?scope=series` (gesamte sichtbare Terminserie in einer `.ics`-Datei) sowie neuen Endpunkt `GET /api/v1/events/calendar.ics` für sichtbare Kalenderfeeds erweitert; Regressionstest in `EventCalendarExportTest` ergänzt.

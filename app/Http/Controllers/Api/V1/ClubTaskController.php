@@ -54,29 +54,9 @@ class ClubTaskController extends Controller
             $tasks = $tasks->concat($clubTasks);
         }
 
+        $sort = (string) $request->query('sort', 'due');
         $tasks = $tasks
-            ->sort(function (ClubTask $left, ClubTask $right): int {
-                $leftDone = $left->completed_at !== null;
-                $rightDone = $right->completed_at !== null;
-                if ($leftDone !== $rightDone) {
-                    return $leftDone <=> $rightDone;
-                }
-
-                $leftDue = $left->due_at?->format('Y-m-d');
-                $rightDue = $right->due_at?->format('Y-m-d');
-                if ($leftDue !== $rightDue) {
-                    if ($leftDue === null) {
-                        return 1;
-                    }
-                    if ($rightDue === null) {
-                        return -1;
-                    }
-
-                    return $leftDue <=> $rightDue;
-                }
-
-                return $right->id <=> $left->id;
-            })
+            ->sort(fn (ClubTask $left, ClubTask $right): int => $this->compareTasks($left, $right, $sort))
             ->values()
             ->map(fn (ClubTask $task) => $this->taskPayload($task, $request));
 
@@ -102,22 +82,21 @@ class ClubTaskController extends Controller
         $user = $request->user();
         $teamIds = $this->clubTeamIdsFor($club, $user);
 
+        $sort = (string) $request->query('sort', 'due');
         $tasks = ClubTask::query()
             ->where('club_id', $club->id)
             ->visibleInClub($user, $manager, $teamIds)
             ->with(['club:id,name', 'creator:id,name,profile_photo_path', 'assignee:id,name,profile_photo_path', 'team:id,name', 'comments.user:id,name,profile_photo_path', 'attachments'])
             ->withCount(['comments', 'attachments'])
-            ->orderByRaw('completed_at IS NOT NULL')
-            ->orderByRaw('due_at IS NULL')
-            ->orderBy('due_at')
-            ->orderByDesc('id')
             ->get()
             ->reject(fn (ClubTask $task) => ($task->assignment_status[(string) $user->id] ?? null) === 'declined')
+            ->sort(fn (ClubTask $left, ClubTask $right): int => $this->compareTasks($left, $right, $sort))
+            ->values()
             ->map(fn (ClubTask $task) => $this->taskPayload($task, $request));
 
         return response()->json([
             'data' => $tasks,
-            'meta' => $this->metaPayload($club, $user, $manager),
+            'meta' => $this->metaPayload($club, $user, $manager, $request),
         ]);
     }
 
@@ -187,7 +166,7 @@ class ClubTaskController extends Controller
         ]);
 
         $this->ensureAssignableUsers($request, $club, $data);
-        $this->ensureMemberCanSetVisibility($request, $club, $data);
+        $this->ensureMemberCanSetVisibility($request, $club, $data, $task);
         $task = $this->changeTask($request, $club, $task, 'update', function (ClubTask $task) use ($request, $data, &$previousParticipantIds) {
             $this->ensureNotStale($task, $data['updated_at'] ?? null, $data['revision'] ?? null);
             $changesAssignment = count(array_intersect(['assigned_to', 'participant_ids', 'assignment_mode'], array_keys($data))) > 0;
@@ -264,6 +243,26 @@ class ClubTaskController extends Controller
         return response()->json(['data' => $this->taskPayload($task, $request)]);
     }
 
+    public function toggleChecklistItem(Request $request, Club $club, ClubTask $task, int $index)
+    {
+        $task = $this->changeTask($request, $club, $task, 'comment', function (ClubTask $task) use ($request, $club, $index) {
+            abort_unless($this->canToggleChecklist($request, $club, $task), 403);
+            $checklist = array_values($task->checklist ?? []);
+            abort_unless(array_key_exists($index, $checklist), 404);
+            $checklist[$index]['done'] = ! (bool) ($checklist[$index]['done'] ?? false);
+            $task->checklist = $checklist;
+            $this->appendActivity($task, 'checklist_updated', $request->user(), [
+                'item' => $checklist[$index]['title'] ?? '',
+                'done' => $checklist[$index]['done'],
+            ]);
+            $task->save();
+        });
+        $task->load(['club:id,name', 'creator:id,name,profile_photo_path', 'assignee:id,name,profile_photo_path', 'team:id,name', 'comments.user:id,name,profile_photo_path', 'attachments'])
+            ->loadCount(['comments', 'attachments']);
+
+        return response()->json(['data' => $this->taskPayload($task, $request)]);
+    }
+
     public function comment(Request $request, Club $club, ClubTask $task)
     {
         $task = $this->changeTask($request, $club, $task, 'comment', function (ClubTask $task) use ($request, &$comment) {
@@ -288,7 +287,34 @@ class ClubTaskController extends Controller
 
         $headers = $comment->wasRecentlyCreated ? [] : ['X-Idempotent-Replay' => 'true'];
 
-        return response()->json(['data' => $this->commentPayload($comment)], 201, $headers);
+        return response()->json(['data' => $this->commentPayload($comment, $request, $club, $task)], 201, $headers);
+    }
+
+    public function updateComment(Request $request, Club $club, ClubTask $task, ClubTaskComment $comment)
+    {
+        $this->changeTask($request, $club, $task, 'comment', function (ClubTask $task) use ($request, &$comment) {
+            abort_unless((int) $comment->club_task_id === (int) $task->id, 404);
+            abort_unless((int) $comment->user_id === (int) $request->user()->id, 403);
+            $data = $request->validate(['body' => ['required', 'string', 'max:5000']]);
+            $comment->body = trim($data['body']);
+            $comment->save();
+            $comment->load('user:id,name,profile_photo_path');
+        });
+
+        return response()->json(['data' => $this->commentPayload($comment, $request, $club, $task)]);
+    }
+
+    public function deleteComment(Request $request, Club $club, ClubTask $task, ClubTaskComment $comment)
+    {
+        $this->changeTask($request, $club, $task, 'comment', function (ClubTask $task) use ($request, $club, $comment) {
+            abort_unless((int) $comment->club_task_id === (int) $task->id, 404);
+            $canDelete = (int) $comment->user_id === (int) $request->user()->id
+                || ($this->canManageClub($request, $club) && in_array($task->visibility, ['club', 'team'], true));
+            abort_unless($canDelete, 403);
+            $comment->delete();
+        });
+
+        return response()->noContent();
     }
 
     public function attach(Request $request, Club $club, ClubTask $task)
@@ -326,16 +352,26 @@ class ClubTaskController extends Controller
             throw $error;
         }
 
+        $this->notifyAttachmentRecipients($task, $club, $request->user(), count($files));
+
         return response()->json(['data' => array_map(
-            fn (File $file) => (new FileResource($file))->resolve($request),
+            fn (File $file) => [
+                ...(new FileResource($file))->resolve($request),
+                'uploaded_by' => $request->user()->id,
+                'can_detach' => true,
+            ],
             $files,
         )], 201);
     }
 
     public function detach(Request $request, Club $club, ClubTask $task, int $file)
     {
-        $task = $this->changeTask($request, $club, $task, 'update', function (ClubTask $task) use ($request, $file) {
-            abort_unless($task->attachments()->detach($file) === 1, 404);
+        $task = $this->changeTask($request, $club, $task, 'comment', function (ClubTask $task) use ($request, $club, $file) {
+            $attachment = $task->attachments()->where('files.id', $file)->first();
+            abort_unless($attachment !== null, 404);
+            $isUploader = (int) ($attachment->pivot->uploaded_by ?? 0) === (int) $request->user()->id;
+            abort_unless($isUploader || $this->canMutateTask($task, $request->user(), $this->canManageClub($request, $club)), 403);
+            $task->attachments()->detach($file);
             $this->appendActivity($task, 'attachment_removed', $request->user());
             $task->save();
         });
@@ -426,7 +462,7 @@ class ClubTaskController extends Controller
             'due_time' => ['nullable', 'date_format:H:i'],
         ]);
         $this->ensureAssignableUsers($request, $club, $data);
-        $this->ensureMemberCanSetVisibility($request, $club, $data);
+        $this->ensureMemberCanSetVisibility($request, $club, $data, $task);
 
         return $data;
     }
@@ -447,11 +483,12 @@ class ClubTaskController extends Controller
             return;
         }
 
+        $managesClub = $this->canManageClub($request, $club);
         if ($ability === 'update') {
-            abort_unless($this->canMutateTask($task, $user), 403);
+            abort_unless($this->canMutateTask($task, $user, $managesClub), 403);
         }
         abort_unless((int) $task->club_id === (int) $club->id, 404);
-        abort_unless($task->visibleToMember($user, $this->canManageClub($request, $club)), 403);
+        abort_unless($task->visibleToMember($user, $managesClub), 403);
     }
 
     private function canManageClub(Request $request, Club $club): bool
@@ -459,14 +496,73 @@ class ClubTaskController extends Controller
         return Gate::forUser($request->user())->allows('update', $club);
     }
 
-    private function canMutateTask(ClubTask $task, User $user): bool
+    private function canMutateTask(ClubTask $task, User $user, bool $managesClub = false): bool
     {
-        return (int) $task->created_by === (int) $user->id;
+        if ((int) $task->created_by === (int) $user->id) {
+            return true;
+        }
+
+        return $managesClub && in_array($task->visibility, ['club', 'team'], true);
     }
 
     private function canDeleteTask(Request $request, Club $club, ClubTask $task): bool
     {
-        return (int) $task->created_by === (int) $request->user()->id;
+        return $this->canMutateTask($task, $request->user(), $this->canManageClub($request, $club));
+    }
+
+    private function canToggleChecklist(Request $request, Club $club, ClubTask $task): bool
+    {
+        $user = $request->user();
+        if ($this->canMutateTask($task, $user, $this->canManageClub($request, $club))) {
+            return true;
+        }
+
+        return $this->isAssignedParticipant($task, $user)
+            && ! in_array($task->assignment_status[(string) $user->id] ?? null, ['pending', 'declined'], true);
+    }
+
+    private function compareTasks(ClubTask $left, ClubTask $right, string $sort): int
+    {
+        $leftDone = $left->completed_at !== null;
+        $rightDone = $right->completed_at !== null;
+        if ($leftDone !== $rightDone) {
+            return $leftDone <=> $rightDone;
+        }
+
+        if ($sort === 'priority') {
+            $prioDiff = $this->priorityWeight((string) $right->priority) <=> $this->priorityWeight((string) $left->priority);
+            if ($prioDiff !== 0) {
+                return $prioDiff;
+            }
+        } elseif ($sort === 'newest') {
+            return $right->id <=> $left->id;
+        }
+
+        $leftDue = $left->due_at?->format('Y-m-d');
+        $rightDue = $right->due_at?->format('Y-m-d');
+        if ($leftDue !== $rightDue) {
+            if ($leftDue === null) {
+                return 1;
+            }
+            if ($rightDue === null) {
+                return -1;
+            }
+
+            return $leftDue <=> $rightDue;
+        }
+
+        return $right->id <=> $left->id;
+    }
+
+    private function priorityWeight(string $priority): int
+    {
+        return match ($priority) {
+            'urgent' => 4,
+            'high' => 3,
+            'normal' => 2,
+            'low' => 1,
+            default => 0,
+        };
     }
 
     private function canLeaveTask(ClubTask $task, User $user): bool
@@ -808,20 +904,28 @@ class ClubTaskController extends Controller
         abort_unless($ids->diff($allowed)->isEmpty(), 422, 'Selected users must belong to this club and be assignable for you.');
     }
 
-    private function ensureMemberCanSetVisibility(Request $request, Club $club, array $data): void
+    private function ensureMemberCanSetVisibility(Request $request, Club $club, array $data, ?ClubTask $task = null): void
     {
+        $effectiveVisibility = $data['visibility'] ?? $task?->visibility;
+        $effectiveTeamId = array_key_exists('team_id', $data) ? $data['team_id'] : $task?->team_id;
+        if ($effectiveVisibility === 'team') {
+            abort_unless(! empty($effectiveTeamId), 422, 'Select a team for team tasks.');
+        }
+
         if ($this->canManageClub($request, $club)) {
             return;
         }
 
+        $memberTeamIds = $this->clubTeamIdsFor($club, $request->user());
         if (isset($data['team_id'])) {
-            abort_unless($this->clubTeamIdsFor($club, $request->user())->contains((int) $data['team_id']), 422, 'Select one of your teams.');
+            abort_unless($memberTeamIds->contains((int) $data['team_id']), 422, 'Select one of your teams.');
         }
         if (! array_key_exists('visibility', $data)) {
             return;
         }
 
-        abort_unless(in_array($data['visibility'], ['personal', 'shared'], true), 422, 'Members can only create personal or shared tasks.');
+        $allowedVisibilities = $memberTeamIds->isNotEmpty() ? ['personal', 'shared', 'team'] : ['personal', 'shared'];
+        abort_unless(in_array($data['visibility'], $allowedVisibilities, true), 422, 'Members can only create personal, shared or own team tasks.');
     }
 
     private function applyMemberTaskDefaults(Request $request, Club $club, array $data): array
@@ -836,7 +940,7 @@ class ClubTaskController extends Controller
             ->map(fn ($id) => (int) $id)
             ->unique();
         $hasOtherAssignee = $assigneeIds->contains(fn (int $id) => $id !== (int) $request->user()->id);
-        if (! array_key_exists('visibility', $data) || ! in_array($data['visibility'], ['personal', 'shared'], true)) {
+        if (! array_key_exists('visibility', $data) || ! in_array($data['visibility'], ['personal', 'shared', 'team'], true)) {
             $data['visibility'] = $hasOtherAssignee ? 'shared' : 'personal';
         }
 
@@ -849,9 +953,20 @@ class ClubTaskController extends Controller
         $friendIds = $user->friendships()
             ->pluck('friend_id')
             ->map(fn ($id) => (int) $id);
+        $myTeamIds = $this->clubTeamIdsFor($club, $user);
+        $teammateIds = $myTeamIds->isNotEmpty()
+            ? Team::query()
+                ->whereIn('id', $myTeamIds)
+                ->with('users:id')
+                ->get()
+                ->flatMap(fn (Team $team) => $team->users->pluck('id'))
+                ->map(fn ($id) => (int) $id)
+            : collect();
 
         return $friendIds
+            ->merge($teammateIds)
             ->push($user->id)
+            ->unique()
             ->intersect($clubMemberIds)
             ->values();
     }
@@ -881,12 +996,36 @@ class ClubTaskController extends Controller
             ->values();
     }
 
-    private function metaPayload(Club $club, User $user, bool $manager): array
+    private function metaPayload(Club $club, User $user, bool $manager, ?Request $request = null): array
     {
         $memberIds = $manager ? $this->linkedUserIds($club) : $this->memberAssignableIds($club, $user);
         $teamIds = $manager
             ? Team::query()->where('club_id', $club->id)->pluck('id')
             : $this->clubTeamIdsFor($club, $user);
+
+        $hasExplicitWindow = $request && ($request->filled('calendar_from') || $request->filled('calendar_to'));
+        $calendarFrom = $request && $request->filled('calendar_from')
+            ? Carbon::parse((string) $request->query('calendar_from'))->startOfDay()
+            : now()->subYear();
+        $calendarTo = $request && $request->filled('calendar_to')
+            ? Carbon::parse((string) $request->query('calendar_to'))->endOfDay()
+            : now()->addYear();
+        if ($calendarTo->lt($calendarFrom)) {
+            [$calendarFrom, $calendarTo] = [$calendarTo->copy()->startOfDay(), $calendarFrom->copy()->endOfDay()];
+        }
+        $calendarLimit = $hasExplicitWindow ? 2000 : 500;
+        $calendarEventsRaw = Event::query()
+            ->visibleTo($user)
+            ->where('status', 'scheduled')
+            ->whereBetween('start_time', [$calendarFrom, $calendarTo])
+            ->where(function ($query) use ($club, $teamIds) {
+                $query->where('club_id', $club->id)
+                    ->when($teamIds->isNotEmpty(), fn ($query) => $query->orWhere(fn ($team) => $team->whereNull('club_id')->whereIn('team_id', $teamIds)));
+            })
+            ->orderBy('start_time')
+            ->limit($calendarLimit + 1)
+            ->get(['id', 'club_id', 'team_id', 'title', 'type', 'start_time', 'end_time', 'location_name', 'location_city']);
+        $calendarHasMore = $calendarEventsRaw->count() > $calendarLimit;
 
         return [
             'members' => User::query()
@@ -903,19 +1042,17 @@ class ClubTaskController extends Controller
                 ->values(),
             'statuses' => self::STATUSES,
             'priorities' => self::PRIORITIES,
-            'visibilities' => $manager ? self::VISIBILITIES : ['personal', 'shared'],
+            'visibilities' => $manager
+                ? self::VISIBILITIES
+                : ($teamIds->isNotEmpty() ? ['personal', 'shared', 'team'] : ['personal', 'shared']),
             'assignment_modes' => self::ASSIGNMENT_MODES,
-            'calendar_events' => Event::query()
-                ->visibleTo($user)
-                ->where('status', 'scheduled')
-                ->whereBetween('start_time', [now()->subYear(), now()->addYear()])
-                ->where(function ($query) use ($club, $teamIds) {
-                    $query->where('club_id', $club->id)
-                        ->when($teamIds->isNotEmpty(), fn ($query) => $query->orWhere(fn ($team) => $team->whereNull('club_id')->whereIn('team_id', $teamIds)));
-                })
-                ->orderBy('start_time')
-                ->limit(500)
-                ->get(['id', 'club_id', 'team_id', 'title', 'type', 'start_time', 'end_time', 'location_name', 'location_city'])
+            'calendar_window' => [
+                'from' => $calendarFrom->toJSON(),
+                'to' => $calendarTo->toJSON(),
+                'has_more' => $calendarHasMore,
+            ],
+            'calendar_events' => $calendarEventsRaw
+                ->take($calendarLimit)
                 ->map(fn (Event $event) => [
                     'id' => $event->id,
                     'club_id' => $event->club_id,
@@ -986,10 +1123,20 @@ class ClubTaskController extends Controller
             'comments_count' => (int) ($task->comments_count ?? $task->comments()->count()),
             'attachments_count' => (int) ($task->attachments_count ?? $task->attachments()->count()),
             'comments' => $task->relationLoaded('comments')
-                ? $task->comments->sortBy('created_at')->map(fn (ClubTaskComment $comment) => $this->commentPayload($comment))->values()
+                ? $task->comments->sortBy('created_at')->map(fn (ClubTaskComment $comment) => $this->commentPayload($comment, $request, $task->club, $task))->values()
                 : [],
             'attachments' => $task->relationLoaded('attachments')
-                ? FileResource::collection($task->attachments)->resolve($request)
+                ? $task->attachments->map(function (File $file) use ($request, $task): array {
+                    $uploadedBy = (int) ($file->pivot->uploaded_by ?? 0);
+                    $managesClub = $task->club ? $this->canManageClub($request, $task->club) : false;
+
+                    return [
+                        ...(new FileResource($file))->resolve($request),
+                        'uploaded_by' => $uploadedBy ?: null,
+                        'can_detach' => $uploadedBy === (int) $request->user()->id
+                            || $this->canMutateTask($task, $request->user(), $managesClub),
+                    ];
+                })->values()->all()
                 : [],
             'completed_at' => $task->completed_at?->toJSON(),
             'created_at' => $task->created_at?->toJSON(),
@@ -998,8 +1145,9 @@ class ClubTaskController extends Controller
             'activity' => $task->activity_log ?? [],
             'can_update_progress' => $this->isAssignedParticipant($task, $request->user())
                 && ! in_array($task->assignment_status[(string) $request->user()->id] ?? null, ['pending', 'declined'], true),
-            'can_update' => $this->canMutateTask($task, $request->user()),
-            'can_delete' => $this->canDeleteTask($request, $task->club, $task),
+            'can_toggle_checklist' => $task->club ? $this->canToggleChecklist($request, $task->club, $task) : $this->canMutateTask($task, $request->user()),
+            'can_update' => $this->canMutateTask($task, $request->user(), $task->club ? $this->canManageClub($request, $task->club) : false),
+            'can_delete' => $task->club ? $this->canDeleteTask($request, $task->club, $task) : $this->canMutateTask($task, $request->user()),
             'can_leave' => $this->canLeaveTask($task, $request->user()),
         ];
     }
@@ -1163,13 +1311,51 @@ class ClubTaskController extends Controller
         ];
     }
 
-    private function commentPayload(ClubTaskComment $comment): array
+    private function notifyAttachmentRecipients(ClubTask $task, Club $club, User $actor, int $count): void
     {
+        collect($task->participant_ids ?? [])
+            ->push($task->assigned_to)
+            ->push($task->created_by)
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->reject(fn (int $id) => $id === (int) $actor->id)
+            ->each(fn (int $recipientId) => AppNotification::sendLocalized(
+                $recipientId,
+                'club.task.attachment',
+                'organization.notifications.task_comment_title',
+                'organization.notifications.task_comment_body',
+                [
+                    'club' => $club->name,
+                    'task' => $task->title,
+                    'user' => $actor->name,
+                    'count' => $count,
+                ],
+                $this->taskNotificationData($task, $club, ['attached_by' => $actor->id, 'count' => $count]),
+                [
+                    'category' => 'club',
+                    'priority' => 'low',
+                    'dedupe_key' => 'club-task-attachment:'.$task->id.':'.$recipientId.':'.$task->updated_at?->timestamp,
+                ],
+            ));
+    }
+
+    private function commentPayload(ClubTaskComment $comment, ?Request $request = null, ?Club $club = null, ?ClubTask $task = null): array
+    {
+        $userId = (int) ($request?->user()?->id ?? 0);
+        $isAuthor = $userId > 0 && (int) $comment->user_id === $userId;
+        $canManage = $request && $club && $task
+            && $this->canManageClub($request, $club)
+            && in_array($task->visibility, ['club', 'team'], true);
+
         return [
             'id' => $comment->id,
             'body' => $comment->body,
             'user' => $comment->user ? ['id' => $comment->user->id, 'name' => $comment->user->name] : null,
             'created_at' => $comment->created_at?->toJSON(),
+            'updated_at' => $comment->updated_at?->toJSON(),
+            'can_edit' => $isAuthor,
+            'can_delete' => $isAuthor || $canManage,
         ];
     }
 }
