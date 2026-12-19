@@ -462,7 +462,7 @@ class ClubTaskController extends Controller
             'due_time' => ['nullable', 'date_format:H:i'],
         ]);
         $this->ensureAssignableUsers($request, $club, $data);
-        $this->ensureMemberCanSetVisibility($request, $club, $data, $task);
+        $this->ensureMemberCanSetVisibility($request, $club, $data);
 
         return $data;
     }

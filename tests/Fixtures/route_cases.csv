@@ -870,7 +870,10 @@ POST;;api/v1/clubs/{club}/tasks/{task}/assignment/accept;api.v1.clubs.tasks.assi
 POST;;api/v1/clubs/{club}/tasks/{task}/assignment/decline;api.v1.clubs.tasks.assignment.decline;App\Http\Controllers\Api\V1\ClubTaskController@declineAssignment;T24-03
 POST;;api/v1/clubs/{club}/tasks/{task}/attachments;api.v1.clubs.tasks.attachments.store;App\Http\Controllers\Api\V1\ClubTaskController@attach;T24-09
 DELETE;;api/v1/clubs/{club}/tasks/{task}/attachments/{file};api.v1.clubs.tasks.attachments.destroy;App\Http\Controllers\Api\V1\ClubTaskController@detach;T24-09
+PATCH;;api/v1/clubs/{club}/tasks/{task}/checklist/{index};api.v1.clubs.tasks.checklist.toggle;App\Http\Controllers\Api\V1\ClubTaskController@toggleChecklistItem;T24-07
 POST;;api/v1/clubs/{club}/tasks/{task}/comments;api.v1.clubs.tasks.comments.store;App\Http\Controllers\Api\V1\ClubTaskController@comment;T24-08
+PUT;;api/v1/clubs/{club}/tasks/{task}/comments/{comment};api.v1.clubs.tasks.comments.update;App\Http\Controllers\Api\V1\ClubTaskController@updateComment;T24-08
+DELETE;;api/v1/clubs/{club}/tasks/{task}/comments/{comment};api.v1.clubs.tasks.comments.destroy;App\Http\Controllers\Api\V1\ClubTaskController@deleteComment;T24-08
 POST;;api/v1/clubs/{club}/tasks/{task}/leave;api.v1.clubs.tasks.leave;App\Http\Controllers\Api\V1\ClubTaskController@leave;T24-10
 PUT;;api/v1/clubs/{club}/tasks/{task}/progress;api.v1.clubs.tasks.progress.update;App\Http\Controllers\Api\V1\ClubTaskController@updateProgress;T24-07
 POST;;api/v1/clubs/{club}/termination-requests;api.v1.clubs.termination-requests.store;App\Http\Controllers\Api\V1\ClubController@requestMembershipTermination;T08-09
@@ -997,6 +1000,8 @@ POST;;api/v1/editorial/preview;api.v1.editorial.preview;App\Http\Controllers\Api
 GET;;api/v1/events;api.v1.events.index;App\Http\Controllers\Api\V1\EventController@index;T25-02
 HEAD;;api/v1/events;api.v1.events.index;App\Http\Controllers\Api\V1\EventController@index;T25-02
 POST;;api/v1/events;api.v1.events.store;App\Http\Controllers\Api\V1\EventController@store;T25-06,T25-13
+GET;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
+HEAD;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
 GET;;api/v1/events/{event};api.v1.events.show;App\Http\Controllers\Api\V1\EventController@show;T25-04,T25-13
 HEAD;;api/v1/events/{event};api.v1.events.show;App\Http\Controllers\Api\V1\EventController@show;T25-04,T25-13
 PUT;;api/v1/events/{event};api.v1.events.update;App\Http\Controllers\Api\V1\EventController@update;T25-07
