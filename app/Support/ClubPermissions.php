@@ -669,6 +669,20 @@ class ClubPermissions
             && (bool) (self::effectiveFor($club, $user)[$permission] ?? false);
     }
 
+    public static function allowsBeyondMemberDefaults(Club $club, User $user, string $permission): bool
+    {
+        if (! in_array($permission, self::ALL, true)) {
+            return false;
+        }
+
+        $effective = ResourceReadCache::remember(
+            'club-permissions-beyond-member:'.$club->id.':'.$user->id,
+            fn () => self::calculateEffectiveFor($club, $user, null, includeMemberDefaults: false),
+        );
+
+        return (bool) ($effective[$permission] ?? false);
+    }
+
     public static function allowsAnyClub(User $user, array $permissions): bool
     {
         $permissions = collect($permissions)
@@ -692,6 +706,32 @@ class ClubPermissions
             ->get()
             ->contains(fn (Club $club) => $permissions->contains(
                 fn (string $permission) => self::allows($club, $user, $permission)
+            ));
+    }
+
+    public static function allowsAnyClubBeyondMemberDefaults(User $user, array $permissions): bool
+    {
+        $permissions = collect($permissions)
+            ->filter(fn ($permission) => is_string($permission) && in_array($permission, self::ALL, true))
+            ->unique()
+            ->values();
+
+        if ($permissions->isEmpty()) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(Roles::FULL_ACCESS)) {
+            return true;
+        }
+
+        return Club::query()
+            ->where(function ($query) use ($user): void {
+                $query->where('owner_id', $user->id)
+                    ->orWhereHas('users', fn ($members) => $members->where('users.id', $user->id));
+            })
+            ->get()
+            ->contains(fn (Club $club) => $permissions->contains(
+                fn (string $permission) => self::allowsBeyondMemberDefaults($club, $user, $permission)
             ));
     }
 

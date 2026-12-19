@@ -82,6 +82,8 @@ class ClubMembershipController extends Controller
 
     public const CONTRIBUTION_INTERVALS = ['none', 'monthly', 'quarterly', 'four_monthly', 'semi_yearly', 'yearly', 'once'];
 
+    private const FINANCE_TAB_KEYS = ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'budgets', 'exports'];
+
     private const IMPORT_FIELDS = [
         'name',
         'email',
@@ -113,6 +115,20 @@ class ClubMembershipController extends Controller
     ) {}
 
     public function index(Request $request)
+    {
+        if (in_array((string) $request->query('tab'), self::FINANCE_TAB_KEYS, true)) {
+            return redirect()->route('auth.club-finance.index', $request->query());
+        }
+
+        return $this->renderWorkspace($request, 'members');
+    }
+
+    public function finance(Request $request)
+    {
+        return $this->renderWorkspace($request, 'finance');
+    }
+
+    private function renderWorkspace(Request $request, string $workspaceSection)
     {
         $user = $request->user();
 
@@ -176,9 +192,11 @@ class ClubMembershipController extends Controller
             ->withCount(['users', 'teams'])
             ->orderBy('name')
             ->get()
-            ->filter(fn (Club $club) => $hasFullClubAccess || $this->canOpenMembershipWorkspace($club, $user))
+            ->filter(fn (Club $club) => $hasFullClubAccess || ($workspaceSection === 'finance'
+                ? $this->canOpenFinanceWorkspace($club, $user)
+                : $this->canOpenMembershipWorkspace($club, $user)))
             ->map(function (Club $club) use ($user, $request) {
-                $canViewMembers = ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_VIEW)
+                $canViewMembers = ClubPermissions::allowsBeyondMemberDefaults($club, $user, ClubPermissions::MEMBERS_VIEW)
                     || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
                     || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
                 $canViewRequests = ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
@@ -484,6 +502,7 @@ class ClubMembershipController extends Controller
 
         return Inertia::render('Auth/Dashboard/ClubMemberships/Index', [
             'clubs' => $clubs->values(),
+            'workspaceSection' => $workspaceSection,
             'membershipStatuses' => self::MEMBERSHIP_STATUSES,
             'contributionIntervals' => self::CONTRIBUTION_INTERVALS,
             'contributionRuleTypes' => ClubContributionRule::ruleTypeOptions(),
@@ -499,16 +518,26 @@ class ClubMembershipController extends Controller
     {
         return ClubPermissions::allowsAnyClub($user, [
             ClubPermissions::MEMBERS_MANAGE,
-            ClubPermissions::FINANCE_VIEW,
             ClubPermissions::MEMBERS_ROLES,
+        ]);
+    }
+
+    public static function userCanViewFinance(User $user): bool
+    {
+        return ClubPermissions::allowsAnyClub($user, [
+            ClubPermissions::FINANCE_VIEW,
         ]);
     }
 
     private function canOpenMembershipWorkspace(Club $club, User $user): bool
     {
         return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
-            || ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW)
             || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
+    }
+
+    private function canOpenFinanceWorkspace(Club $club, User $user): bool
+    {
+        return ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW);
     }
 
     private function validatedFinanceEntryData(Request $request, Club $club): array

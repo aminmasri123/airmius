@@ -111,7 +111,7 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
         item('today', 'shell.spaces.today', 'las la-sun', roleHome.value, ['/dashboard', '/workspaces', '/club-cockpit', '/trainer-cockpit', '/sponsor-cockpit', '/support']),
         item('plan', 'shell.spaces.plan', 'las la-calendar-alt', planHome.value, ['/training', '/events', '/nutrition', '/sport-map', '/planning', '/family-calendar']),
         item('community', 'shell.spaces.community', 'las la-comments', route('auth.feed.index'), ['/feed', '/conversations', '/friends', '/challenges', '/sport-matching', '/rides']),
-        item('organization', 'shell.spaces.organization', 'las la-sitemap', organizationHome.value, ['/teams', '/clubs', '/club-memberships', '/club-work-automation', '/files']),
+        item('organization', 'shell.spaces.organization', 'las la-sitemap', organizationHome.value, ['/teams', '/clubs', '/club-memberships', '/club-finance', '/club-work-automation', '/files']),
         item('discover', 'shell.spaces.discover', 'las la-compass', route('guest.marketplace'), ['/marketplace', ...learningPaths.value, '/blog', '/outfit-subscriptions', '/abos']),
         isPlatform.value && canOperate.value
             ? item('operations', 'shell.spaces.operations', 'las la-shield-alt', operationsHome.value, ['/admin', '/learning/studio'])
@@ -234,8 +234,8 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks${page.props.workspaceContext?.current?.id ? '' : '&task_scope=all'}`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
                     (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams']) : null,
-                    isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships'], null, { tab: [null, 'members', 'prospects', 'requests', 'rules', 'surveys', 'audit'] }) : null,
-                    page.props.clubFinanceAvailable ? item('club-finance', 'Finanzen', 'las la-university', `${route('auth.club-memberships.index')}?tab=payments`, ['/club-memberships'], null, { tab: ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'exports'] }) : null,
+                    isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships']) : null,
+                    page.props.clubFinanceAvailable ? item('club-finance', 'Finanzen', 'las la-university', route('auth.club-finance.index'), ['/club-finance']) : null,
                     item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     page.props.workAutomationAvailable ? item('work-automation', 'shell.items.work_automation', 'las la-cogs', route('auth.work-automation.index'), ['/club-work-automation']) : null,
                     can('file.index') ? item('files', 'shell.items.files', 'las la-folder-open', route('auth.files.index'), ['/files']) : null,

@@ -431,6 +431,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::put('/organization-jobs/{organizationJob}', [OrganizationJobController::class, 'update'])->name('auth.organization-jobs.update');
     Route::delete('/organization-jobs/{organizationJob}', [OrganizationJobController::class, 'destroy'])->name('auth.organization-jobs.destroy');
     Route::get('/club-memberships', [ClubMembershipController::class, 'index'])->name('auth.club-memberships.index');
+    Route::get('/club-finance', [ClubMembershipController::class, 'finance'])->name('auth.club-finance.index');
     Route::get('/club-inventory', [ClubInventoryPageController::class, 'index'])->name('auth.club-inventory.index');
     Route::get('/club-staff-scheduling', [ClubStaffSchedulingPageController::class, 'index'])->name('auth.club-staff-scheduling.index');
     Route::get('/planning', [PlanningPageController::class, 'index'])->name('auth.planning.index');

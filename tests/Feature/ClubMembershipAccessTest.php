@@ -152,7 +152,6 @@ class ClubMembershipAccessTest extends TestCase
     {
         foreach ([
             ClubPermissions::MEMBERS_MANAGE,
-            ClubPermissions::FINANCE_VIEW,
             ClubPermissions::MEMBERS_ROLES,
         ] as $permission) {
             $owner = User::factory()->create();
@@ -171,9 +170,63 @@ class ClubMembershipAccessTest extends TestCase
                 ->get(route('auth.club-memberships.index'))
                 ->assertOk()
                 ->assertInertia(fn (Assert $page) => $page
+                    ->where('workspaceSection', 'members')
                     ->where('auth.user.can', fn ($permissions) => $permissions['club-memberships.view'] === true)
                     ->where('clubs.0.id', $club->id));
         }
+    }
+
+    public function test_finance_assistant_can_only_open_finance_workspace_without_member_data(): void
+    {
+        $owner = User::factory()->create();
+        $assistant = User::factory()->create();
+        $otherMember = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($assistant->id, [
+            'role' => 'member',
+            'roles' => ['member'],
+            'membership_status' => 'active',
+        ]);
+        $club->users()->attach($otherMember->id, [
+            'role' => 'member',
+            'roles' => ['member'],
+            'membership_status' => 'active',
+        ]);
+
+        $role = ClubRoleDefinition::create([
+            'club_id' => $club->id,
+            'key' => 'finance_assistant',
+            'name' => 'Buchhaltungsassistenz',
+            'permissions' => [ClubPermissions::FINANCE_VIEW, ClubPermissions::FINANCE_EDIT],
+        ]);
+        ClubRoleAssignment::create([
+            'club_id' => $club->id,
+            'club_role_definition_id' => $role->id,
+            'user_id' => $assistant->id,
+        ]);
+
+        $this->assertContains(NavigationModules::CLUB, NavigationModules::availableFor($assistant));
+
+        $this->actingAs($assistant)
+            ->get(route('auth.club-memberships.index'))
+            ->assertForbidden();
+
+        $this->actingAs($assistant)
+            ->get(route('auth.club-memberships.index', ['tab' => 'payments']))
+            ->assertRedirect(route('auth.club-finance.index', ['tab' => 'payments']));
+
+        $this->actingAs($assistant)
+            ->get(route('auth.club-finance.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/ClubMemberships/Index')
+                ->where('workspaceSection', 'finance')
+                ->where('clubFinanceAvailable', true)
+                ->where('auth.user.can', fn ($permissions) => $permissions['club-memberships.view'] === false)
+                ->where('clubs.0.id', $club->id)
+                ->where('clubs.0.can_view_finance', true)
+                ->where('clubs.0.can_view_members', false)
+                ->has('clubs.0.members', 0));
     }
 
     public function test_explicit_manager_denials_remove_membership_navigation_and_access(): void

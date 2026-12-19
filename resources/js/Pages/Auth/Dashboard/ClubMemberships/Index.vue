@@ -34,6 +34,7 @@ defineOptions({ layout: AppLayout })
 
 const props = defineProps({
     clubs: { type: Array, default: () => [] },
+    workspaceSection: { type: String, default: 'members' },
     membershipStatuses: { type: Array, default: () => ['active', 'non_member', 'pending', 'former'] },
     contributionIntervals: { type: Array, default: () => ['none', 'monthly', 'quarterly', 'yearly', 'once'] },
     contributionRuleTypes: { type: Array, default: () => [{ value: 'standard', label: 'Standardbeitrag' }] },
@@ -73,10 +74,11 @@ const { changeClub, switching, chooseClub } = useClubSwitch()
 const requestedTab = initialQuery.get('tab')
 const requestedFinanceView = initialQuery.get('finance_view') || ''
 const selectedClubId = ref(resolveWorkspaceClubId(props.clubs, initialQuery, page.props.workspaceContext))
+const defaultTabForSection = props.workspaceSection === 'finance' ? 'payments' : 'members'
 const resolvedInitialTab = requestedTab === 'payments' && requestedFinanceView
     ? 'budgets'
     : requestedTab
-const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'cashbook', 'bank', 'budgets', 'surveys', 'audit', 'exports'].includes(resolvedInitialTab) ? resolvedInitialTab : 'members')
+const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'cashbook', 'bank', 'budgets', 'surveys', 'audit', 'exports'].includes(resolvedInitialTab) ? resolvedInitialTab : defaultTabForSection)
 const rulesWizardStep = ref(0)
 const membershipTypeMode = ref('choose')
 const memberSearch = ref('')
@@ -913,17 +915,16 @@ const tabs = computed(() => [
 const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'payments', 'cashbook', 'bank', 'invoices', 'schedule', 'budgets', 'surveys', 'audit', 'exports']
 const FINANCE_TAB_KEYS = ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'budgets', 'exports']
 const MEMBER_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'surveys', 'audit']
-const allowedTabKeys = computed(() => ALL_TAB_KEYS.filter(key => tabAllowed(selectedClub.value, key)))
-const isFinanceWorkspace = computed(() => FINANCE_TAB_KEYS.includes(activeTab.value))
-const visibleSectionTabs = computed(() => tabs.value.filter(tab => (
-    isFinanceWorkspace.value ? FINANCE_TAB_KEYS.includes(tab.key) : MEMBER_TAB_KEYS.includes(tab.key)
-)))
-const hasMemberSectionAccess = computed(() => allowedTabKeys.value.some(key => MEMBER_TAB_KEYS.includes(key)))
-const hasFinanceSectionAccess = computed(() => allowedTabKeys.value.some(key => FINANCE_TAB_KEYS.includes(key)))
+const isFinanceWorkspace = computed(() => props.workspaceSection === 'finance')
+const sectionTabKeys = computed(() => (isFinanceWorkspace.value ? FINANCE_TAB_KEYS : MEMBER_TAB_KEYS))
+const allowedTabKeys = computed(() => sectionTabKeys.value.filter(key => tabAllowed(selectedClub.value, key)))
+const visibleSectionTabs = computed(() => tabs.value.filter(tab => sectionTabKeys.value.includes(tab.key)))
+const hasMemberSectionAccess = computed(() => MEMBER_TAB_KEYS.some(key => tabAllowed(selectedClub.value, key)))
+const hasFinanceSectionAccess = computed(() => FINANCE_TAB_KEYS.some(key => tabAllowed(selectedClub.value, key)))
 const switchWorkspaceSection = (section) => {
-    const targetKeys = section === 'finance' ? FINANCE_TAB_KEYS : MEMBER_TAB_KEYS
-    const next = targetKeys.find(key => allowedTabKeys.value.includes(key))
-    if (next) selectTab(next)
+    const targetRoute = section === 'finance' ? route('auth.club-finance.index') : route('auth.club-memberships.index')
+    const query = selectedClubId.value ? { club_id: selectedClubId.value } : {}
+    router.visit(targetRoute, { data: query })
 }
 const emailMemberSummary = (row) => {
     const typeName = membershipTypes.value.find(item => String(item.id) === String(row.club_membership_type_id))?.name

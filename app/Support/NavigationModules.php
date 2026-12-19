@@ -61,7 +61,8 @@ final class NavigationModules
             || $user->can('org.manage')
             || $user->can('club-cockpit.view')
             || $user->can('club-memberships.view')
-            || ClubMembershipController::userCanView($user);
+            || ClubMembershipController::userCanView($user)
+            || ClubMembershipController::userCanViewFinance($user);
 
         if ($hasClubWorkspace) {
             // A club account receives all three areas by default.

@@ -77,10 +77,19 @@ export const useClubWorkspaceNavigation = () => {
         can('club-memberships.view')
             ? {
                 key: 'memberships',
-                label: 'Mitglieder & Finanzen',
+                label: 'Mitglieder',
                 href: route('auth.club-memberships.index'),
                 icon: 'las la-id-card',
                 activePaths: ['/club-memberships'],
+            }
+            : null,
+        page.props.clubFinanceAvailable
+            ? {
+                key: 'finance',
+                label: 'Finanzen',
+                href: route('auth.club-finance.index'),
+                icon: 'las la-university',
+                activePaths: ['/club-finance'],
             }
             : null,
         can('club-memberships.view')
