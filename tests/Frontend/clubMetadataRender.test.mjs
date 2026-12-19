@@ -15,7 +15,7 @@ const valueMessages = JSON.parse(await readFile(new URL('resources/js/i18n/clubM
 
 test('club managers can configure fields categories and number range defaults', () => {
     assert.match(profile, /ClubMetadataSection/)
-    assert.match(profile, /<ClubMetadataSection v-if="viewer\.can_view_metadata"/)
+    assert.match(profile, /<div id="club-metadata" v-if="activeProfileTab === 'management' && viewer\.can_view_metadata">[\s\S]*?<ClubMetadataSection/)
     assert.match(component, /saveField/)
     assert.match(component, /saveCategory/)
     assert.match(component, /saveRange/)

@@ -7,16 +7,17 @@ import { runInNewContext } from 'node:vm'
 const require = createRequire(import.meta.url)
 const { createSSRApp } = require('vue')
 const { renderToString } = require('vue/server-renderer')
-const { reactive, watch, nextTick } = require('vue')
+const { computed, reactive, ref, watch, nextTick } = require('vue')
 const profile = readFileSync(new URL(
     '../../resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue', import.meta.url,
 ), 'utf8')
 
 function cardScreen(post) {
     const start = profile.indexOf('let cardContext')
-    const source = profile.slice(start, profile.indexOf('onMounted(', start))
+    const end = profile.indexOf('const resolveRequestedProfileTab', start)
+    const source = profile.slice(start, end !== -1 ? end : profile.indexOf('onMounted(', start))
     const screen = {
-        watch, window: { axios: { post } }, route: () => '', tAuto: s => s,
+        computed, ref, watch, window: { axios: { post }, location: { href: 'http://localhost/', search: '', hash: '' } }, URL, URLSearchParams, route: () => '', tAuto: s => s,
         props: reactive({ clubProfile: { id: 7 }, viewer: { is_member: true } }),
         memberCardRetryAfter: 0,
         memberCard: { value: { token: { expires_at: new Date(Date.now() + 60000).toISOString() } } },

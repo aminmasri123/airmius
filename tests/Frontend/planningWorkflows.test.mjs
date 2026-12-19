@@ -18,6 +18,7 @@ async function render(name, seed) {
     script = script.replace(/from ["']vue["']/g, `from '${vueUrl}'`)
         .replace("from '@/support/clubWorkspace'", `from '${new URL('resources/js/support/clubWorkspace.js', root).href}'`)
         .replace(/^import .* from '@\/composables\/useClubSwitch'$/m, 'const useClubSwitch = () => ({})')
+        .replace(/^import .* from '@\/composables\/useConfirmDialog'$/m, 'const confirmDialog = async () => true')
         .replace(/^import AppLayout .*$/m, 'const AppLayout = {}')
         .replace(/^import PlanningFields .*$/m, 'const PlanningFields = { render: () => null }')
         .replace(/^import GameLineupBoard .*$/m, 'const GameLineupBoard = { render: () => null }')
@@ -36,7 +37,7 @@ function state(name, axios, extra = '') {
         ? 'clubs, clubId, teamId, tab, competitions, detail, seasons, seasonForm, selectedRoster, nomination, nominationRoster, busy, error, editor, load, openCompetition, editSeason, saveSeason, editCompetition, submitEditor'
         : 'calendar, month, person, entryForm, responseForm, busy, error, load, moveMonth, editEntry, saveEntry, editResponse, saveResponse'
     return runInNewContext(`${descriptor.scriptSetup.content.replace(/^import .*$/gm, '')}\n${extra}\n;({${exported}})`, {
-        usePage: () => ({ props: {} }), useClubSwitch: () => ({}),
+        usePage: () => ({ props: {} }), useClubSwitch: () => ({}), confirmDialog: async () => true,
         computed, ref, watch: () => {}, onMounted: () => {}, onUnmounted: () => {}, defineOptions: () => {}, AppLayout: {},
         useI18n: () => ({ locale: ref('en') }), URLSearchParams, Date, Map, ...helpers,
         window: { location: { search: '' }, axios, confirm: () => true },

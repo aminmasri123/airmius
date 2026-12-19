@@ -1,5 +1,23 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Frontend-Tests & UI-Inventar: Planungs-, Familienkalender-, Vereinsprofil- und Inventarprüfungen repariert
+
+- **Frontend-Tests & Fixtures (`tests/Frontend/planningWorkflows.test.mjs`, `tests/Frontend/clubMemberCardRender.test.mjs`, `tests/Frontend/clubMetadataRender.test.mjs`, `tests/Fixtures/ui_surfaces.csv`, `tests/Fixtures/ui_responses.csv`, `tests/Fixtures/route_observations.csv`):**
+  - `planningWorkflows.test.mjs` um Stub für `@/composables/useConfirmDialog` in SSR-Render und State-Harness ergänzt (alle 17 Tests wieder grün).
+  - `clubMemberCardRender.test.mjs` auf den Mitgliedsausweis-Abschnitt vor `resolveRequestedProfileTab` begrenzt und VM-Kontext aktualisiert.
+  - `clubMetadataRender.test.mjs` an die neue Tab-Einbindung (`#club-metadata` mit `activeProfileTab === 'management' && viewer.can_view_metadata`) in `Clubs/Profile.vue` angepasst.
+  - UI-Inventar (`ui_surfaces.csv`, `ui_responses.csv`, `route_observations.csv`) nach realer PHPUnit-Verifikation von `ClubAdministrationMembersPayloadTest` und `ClubMemberInvitationFlowTest` für `Clubs/Administration.vue` und `Clubs/ExternalInvitation.vue` aktualisiert (alle 318 Frontend-Tests bestehen).
+
+## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeShowcase.vue`): UX-, Conversion- und Mobile-Optimierungen
+
+- **Web (`resources/js/Pages/Welcome.vue`, `resources/js/Components/Guest/WelcomeShowcase.vue`):**
+  - Hero aufgeräumt: Doppelte Trust-Kartenzeile entfernt, auf Smartphones 3. Live-Vorschaukarte zugunsten kompakterem Above-the-Fold ausgeblendet und Motion-Pause-Zustand zentral an alle `WelcomeShowcase`-Instanzen durchgereicht (doppelter Pause-Button entfernt).
+  - Vorteile-Sektion geschärft: Zielgruppen-Tabs mobil als horizontal scrollbarer Streifen (`overflow-x-auto flex-nowrap`), einheitliches 1-spaltiges Mobile-Grid für alle Rollen, ausgewogene Kartenanzahl (8 für Sportler/Trainer, 6 für Vereine/Sponsoren) sowie fehlenden Primär-CTA („Als Sportler starten“) im Sportler-Tab ergänzt.
+  - Blog-Vorschaukarten als klickbare Inertia-Links auf `/blog` verlinkt.
+  - Kontaktformular um sichtbare Feld-Fehlermeldungen (`role="alert"`) und `aria-invalid`/`aria-describedby`-Verknüpfung ergänzt.
+  - Dezente Sticky-Mobile-CTA-Leiste (`sm:hidden`) nach dem Hero ergänzt (mit entsprechendem Footer-Abstand).
+  - `WelcomeShowcase.vue` mobil verbessert: Smartphone-Vorschau gerade ausgerichtet (`transform: none`) und sehr kleine Schriftgrößen (`8px–10px`) auf `10.5px–12px` angehoben.
+
 ## 19.12.2026 · Teams-Seite: Teamkasse / Strafen als eigener Tab auf `/teams`
 
 - **Web (`resources/js/Components/Teams/TeamCashBoxPanel.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`):**

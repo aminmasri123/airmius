@@ -1,5 +1,22 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Frontend-Testsuite, UI-Inventar & PHP-Integritätsprüfungen: alle 318 Frontend-Tests grün
+
+- Geändert: `tests/Frontend/planningWorkflows.test.mjs`, `tests/Frontend/clubMemberCardRender.test.mjs`, `tests/Frontend/clubMetadataRender.test.mjs`, `tests/Fixtures/ui_surfaces.csv`, `tests/Fixtures/ui_responses.csv`, `tests/Fixtures/route_observations.csv`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `C:\Users\pcc\Documents\Codex\airmius-tools\php84\php.exe -d memory_limit=1024M vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/ClubAdministrationMembersPayloadTest.php tests/Feature/ClubMemberInvitationFlowTest.php` (Windows lokal, PHP 8.4.27): **bestanden** (10 Tests, 137 Assertions).
+- `C:\Users\pcc\Documents\Codex\airmius-tools\php84\php.exe -d memory_limit=1024M vendor/phpunit/phpunit/phpunit --do-not-cache-result --filter="LocalizationIntegrityTest|Wcag22AccessibilityContractTest"` (Windows lokal, PHP 8.4.27): **bestanden** (28 Tests, 392 Assertions).
+- `node --test tests/Frontend/*.test.mjs` (Windows lokal): **bestanden** (**318/318 Tests**, 0 Fehler, inkl. `uiInventory.test.mjs`).
+- `node node_modules/vite/bin/vite.js build` (Windows, Vite 7.3.6): **bestanden** (`1279 modules transformed`, `✓ built in 15.67s`).
+- Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · Landingpage (`Welcome.vue` & `WelcomeShowcase.vue`): UX-, Conversion- und Mobile-Optimierungen
+
+- Geändert: `resources/js/Pages/Welcome.vue`, `resources/js/Components/Guest/WelcomeShowcase.vue`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1279 modules transformed`, `✓ built in 15.85s`, inkl. `Welcome-CDNjA6UW.css` und `Welcome-DsvXcce3.js`).
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/WelcomePublicTest.php`: blockiert in dieser lokalen Windows-Umgebung (`Cannot open bootstrap script "vendor/autoload.php"`).
+  - Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Teams-Seite: Teamkasse / Strafen als eigener Tab auf `/teams`
 
 - Geändert / neu: `resources/js/Components/Teams/TeamCashBoxPanel.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

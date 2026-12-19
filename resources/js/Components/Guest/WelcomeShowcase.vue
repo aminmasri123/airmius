@@ -6,12 +6,15 @@ import messages from '@/i18n/welcomeShowcase.json'
 const props = defineProps({
     variant: { type: String, required: true },
     joinUrl: { type: String, required: true },
+    motionPaused: { type: Boolean, default: false },
+    hideMotionToggle: { type: Boolean, default: false },
 })
 const { locale } = useI18n()
 const copy = computed(() => messages[locale.value.split('-')[0]] || messages.en)
 const root = ref(null)
 const motionEnabled = ref(false)
 const paused = ref(false)
+const isMotionPaused = computed(() => props.motionPaused || paused.value || !motionEnabled.value)
 const ready = ref(false)
 let observer
 let preference
@@ -42,7 +45,7 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
 </script>
 
 <template>
-    <section :id="`showcase-${variant}`" ref="root" class="welcome-showcase" :class="{ 'reveal-ready': ready && motionEnabled, 'motion-paused': paused || !motionEnabled }" :aria-labelledby="`showcase-title-${variant}`">
+    <section :id="`showcase-${variant}`" ref="root" class="welcome-showcase" :class="{ 'reveal-ready': ready && motionEnabled && !isMotionPaused, 'motion-paused': isMotionPaused }" :aria-labelledby="`showcase-title-${variant}`">
         <div class="showcase-inner">
             <header class="showcase-heading" data-reveal>
                 <div>
@@ -50,7 +53,7 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
                     <h2 :id="`showcase-title-${variant}`">{{ copy[variant].title }}</h2>
                     <p class="showcase-intro">{{ copy[variant].intro }}</p>
                 </div>
-                <button v-if="variant === 'platform' && motionEnabled" class="motion-toggle" type="button" :aria-pressed="paused" @click="paused = !paused">
+                <button v-if="variant === 'platform' && motionEnabled && !hideMotionToggle" class="motion-toggle" type="button" :aria-pressed="paused" @click="paused = !paused">
                     <i :class="['las', paused ? 'la-play' : 'la-pause']" aria-hidden="true"></i>
                     {{ paused ? copy.play : copy.pause }}
                 </button>
@@ -951,10 +954,10 @@ to {
     position:relative;
     inset:auto;
     top:auto;
-    width:210px;
+    width:220px;
     max-width:100%;
     justify-self:center;
-    transform:rotate(3deg);
+    transform:none;
     margin:0 0 8px
 }
 .floating-note {
@@ -989,13 +992,13 @@ to {
     padding:13px 10px
 }
 .exercise-row {
-    padding:13px 10px;
-    gap:5px;
-    font-size:10px
+    padding:12px 10px;
+    gap:8px;
+    font-size:12px
 }
 .exercise-row>span {
-    font-size:9px;
-    max-width:75px;
+    font-size:11px;
+    max-width:95px;
     text-align:end
 }
 .chat-preview {
@@ -1010,10 +1013,10 @@ to {
     font-size:.96rem
 }
 .week-day {
-    font-size:9px
+    font-size:11px
 }
 .calendar-session {
-    font-size:8px
+    font-size:10.5px
 }
 }
 </style>

@@ -277,14 +277,11 @@ const benefitCards = {
         ['las la-grip-lines', 'guest.welcome.benefits.cards.athletes.all.title', 'guest.welcome.benefits.cards.athletes.all.text'],
         ['las la-comment', 'guest.welcome.benefits.cards.athletes.chat.title', 'guest.welcome.benefits.cards.athletes.chat.text'],
         ['las la-mouse-pointer', 'guest.welcome.benefits.cards.athletes.rsvp.title', 'guest.welcome.benefits.cards.athletes.rsvp.text'],
-        ['las la-heart', 'guest.welcome.benefits.cards.athletes.live.title', 'guest.welcome.benefits.cards.athletes.live.text'],
         ['las la-chart-bar', 'guest.welcome.benefits.cards.athletes.stats.title', 'guest.welcome.benefits.cards.athletes.stats.text'],
-        ['las la-history', 'guest.welcome.benefits.cards.athletes.history.title', 'guest.welcome.benefits.cards.athletes.history.text'],
         ['las la-bolt', 'guest.welcome.benefits.cards.athletes.motivation.title', 'guest.welcome.benefits.cards.athletes.motivation.text'],
         ['las la-mobile', 'guest.welcome.benefits.cards.athletes.available.title', 'guest.welcome.benefits.cards.athletes.available.text'],
         ['las la-car', 'guest.welcome.benefits.cards.athletes.rides.title', 'guest.welcome.benefits.cards.athletes.rides.text'],
-        ['las la-shopping-bag', 'guest.welcome.benefits.cards.athletes.groupbuy.title', 'guest.welcome.benefits.cards.athletes.groupbuy.text'],
-        ['las la-users', 'guest.welcome.benefits.cards.athletes.buddy.title', 'guest.welcome.benefits.cards.athletes.buddy.text', 'col-span-2 sm:col-span-1'],
+        ['las la-users', 'guest.welcome.benefits.cards.athletes.buddy.title', 'guest.welcome.benefits.cards.athletes.buddy.text'],
     ],
     trainer: [
         ['las la-clock', 'guest.welcome.benefits.cards.coaches.time.title', 'guest.welcome.benefits.cards.coaches.time.text'],
@@ -300,12 +297,8 @@ const benefitCards = {
         ['las la-laptop', 'guest.welcome.benefits.cards.clubs.digital.title', 'guest.welcome.benefits.cards.clubs.digital.text'],
         ['las la-building', 'guest.welcome.benefits.cards.clubs.admin.title', 'guest.welcome.benefits.cards.clubs.admin.text'],
         ['las la-sitemap', 'guest.welcome.benefits.cards.clubs.structure.title', 'guest.welcome.benefits.cards.clubs.structure.text'],
-        ['las la-share-alt', 'guest.welcome.benefits.cards.clubs.levels.title', 'guest.welcome.benefits.cards.clubs.levels.text'],
-        ['las la-piggy-bank', 'guest.welcome.benefits.cards.clubs.savings.title', 'guest.welcome.benefits.cards.clubs.savings.text'],
-        ['las la-star', 'guest.welcome.benefits.cards.clubs.professional.title', 'guest.welcome.benefits.cards.clubs.professional.text'],
         ['las la-wallet', 'guest.welcome.benefits.cards.clubs.fees.title', 'guest.welcome.benefits.cards.clubs.fees.text'],
         ['las la-handshake', 'guest.welcome.benefits.cards.clubs.sponsors.title', 'guest.welcome.benefits.cards.clubs.sponsors.text'],
-        ['las la-file-invoice', 'guest.welcome.benefits.cards.clubs.accounting.title', 'guest.welcome.benefits.cards.clubs.accounting.text'],
         ['las la-calendar-plus', 'guest.welcome.benefits.cards.clubs.events.title', 'guest.welcome.benefits.cards.clubs.events.text'],
     ],
     sponsoren: [
@@ -707,18 +700,6 @@ const onBannerSecondaryCtaClick = () => {
                             <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>{{ t(item.titleKey) }}
                         </span>
                     </div>
-
-                    <div class="anim-fade-d4 mt-6 hidden sm:grid sm:grid-cols-3 gap-3 max-w-2xl mx-auto lg:mx-0">
-                        <div
-                            v-for="item in heroTrustItems"
-                            :key="item.key"
-                            class="rounded-2xl border border-border bg-card/85 backdrop-blur-md p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-air-blue/40"
-                        >
-                            <i :class="[item.icon, 'text-readable-emerald text-xl mb-2 block']" aria-hidden="true"></i>
-                            <div class="font-heading font-700 text-sm text-primary">{{ t(item.titleKey) }}</div>
-                            <p class="mt-1 text-xs text-secondary leading-snug">{{ t(item.textKey) }}</p>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Cinematic Sport Visual + Live Airmius Activity Overlay (Desktop & Mobile) -->
@@ -751,8 +732,8 @@ const onBannerSecondaryCtaClick = () => {
                             <div
                                 v-for="(card, index) in mockupCards"
                                 :key="card.key"
-                                :class="[`card-item item-${index + 1}`, card.bgClass, card.borderClass]"
-                                class="border rounded-xl p-3 flex items-center gap-3 transition hover:scale-[1.01]"
+                                :class="[`card-item item-${index + 1}`, card.bgClass, card.borderClass, index >= 2 ? 'hidden sm:flex' : 'flex']"
+                                class="border rounded-xl p-3 items-center gap-3 transition hover:scale-[1.01]"
                             >
                                 <div :class="card.iconBgClass" class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center">
                                     <i :class="[card.icon, card.iconTextClass, 'text-lg']" aria-hidden="true"></i>
@@ -787,7 +768,7 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- PLATFORM SHOWCASE -->
-        <WelcomeShowcase variant="platform" :join-url="heroPrimaryCta" />
+        <WelcomeShowcase variant="platform" :join-url="heroPrimaryCta" :motion-paused="motionPaused" :hide-motion-toggle="true" />
 
         <!-- PROBLEM / LÖSUNG -->
         <section class="py-16 sm:py-24 px-4 border-t border-border/60">
@@ -852,7 +833,7 @@ const onBannerSecondaryCtaClick = () => {
                 <!-- Tabs -->
                 <div class="mb-8 flex justify-center px-2" data-reveal data-reveal-delay="60">
                     <div
-                        class="inline-flex bg-card border border-border rounded-full p-1 gap-1 flex-wrap justify-center shadow-sm"
+                        class="inline-flex max-w-full overflow-x-auto bg-card border border-border rounded-full p-1 gap-1 flex-nowrap shadow-sm no-scrollbar"
                         role="tablist"
                         :aria-label="t('guest.welcome.benefits.audience_label')"
                     >
@@ -910,20 +891,25 @@ const onBannerSecondaryCtaClick = () => {
                     id="tabpanel-sportler"
                     role="tabpanel"
                     aria-labelledby="tab-sportler"
-                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
                 >
                     <div
                         v-for="card in benefitCards.sportler"
                         :key="card[1]"
-                        :class="card[3] || ''"
-                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-3.5 sm:p-5"
+                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-blue/15 flex items-center justify-center mb-2 sm:mb-3">
                             <i :class="[card[0], 'text-readable-accent text-lg sm:text-xl']" aria-hidden="true"></i>
                         </div>
-                        <h4 class="font-heading font-600 text-xs sm:text-sm mb-1 leading-tight">{{ t(card[1]) }}</h4>
+                        <h4 class="font-heading font-600 text-sm mb-1 leading-tight">{{ t(card[1]) }}</h4>
                         <p class="text-xs text-secondary leading-snug">{{ t(card[2]) }}</p>
                     </div>
+                    <Link
+                        :href="route('register', { account: 'athlete' })"
+                        class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-air-blue px-6 py-3 text-sm font-bold text-on-accent transition hover:bg-blue-600 hover:text-white"
+                    >
+                        <i class="las la-arrow-right" aria-hidden="true"></i>{{ t('Als Sportler starten') }}
+                    </Link>
                 </div>
 
                 <div
@@ -1007,7 +993,7 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- COMMUNITY SHOWCASE -->
-        <WelcomeShowcase variant="community" :join-url="heroPrimaryCta" />
+        <WelcomeShowcase variant="community" :join-url="heroPrimaryCta" :motion-paused="motionPaused" :hide-motion-toggle="true" />
 
         <!-- FUNKTIONEN -->
         <section
@@ -1044,7 +1030,7 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- TOOLS SHOWCASE -->
-        <WelcomeShowcase variant="tools" :join-url="heroPrimaryCta" />
+        <WelcomeShowcase variant="tools" :join-url="heroPrimaryCta" :motion-paused="motionPaused" :hide-motion-toggle="true" />
 
         <!-- SPORTARTEN -->
         <section id="sportarten" class="py-16 sm:py-24 px-4 border-t border-border/60">
@@ -1154,13 +1140,14 @@ const onBannerSecondaryCtaClick = () => {
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.blog.title') }}</h2>
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <article
+                    <Link
                         v-for="(card, index) in blogCards"
                         :key="card[3]"
+                        :href="safeRoute('guest.blog.index', '/blog')"
                         data-reveal
                         :data-reveal-delay="index * 90"
                         :class="card[1] === 'air-blue' ? 'hover:border-air-blue/40' : card[1] === 'air-green' ? 'hover:border-air-green/40' : 'hover:border-air-orange/40'"
-                        class="grad-card interactive-card rounded-2xl overflow-hidden group transition"
+                        class="grad-card interactive-card block rounded-2xl overflow-hidden group transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-air-blue"
                     >
                         <div class="relative h-48 overflow-hidden">
                             <img
@@ -1182,7 +1169,7 @@ const onBannerSecondaryCtaClick = () => {
                             <h3 :class="card[1] === 'air-blue' ? 'group-hover:text-readable-accent' : card[1] === 'air-green' ? 'group-hover:text-readable-emerald' : 'group-hover:text-readable-orange'" class="font-heading font-700 text-base mb-2 transition">{{ t(card[3]) }}</h3>
                             <p class="text-xs sm:text-sm text-secondary leading-relaxed">{{ t(card[4]) }}</p>
                         </div>
-                    </article>
+                    </Link>
                 </div>
             </div>
         </section>
@@ -1249,14 +1236,19 @@ const onBannerSecondaryCtaClick = () => {
                                 autocomplete="name"
                                 required
                                 maxlength="100"
-                                aria-describedby="cf-name-help"
+                                :aria-invalid="Boolean(form.errors.name)"
+                                :aria-describedby="form.errors.name ? 'cf-name-help cf-name-error' : 'cf-name-help'"
                                 type="text"
                                 ref="nameInputRef"
                                 :placeholder="t('guest.welcome.contact.name_placeholder')"
                                 @input="clearFieldError('name')"
-                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
+                                :class="form.errors.name ? 'border-red-500/80' : 'border-border'"
+                                class="w-full bg-inputBg border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
                             >
                             <p id="cf-name-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.name_help') }}</p>
+                            <p v-if="form.errors.name" id="cf-name-error" role="alert" class="mt-1.5 text-xs font-medium text-readable-red">
+                                {{ form.errors.name }}
+                            </p>
                         </div>
                         <div>
                             <label for="cf-email" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.email_label') }}</label>
@@ -1267,14 +1259,19 @@ const onBannerSecondaryCtaClick = () => {
                                 autocomplete="email"
                                 required
                                 maxlength="150"
-                                aria-describedby="cf-email-help"
+                                :aria-invalid="Boolean(form.errors.email)"
+                                :aria-describedby="form.errors.email ? 'cf-email-help cf-email-error' : 'cf-email-help'"
                                 type="email"
                                 ref="emailInputRef"
                                 @input="clearFieldError('email')"
                                 :placeholder="t('guest.welcome.contact.email_placeholder')"
-                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
+                                :class="form.errors.email ? 'border-red-500/80' : 'border-border'"
+                                class="w-full bg-inputBg border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
                             >
                             <p id="cf-email-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.email_help') }}</p>
+                            <p v-if="form.errors.email" id="cf-email-error" role="alert" class="mt-1.5 text-xs font-medium text-readable-red">
+                                {{ form.errors.email }}
+                            </p>
                         </div>
                     </div>
                     <div>
@@ -1286,13 +1283,18 @@ const onBannerSecondaryCtaClick = () => {
                             required
                             rows="4"
                             maxlength="2000"
-                            aria-describedby="cf-msg-help"
+                            :aria-invalid="Boolean(form.errors.message)"
+                            :aria-describedby="form.errors.message ? 'cf-msg-help cf-msg-error' : 'cf-msg-help'"
                             :placeholder="t('guest.welcome.contact.message_placeholder')"
                             ref="messageInputRef"
                             @input="clearFieldError('message')"
-                            class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition resize-none"
+                            :class="form.errors.message ? 'border-red-500/80' : 'border-border'"
+                            class="w-full bg-inputBg border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition resize-none"
                         ></textarea>
                         <p id="cf-msg-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.message_help') }}</p>
+                        <p v-if="form.errors.message" id="cf-msg-error" role="alert" class="mt-1.5 text-xs font-medium text-readable-red">
+                            {{ form.errors.message }}
+                        </p>
                     </div>
                     <button
                         type="submit"
@@ -1392,7 +1394,26 @@ const onBannerSecondaryCtaClick = () => {
         </main>
 
         <!-- FOOTER -->
-        <Footer />
+        <div class="pb-20 sm:pb-0">
+            <Footer />
+        </div>
+
+        <!-- STICKY MOBILE CTA BAR -->
+        <Transition name="audience-fade">
+            <div
+                v-if="scrollProgress > 0.08"
+                class="sm:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-4 py-3 shadow-lg"
+            >
+                <a
+                    :href="heroPrimaryCta"
+                    @click="onBannerPrimaryCtaClick"
+                    class="flex w-full min-h-11 items-center justify-center gap-2 rounded-full bg-air-blue px-6 py-2.5 text-sm font-bold text-on-accent shadow-sm transition hover:bg-blue-600 hover:text-white"
+                >
+                    {{ heroPrimaryCtaLabel }}
+                    <i class="las la-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        </Transition>
     </div>
 </template>
 
@@ -1704,6 +1725,15 @@ details summary::-webkit-details-marker {
 
 details summary {
     list-style: none;
+}
+
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
 }
 
 @media (max-width: 639px) {

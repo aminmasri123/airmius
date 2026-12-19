@@ -1648,6 +1648,8 @@ HEAD;;clubs/{club};;0;;
 PUT;;clubs/{club};302;4;302;Tests\Feature\ClubProfileSplitPermissionsTest::test_web_and_mobile_club_names_keep_unicode_after_correction_and_reject_blank_input
 DELETE;;clubs/{club};302;1;302;Tests\Feature\ClubDeletionLifecycleTest::test_web_delete_uses_same_confirmation_and_grace_period
 POST;;clubs/{club}/club-external-members/{externalMember}/merge/{user};;0;;
+GET;;club-member-invitations/token/{token};200;1;200;Tests\Feature\ClubMemberInvitationFlowTest::test_web_invitation_page_shows_confirmation_and_supports_decline_without_404
+GET;;clubs/{club}/administration;200;1;200;Tests\Feature\ClubAdministrationMembersPayloadTest::test_administration_payload_includes_member_avatars_active_roles_and_delegations
 GET;;clubs/{club}/communication;200,403;2;200;Tests\Feature\UiEntryPointTest::test_club_communication_and_deletion_use_the_club_in_the_url
 HEAD;;clubs/{club}/communication;;0;;
 GET;;clubs/{club}/deletion;;0;;
