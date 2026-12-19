@@ -115,6 +115,13 @@ class Team extends Model
         return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
     }
 
+    public function externalMembers()
+    {
+        return $this->belongsToMany(ClubExternalMember::class, 'club_external_member_team')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
     public function events()
     {
         return $this->hasMany(Event::class);

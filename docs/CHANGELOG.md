@@ -1,5 +1,12 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Externe Vereinsmitglieder ohne Konto im Team-Kader verwalten (Backend & Web)
+
+- **Datenbank & Models (`2026_12_19_132000_create_club_external_member_team_table.php`, `Team.php`, `ClubExternalMember.php`):** Neue Zuordnungstabelle `club_external_member_team` und `externalMembers()`/`teams()`-Relationen, damit bestehende externe Vereinsmitglieder ohne Airmius-Konto Team-Kadern zugeordnet werden können.
+- **Backend & Datenschutz (`TeamController.php`, `routes/auth.php`, `ClubProfilePayloadService.php`, `ClubExternalMemberMergeService.php`):** Neue Endpunkte `auth.teams.external-members.store`, `auth.teams.external-members.invite`, `auth.teams.external-members.destroy` und `auth.teams.broadcast-mail.store` (Team-Rundmail an interne und externe Kader-Mitglieder) mit `manageMembers`/`removeMember`-Policies, Mandantentrennung, fester Rolle `Player`, E-Mail-Maskierung für Nicht-Manager sowie automatischer Übernahme der Team-Zuordnungen beim Konto-Merge (`ClubExternalMemberMergeService::transferRecords`).
+- **Web (`TeamsClubTeamGrid.vue`, `useTeamsWorkspace.js`, `public/build/*`):** Im Kader-Formular auf `/teams` gibt es nun einen Umschalter zwischen **Intern (mit Konto)** und **Extern (ohne Konto)**, einen **Suchfilter** (Name oder E-Mail), optionale **Einladungsoptionen** (für externe Mitglieder nur per E-Mail mit UI-Schutz bei fehlender E-Mail; für interne Mitglieder wahlweise App, E-Mail oder beides), ein **„Eingeladen“**-Badge inkl. **„Einladen / Erneut einladen“**-Button an externen Kader-Mitgliedern sowie ein **„E-Mail an Team senden“**-Rundmail-Formular für interne und externe Kader-Mitglieder.
+- **Tests (`tests/Feature/TeamExternalMemberTest.php`):** Feature-Tests für Hinzufügen/Entfernen, Mandantentrennung, Rollen-Berechtigung und automatische Merge-Übernahme ergänzt.
+
 ## 19.12.2026 · Profilbild-Vorschau mit Zoom & Verschieben für Nutzer, Vereine und Teams (Web)
 
 - **Neue Komponente (`resources/js/Components/ImageCropModal.vue`):** Wiederverwendbarer, barrierefreier Zuschneide-Dialog (`role="dialog"`, Tastatur-, Maus-, Touch-, Pinch-to-Zoom-, Doppelklick- & Mausrad-Steuerung, Ausrichtungsraster beim Verschieben, Zoom-Regler 100 %–300 %, Zurücksetzen, runde Vorschau-Maske, DE/EN/FR/AR, RTL-kompatibel), der das ausgewählte Bild vor dem Upload quadratisch (`512×512`) zuschneidet.

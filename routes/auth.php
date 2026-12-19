@@ -534,6 +534,17 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/teams/{team}/members', [TeamController::class, 'storeMember'])
         ->middleware(EnsureApiCorsHeaders::class)
         ->name('auth.teams.members.store');
+    Route::post('/teams/{team}/external-members', [TeamController::class, 'storeExternalMember'])
+        ->middleware(EnsureApiCorsHeaders::class)
+        ->name('auth.teams.external-members.store');
+    Route::post('/teams/{team}/external-members/{externalMember}/invite', [TeamController::class, 'inviteExternalMember'])
+        ->middleware(EnsureApiCorsHeaders::class)
+        ->name('auth.teams.external-members.invite');
+    Route::delete('/teams/{team}/external-members/{externalMember}', [TeamController::class, 'removeExternalMember'])
+        ->name('auth.teams.external-members.destroy');
+    Route::post('/teams/{team}/broadcast-mail', [TeamController::class, 'sendTeamBroadcastMail'])
+        ->middleware(EnsureApiCorsHeaders::class)
+        ->name('auth.teams.broadcast-mail.store');
     Route::post('/team-role-offers/{offer}/{decision}', [TeamRoleOfferController::class, 'respond'])->whereIn('decision', ['accept', 'decline', 'cancel'])->name('auth.team-role-offers.respond');
     Route::put('/teams/{team}/members/{user}', [TeamController::class, 'updateMember'])
         ->middleware(EnsureApiCorsHeaders::class)

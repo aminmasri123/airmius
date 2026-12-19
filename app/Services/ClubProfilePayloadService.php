@@ -33,7 +33,7 @@ class ClubProfilePayloadService
             ...($club->can_manage && ClubPermissions::allows($club, $viewer, ClubPermissions::CLUB_LEGAL_EDIT)
                 ? ['official_club_number', 'requested_official_club_number', 'sepa_account_holder', 'sepa_iban', 'sepa_bic']
                 : []),
-            'users', 'teams', 'sponsors', 'jobs', 'yearPeriods', 'departments',
+            'users', 'externalMembers', 'teams', 'sponsors', 'jobs', 'yearPeriods', 'departments',
             'has_member_card', 'can_manage', 'can_view_communication', 'can_review_sponsor_partnerships',
             'can_view_recruiting', 'can_manage_jobs', 'can_edit_jobs', 'can_publish_jobs', 'can_delete_jobs',
             'can_edit_teams', 'can_create_teams_globally', 'team_creation_departments', 'can_delete',
@@ -43,6 +43,18 @@ class ClubProfilePayloadService
             $member->pivot?->setVisible(['role', 'roles']);
             if (! $club->can_manage) {
                 $member->makeHidden('email');
+            }
+        }
+        $canManageAnyTeam = $club->can_manage
+            || $club->teams->contains(fn ($team) => (bool) ($team->can_manage_members ?? false));
+        if (! $canManageAnyTeam) {
+            $club->setRelation('externalMembers', collect());
+        }
+        foreach ($club->teams as $team) {
+            if (! ($team->can_manage_members ?? false) && ! $club->can_manage && $team->relationLoaded('externalMembers')) {
+                foreach ($team->externalMembers as $externalMember) {
+                    $externalMember->makeHidden('email');
+                }
             }
         }
     }

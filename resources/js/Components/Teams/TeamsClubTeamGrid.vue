@@ -1,7 +1,7 @@
 ﻿<script setup>
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
-import { Link } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { Link, router } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -31,6 +31,91 @@ const props = defineProps({
 })
 
 const { locale } = useI18n()
+
+const broadcastOpen = ref({})
+const broadcastForms = ref({})
+const broadcastNotices = ref({})
+const broadcastSending = ref({})
+const externalInviting = ref({})
+
+const broadcastFormFor = (team) => {
+    broadcastForms.value[team.id] ??= {
+        subject: '',
+        body: '',
+        include_internal: true,
+        include_external: true,
+    }
+    return broadcastForms.value[team.id]
+}
+
+const selectedExternalMemberMissingEmail = (team) => {
+    const form = props.teamMemberFormFor(team)
+    if (form.member_type !== 'external' || !form.user_id) {
+        return false
+    }
+    const selected = props.availableTeamMemberOptions(team).find((option) => option.key === form.user_id)
+    if (!selected) {
+        return false
+    }
+    const missing = !selected.email
+    if (missing && form.send_invitation) {
+        form.send_invitation = false
+    }
+    return missing
+}
+
+const inviteExternalRosterMember = (team, member) => {
+    const key = `${team.id}:${member.id}`
+    if (externalInviting.value[key]) return
+    externalInviting.value[key] = true
+    broadcastNotices.value[team.id] = null
+
+    router.post(route('auth.teams.external-members.invite', [team.id, member.id]), {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            broadcastNotices.value[team.id] = { type: 'success', text: `E-Mail-Einladung an ${member.name} wurde gesendet.` }
+        },
+        onError: (errors) => {
+            broadcastNotices.value[team.id] = {
+                type: 'error',
+                text: errors.email || Object.values(errors)[0] || 'E-Mail-Einladung konnte nicht gesendet werden.',
+            }
+        },
+        onFinish: () => {
+            externalInviting.value[key] = false
+        },
+    })
+}
+
+const sendTeamBroadcast = (team) => {
+    const form = broadcastFormFor(team)
+    if (broadcastSending.value[team.id]) return
+    broadcastSending.value[team.id] = true
+    broadcastNotices.value[team.id] = null
+
+    router.post(route('auth.teams.broadcast-mail.store', team.id), form, {
+        preserveScroll: true,
+        onSuccess: () => {
+            broadcastForms.value[team.id] = {
+                subject: '',
+                body: '',
+                include_internal: true,
+                include_external: true,
+            }
+            broadcastOpen.value[team.id] = false
+            broadcastNotices.value[team.id] = { type: 'success', text: 'Team-E-Mail wurde versendet.' }
+        },
+        onError: (errors) => {
+            broadcastNotices.value[team.id] = {
+                type: 'error',
+                text: errors.recipients || errors.subject || errors.body || Object.values(errors)[0] || 'Team-E-Mail konnte nicht gesendet werden.',
+            }
+        },
+        onFinish: () => {
+            broadcastSending.value[team.id] = false
+        },
+    })
+}
 
 const copy = {
     de: {
@@ -152,7 +237,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         </Link>
 
                         <p class="text-xs text-secondary">
-                            {{ $t('teams_workspace.ui.member_count', { count: team.users?.length || 0 }) }}
+                            {{ $t('teams_workspace.ui.member_count', { count: (team.users?.length || 0) + (team.external_members?.length || 0) }) }}
                         </p>
                     </div>
                 </div>
@@ -225,48 +310,265 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         {{ member.id === user?.id ? $t('teams_workspace.ui.leave_team') : $t('teams_workspace.ui.remove_member') }}
                     </button>
                 </div>
+
+                <div
+                    v-for="member in (team.external_members || [])"
+                    :key="`external-${member.id}`"
+                    class="flex items-center gap-3 rounded-lg p-2 hover:bg-muted"
+                >
+                    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+                        {{ initials(member.name) }}
+                    </div>
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="truncate text-sm font-medium text-primary">
+                                {{ member.name }}
+                            </p>
+                            <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary">
+                                Ohne Konto
+                            </span>
+                            <span
+                                v-if="member.invitation_status === 'pending'"
+                                class="shrink-0 rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-medium text-primary"
+                            >
+                                Eingeladen
+                            </span>
+                        </div>
+
+                        <p class="truncate text-xs text-secondary">
+                            {{ teamRoleLabel(member.pivot?.role || 'Player') }}<template v-if="member.email"> · {{ member.email }}</template>
+                        </p>
+                    </div>
+
+                    <button
+                        v-if="team.can_manage_members && member.email"
+                        type="button"
+                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-card disabled:opacity-50"
+                        :disabled="externalInviting[`${team.id}:${member.id}`]"
+                        @click="inviteExternalRosterMember(team, member)"
+                    >
+                        {{ member.invitation_status === 'pending' ? 'Erneut einladen' : 'Einladen' }}
+                    </button>
+
+                    <span
+                        v-else
+                        class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
+                    >
+                        {{ teamRoleLabel(member.pivot?.role || 'Player') }}
+                    </span>
+
+                    <button
+                        v-if="team.can_remove_members"
+                        type="button"
+                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
+                        @click="removeTeamMember(team, member, true)"
+                    >
+                        {{ $t('teams_workspace.ui.remove_member') }}
+                    </button>
+                </div>
             </div>
 
             <form
                 v-if="team.can_manage"
-                class="grid gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
+                class="space-y-3 border-t border-border pt-3"
                 @submit.prevent="addTeamMember(team)"
             >
-                <select
-                    v-model="teamMemberFormFor(team).user_id"
-                    class="min-w-0 rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                >
-                    <option value="">{{ $t('teams_workspace.ui.choose_member') }}</option>
-                    <option
-                        v-for="member in availableTeamMemberOptions(team)"
-                        :key="member.id"
-                        :value="member.id"
-                    >
-                        {{ member.name }} · {{ member.email }}
-                    </option>
-                </select>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-lg border border-border bg-inputBg p-0.5 text-xs">
+                        <button
+                            type="button"
+                            class="rounded-md px-2.5 py-1 font-semibold transition"
+                            :class="teamMemberFormFor(team).member_type !== 'external'
+                                ? 'bg-buttonPrimary text-buttonTextPrimary'
+                                : 'text-secondary hover:text-primary'"
+                            @click="teamMemberFormFor(team).member_type = 'internal'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).invitation_channel = 'internal'"
+                        >
+                            Intern (mit Konto)
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-md px-2.5 py-1 font-semibold transition"
+                            :class="teamMemberFormFor(team).member_type === 'external'
+                                ? 'bg-buttonPrimary text-buttonTextPrimary'
+                                : 'text-secondary hover:text-primary'"
+                            @click="teamMemberFormFor(team).member_type = 'external'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).role = 'Player'; teamMemberFormFor(team).invitation_channel = 'email'"
+                        >
+                            Extern (ohne Konto)
+                        </button>
+                    </div>
 
-                <select
-                    v-model="teamMemberFormFor(team).role"
-                    class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                >
-                    <option
-                        v-for="role in teamRoles"
-                        :key="role"
-                        :value="role"
+                    <input
+                        v-model="teamMemberFormFor(team).search"
+                        type="search"
+                        placeholder="Mitglied suchen (Name oder E-Mail)..."
+                        class="min-w-[12rem] flex-1 rounded border border-border bg-inputBg px-3 py-1.5 text-xs text-primary placeholder:text-secondary"
                     >
-                        {{ teamRoleLabel(role) }}
-                    </option>
-                </select>
+                </div>
 
-                <button
-                    type="submit"
-                    class="rounded bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
-                    :disabled="!teamMemberFormFor(team).user_id"
-                >
-                    {{ $t('teams_workspace.ui.add_member') }}
-                </button>
+                <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+                    <select
+                        v-model="teamMemberFormFor(team).user_id"
+                        class="min-w-0 rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                    >
+                        <option value="">
+                            {{ teamMemberFormFor(team).member_type === 'external'
+                                ? 'Externes Vereinsmitglied wählen'
+                                : $t('teams_workspace.ui.choose_member') }}
+                        </option>
+                        <option
+                            v-for="member in availableTeamMemberOptions(team)"
+                            :key="member.key"
+                            :value="member.key"
+                        >
+                            {{ member.name }}<template v-if="member.email"> · {{ member.email }}</template><template v-if="member.type === 'external'"> (ohne Konto)</template>
+                        </option>
+                    </select>
+
+                    <select
+                        v-model="teamMemberFormFor(team).role"
+                        :disabled="teamMemberFormFor(team).member_type === 'external'"
+                        class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60"
+                    >
+                        <option
+                            v-for="role in teamRoles"
+                            :key="role"
+                            :value="role"
+                        >
+                            {{ teamRoleLabel(role) }}
+                        </option>
+                    </select>
+
+                    <button
+                        type="submit"
+                        class="rounded bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
+                        :disabled="!teamMemberFormFor(team).user_id"
+                    >
+                        {{ teamMemberFormFor(team).send_invitation
+                            ? (teamMemberFormFor(team).member_type === 'external' ? 'Hinzufügen & einladen' : 'Einladung senden')
+                            : $t('teams_workspace.ui.add_member') }}
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 text-xs text-secondary">
+                    <label
+                        class="inline-flex items-center gap-2 text-primary"
+                        :class="selectedExternalMemberMissingEmail(team) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+                    >
+                        <input
+                            v-model="teamMemberFormFor(team).send_invitation"
+                            type="checkbox"
+                            :disabled="selectedExternalMemberMissingEmail(team)"
+                            class="rounded border-border text-buttonPrimary focus:ring-0 disabled:opacity-50"
+                        >
+                        <span>
+                            {{ teamMemberFormFor(team).member_type === 'external'
+                                ? 'E-Mail-Einladung senden'
+                                : 'Einladung senden' }}
+                        </span>
+                    </label>
+
+                    <select
+                        v-if="teamMemberFormFor(team).send_invitation && teamMemberFormFor(team).member_type !== 'external'"
+                        v-model="teamMemberFormFor(team).invitation_channel"
+                        class="rounded border border-border bg-inputBg px-2.5 py-1 text-xs text-primary"
+                    >
+                        <option value="internal">Intern (App-Benachrichtigung)</option>
+                        <option value="email">Extern (E-Mail)</option>
+                        <option value="both">Intern &amp; E-Mail</option>
+                    </select>
+
+                    <span
+                        v-if="selectedExternalMemberMissingEmail(team)"
+                        class="text-xs text-readable-red"
+                    >
+                        Dieses externe Mitglied hat keine E-Mail-Adresse hinterlegt.
+                    </span>
+
+                    <span
+                        v-else-if="teamMemberFormFor(team).send_invitation && teamMemberFormFor(team).member_type === 'external'"
+                        class="text-xs text-secondary"
+                    >
+                        Für externe Mitglieder ohne Konto ist nur eine E-Mail-Einladung möglich.
+                    </span>
+                </div>
             </form>
+
+            <section
+                v-if="team.can_manage_members"
+                class="space-y-2 border-t border-border pt-3"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                        type="button"
+                        class="rounded border border-border bg-inputBg px-3 py-1.5 text-xs font-semibold text-primary hover:border-borderHover"
+                        @click="broadcastOpen[team.id] = !broadcastOpen[team.id]"
+                    >
+                        {{ broadcastOpen[team.id] ? 'Team-E-Mail schließen' : 'E-Mail an Team senden' }}
+                    </button>
+
+                    <p
+                        v-if="broadcastNotices[team.id]"
+                        class="text-xs font-medium"
+                        :class="broadcastNotices[team.id].type === 'error' ? 'text-readable-red' : 'text-readable-green'"
+                    >
+                        {{ broadcastNotices[team.id].text }}
+                    </p>
+                </div>
+
+                <form
+                    v-if="broadcastOpen[team.id]"
+                    class="space-y-2 rounded-lg border border-border bg-card p-3"
+                    @submit.prevent="sendTeamBroadcast(team)"
+                >
+                    <input
+                        v-model="broadcastFormFor(team).subject"
+                        type="text"
+                        required
+                        maxlength="160"
+                        placeholder="Betreff der Team-E-Mail..."
+                        class="w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary placeholder:text-secondary"
+                    >
+
+                    <textarea
+                        v-model="broadcastFormFor(team).body"
+                        rows="3"
+                        required
+                        maxlength="5000"
+                        placeholder="Nachricht an alle ausgewählten Kader-Mitglieder..."
+                        class="w-full rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary placeholder:text-secondary"
+                    />
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex flex-wrap items-center gap-3 text-primary">
+                            <label class="inline-flex cursor-pointer items-center gap-1.5">
+                                <input
+                                    v-model="broadcastFormFor(team).include_internal"
+                                    type="checkbox"
+                                    class="rounded border-border text-buttonPrimary focus:ring-0"
+                                >
+                                <span>Interne Mitglieder</span>
+                            </label>
+                            <label class="inline-flex cursor-pointer items-center gap-1.5">
+                                <input
+                                    v-model="broadcastFormFor(team).include_external"
+                                    type="checkbox"
+                                    class="rounded border-border text-buttonPrimary focus:ring-0"
+                                >
+                                <span>Externe Mitglieder (ohne Konto)</span>
+                            </label>
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="rounded bg-buttonPrimary px-3 py-1.5 text-xs font-semibold text-buttonTextPrimary disabled:opacity-50"
+                            :disabled="broadcastSending[team.id] || (!broadcastFormFor(team).include_internal && !broadcastFormFor(team).include_external)"
+                        >
+                            {{ broadcastSending[team.id] ? 'Wird gesendet...' : 'Rundmail senden' }}
+                        </button>
+                    </div>
+                </form>
+            </section>
 
             <section class="rounded-lg border border-border bg-card p-3">
                 <button

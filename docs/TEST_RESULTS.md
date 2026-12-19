@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Externe Vereinsmitglieder ohne Konto im Team-Kader verwalten (Backend & Web)
+
+- Geändert / neu: `database/migrations/2026_12_19_132000_create_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Models/ClubExternalMember.php`, `app/Http/Controllers/TeamController.php`, `app/Services/ClubExternalMemberMergeService.php`, `app/Services/ClubProfilePayloadService.php`, `routes/auth.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `tests/Feature/TeamExternalMemberTest.php`, `public/build/*`.
+- `php -l` auf alle 8 geänderten/neuen PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.275 Module, `✓ built in 16.97s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/TeamExternalMemberTest.php` (PHPUnit meldet in dieser Windows-Sandbox `Cannot open bootstrap script "vendor/autoload.php"`). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Profilbild-Vorschau mit Zoom & Verschieben für Nutzer, Vereine und Teams (Web)
 
 - Geändert / neu: `resources/js/Components/ImageCropModal.vue`, `resources/js/Pages/Profile/Partials/UpdateProfileInformationForm.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `public/build/*`.

@@ -138,6 +138,13 @@ class ClubExternalMember extends Model
         return $this->belongsTo(Club::class);
     }
 
+    public function teams()
+    {
+        return $this->belongsToMany(Team::class, 'club_external_member_team')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

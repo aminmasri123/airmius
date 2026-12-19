@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\VerifiesSearchActor;
 use App\Http\Resources\Api\V1\TeamResource;
 use App\Models\Club;
+use App\Models\ClubExternalMember;
 use App\Models\Conversation;
 use App\Models\Invoice;
 use App\Models\OrganizationJob;
@@ -33,6 +34,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -85,6 +87,15 @@ class TeamController extends Controller
             ->orderBy('name')
             ->with([
                 'users:id,name,email,profile_photo_path',
+                'externalMembers' => fn ($query) => $query
+                    ->whereNull('linked_user_id')
+                    ->whereNull('membership_ended_at')
+                    ->where(function ($statusQuery) {
+                        $statusQuery->whereNull('membership_status')
+                            ->orWhere('membership_status', '!=', 'former');
+                    })
+                    ->orderBy('name')
+                    ->select(['id', 'club_id', 'name', 'email', 'membership_status', 'invitation_status']),
                 'sponsors' => fn ($query) => $query->latest('id'),
                 'jobs' => fn ($query) => $query->with('sport:id,name,slug')->latest('id'),
                 'yearPeriods' => fn ($query) => $query
@@ -92,9 +103,10 @@ class TeamController extends Controller
                     ->orderByDesc('starts_on'),
                 'departments:id,club_id,name',
                 'teams' => fn ($query) => $query
-                    ->withCount('users')
+                    ->withCount(['users', 'externalMembers'])
                     ->with([
                         'users:id,name',
+                        'externalMembers:id,club_id,name,email,membership_status,invitation_status',
                         'sportYearPeriod',
                         'joinRequests' => fn ($query) => $query
                             ->where('status', 'pending')
@@ -922,6 +934,8 @@ class TeamController extends Controller
         $data = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
             'role' => ['required', Rule::in(Team::ROLES)],
+            'send_invitation' => ['sometimes', 'boolean'],
+            'invitation_channel' => ['sometimes', 'nullable', Rule::in(['internal', 'email', 'both'])],
         ]);
 
         if ($data['role'] !== TeamRoles::PLAYER) {
@@ -939,6 +953,89 @@ class TeamController extends Controller
             throw ValidationException::withMessages([
                 'user_id' => __('organization.team.member_already_added'),
             ]);
+        }
+
+        if (! empty($data['send_invitation'])) {
+            $channel = $data['invitation_channel'] ?: 'internal';
+            if (in_array($channel, ['email', 'both'], true) && blank($member->email)) {
+                throw ValidationException::withMessages([
+                    'user_id' => __('organization.team.email_invitation_failed'),
+                ]);
+            }
+
+            ClubActiveMembership::assertTeamEntryAllowed($team->club, $member->id);
+            $this->planFeatures->ensureCanSendMemberInvitations($team->club);
+
+            $invitation = TeamInvitation::updateOrCreate(
+                ['team_id' => $team->id, 'recipient_id' => $member->id],
+                [
+                    'inviter_id' => $request->user()->id,
+                    'email' => $member->email,
+                    'token' => Str::random(64),
+                    'role' => $data['role'],
+                    'status' => 'pending',
+                    'invited_at' => now(),
+                    'responded_at' => null,
+                ],
+            );
+
+            if (in_array($channel, ['internal', 'both'], true)) {
+                $coachInvitation = $data['role'] === 'Coach';
+                AppNotification::sendLocalized(
+                    $member,
+                    $coachInvitation ? 'team.trainer_mentioned' : 'team.invite',
+                    $coachInvitation
+                        ? 'organization.notifications.team_coach_invite_title'
+                        : 'organization.notifications.team_invite_title',
+                    $coachInvitation
+                        ? 'organization.notifications.team_coach_invite_body'
+                        : 'organization.notifications.team_invite_body',
+                    [
+                        'team' => $team->name,
+                        'role' => AppNotification::translatedReplacement(
+                            'organization.roles.team.'.strtolower($data['role']),
+                            TeamRoles::definition($data['role'])['label'] ?? $data['role'],
+                        ),
+                    ],
+                    [
+                        'url' => route('auth.teams.index', ['team_invitation' => $invitation->id]),
+                        'team_id' => $team->id,
+                        'team_name' => $team->name,
+                        'club_id' => $team->club_id,
+                        'club_name' => $team->club?->name,
+                        'invitation_id' => $invitation->id,
+                        'role' => $data['role'],
+                        'inviter_id' => $request->user()->id,
+                        'inviter_name' => $request->user()->name,
+                        'inviter_email' => $request->user()->email,
+                    ],
+                );
+            }
+
+            if (in_array($channel, ['email', 'both'], true)) {
+                try {
+                    Notification::route('mail', strtolower($member->email))
+                        ->notify(new ExternalTeamInvitation($invitation->load('team')));
+                } catch (Throwable $exception) {
+                    Log::warning('Team invitation mail for internal member failed.', [
+                        'team_id' => $team->id,
+                        'club_id' => $team->club_id,
+                        'user_id' => $member->id,
+                        'exception' => $exception::class,
+                        'message' => $exception->getMessage(),
+                    ]);
+
+                    throw ValidationException::withMessages([
+                        'user_id' => __('organization.team.email_invitation_failed'),
+                    ]);
+                }
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json(['invited' => true, 'invitation_id' => $invitation->id]);
+            }
+
+            return back()->with('success', __('organization.team.invitation_sent'));
         }
 
         DB::transaction(function () use ($team, $member, $data) {
@@ -973,6 +1070,245 @@ class TeamController extends Controller
         }
 
         return back()->with('success', __('organization.team.member_added'));
+    }
+
+    public function storeExternalMember(Request $request, Team $team)
+    {
+        $this->authorize('manageMembers', $team);
+
+        $data = $request->validate([
+            'club_external_member_id' => ['required', 'integer', 'exists:club_external_members,id'],
+            'send_invitation' => ['sometimes', 'boolean'],
+        ]);
+
+        $externalMember = ClubExternalMember::query()->findOrFail($data['club_external_member_id']);
+
+        if (
+            (int) $externalMember->club_id !== (int) $team->club_id
+            || $externalMember->linked_user_id !== null
+            || $externalMember->membership_ended_at !== null
+            || $externalMember->membership_status === 'former'
+        ) {
+            throw ValidationException::withMessages([
+                'club_external_member_id' => __('organization.team.club_member_required'),
+            ]);
+        }
+
+        if ($team->externalMembers()->where('club_external_members.id', $externalMember->id)->exists()) {
+            throw ValidationException::withMessages([
+                'club_external_member_id' => __('organization.team.member_already_added'),
+            ]);
+        }
+
+        $sendInvitation = ! empty($data['send_invitation']);
+        if ($sendInvitation && blank($externalMember->email)) {
+            throw ValidationException::withMessages([
+                'club_external_member_id' => __('organization.team.email_invitation_failed'),
+            ]);
+        }
+
+        $team->externalMembers()->syncWithoutDetaching([
+            $externalMember->id => ['role' => TeamRoles::PLAYER],
+        ]);
+
+        if ($sendInvitation) {
+            $email = strtolower(trim((string) $externalMember->email));
+            $this->planFeatures->ensureCanSendMemberInvitations($team->club);
+
+            $invitation = TeamInvitation::updateOrCreate(
+                ['team_id' => $team->id, 'email' => $email],
+                [
+                    'inviter_id' => $request->user()->id,
+                    'recipient_id' => null,
+                    'token' => Str::random(64),
+                    'role' => TeamRoles::PLAYER,
+                    'status' => 'pending',
+                    'invited_at' => null,
+                    'responded_at' => null,
+                ],
+            );
+
+            try {
+                Notification::route('mail', $email)->notify(new ExternalTeamInvitation($invitation->load('team')));
+                $invitation->forceFill(['invited_at' => now()])->save();
+                $externalMember->forceFill([
+                    'invitation_status' => 'pending',
+                    'invited_at' => now(),
+                ])->save();
+            } catch (Throwable $exception) {
+                Log::warning('External team invitation mail failed.', [
+                    'team_id' => $team->id,
+                    'club_id' => $team->club_id,
+                    'email' => $email,
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                throw ValidationException::withMessages([
+                    'club_external_member_id' => __('organization.team.email_invitation_failed'),
+                ]);
+            }
+        }
+
+        if ($request->expectsJson()) {
+            return new TeamResource($team->fresh()->load(['club.users', 'users', 'externalMembers', 'joinRequests.user'])->loadCount(['users', 'externalMembers', 'events']));
+        }
+
+        return back()->with('success', $sendInvitation ? __('organization.team.email_invitation_sent') : __('organization.team.member_added'));
+    }
+
+    public function removeExternalMember(Request $request, Team $team, ClubExternalMember $externalMember)
+    {
+        $this->authorize('removeMember', $team);
+
+        abort_unless((int) $externalMember->club_id === (int) $team->club_id, 404);
+        abort_unless($team->externalMembers()->where('club_external_members.id', $externalMember->id)->exists(), 404);
+
+        $team->externalMembers()->detach($externalMember->id);
+
+        if ($request->expectsJson()) {
+            return response()->json(['removed' => true]);
+        }
+
+        return back()->with('success', __('organization.team.member_removed'));
+    }
+
+    public function inviteExternalMember(Request $request, Team $team, ClubExternalMember $externalMember)
+    {
+        $this->authorize('manageMembers', $team);
+
+        abort_unless((int) $externalMember->club_id === (int) $team->club_id, 404);
+        abort_unless($team->externalMembers()->where('club_external_members.id', $externalMember->id)->exists(), 404);
+
+        if (blank($externalMember->email)) {
+            throw ValidationException::withMessages([
+                'email' => __('organization.team.email_invitation_failed'),
+            ]);
+        }
+
+        $email = strtolower(trim((string) $externalMember->email));
+        $this->planFeatures->ensureCanSendMemberInvitations($team->club);
+
+        $invitation = TeamInvitation::updateOrCreate(
+            ['team_id' => $team->id, 'email' => $email],
+            [
+                'inviter_id' => $request->user()->id,
+                'recipient_id' => null,
+                'token' => Str::random(64),
+                'role' => TeamRoles::PLAYER,
+                'status' => 'pending',
+                'invited_at' => null,
+                'responded_at' => null,
+            ],
+        );
+
+        try {
+            Notification::route('mail', $email)->notify(new ExternalTeamInvitation($invitation->load('team')));
+            $invitation->forceFill(['invited_at' => now()])->save();
+            $externalMember->forceFill([
+                'invitation_status' => 'pending',
+                'invited_at' => now(),
+            ])->save();
+        } catch (Throwable $exception) {
+            Log::warning('External team invitation resend failed.', [
+                'team_id' => $team->id,
+                'club_id' => $team->club_id,
+                'email' => $email,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw ValidationException::withMessages([
+                'email' => __('organization.team.email_invitation_failed'),
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['invited' => true, 'invitation_id' => $invitation->id]);
+        }
+
+        return back()->with('success', __('organization.team.email_invitation_sent'));
+    }
+
+    public function sendTeamBroadcastMail(Request $request, Team $team)
+    {
+        $this->authorize('manageMembers', $team);
+
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:160'],
+            'body' => ['required', 'string', 'max:5000'],
+            'include_internal' => ['sometimes', 'boolean'],
+            'include_external' => ['sometimes', 'boolean'],
+        ]);
+
+        $includeInternal = array_key_exists('include_internal', $data) ? (bool) $data['include_internal'] : true;
+        $includeExternal = array_key_exists('include_external', $data) ? (bool) $data['include_external'] : true;
+
+        $recipients = collect();
+        if ($includeInternal) {
+            $recipients = $recipients->merge(
+                $team->users()
+                    ->whereNotNull('users.email')
+                    ->pluck('users.email')
+            );
+        }
+        if ($includeExternal) {
+            $recipients = $recipients->merge(
+                $team->externalMembers()
+                    ->whereNull('club_external_members.membership_ended_at')
+                    ->whereNotNull('club_external_members.email')
+                    ->pluck('club_external_members.email')
+            );
+        }
+
+        $emails = $recipients
+            ->map(fn ($email) => strtolower(trim((string) $email)))
+            ->filter(fn ($email) => $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->unique()
+            ->values();
+
+        if ($emails->isEmpty()) {
+            throw ValidationException::withMessages([
+                'recipients' => 'Es wurden keine gültigen E-Mail-Adressen im Kader gefunden.',
+            ]);
+        }
+
+        $sender = $request->user();
+        $subject = '['.$team->name.'] '.trim($data['subject']);
+        $body = trim($data['body']);
+        $sentCount = 0;
+
+        foreach ($emails as $email) {
+            try {
+                Mail::raw($body, function ($message) use ($email, $subject, $sender): void {
+                    $message->to($email)->subject($subject);
+                    if (filled($sender?->email)) {
+                        $message->replyTo($sender->email, $sender->name);
+                    }
+                });
+                $sentCount++;
+            } catch (Throwable $exception) {
+                Log::warning('Team broadcast mail failed for recipient.', [
+                    'team_id' => $team->id,
+                    'club_id' => $team->club_id,
+                    'email' => $email,
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        if ($sentCount === 0) {
+            throw ValidationException::withMessages([
+                'recipients' => 'Die Team-E-Mail konnte nicht versendet werden.',
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['sent_count' => $sentCount]);
+        }
+
+        return back()->with('success', "Team-E-Mail wurde an {$sentCount} Empfänger gesendet.");
     }
 
     public function updateMember(Request $request, Team $team, User $user)

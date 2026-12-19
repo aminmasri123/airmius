@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Support\ClubAuditLog;
 use App\Support\ClubMemberDuplicates;
+use App\Support\TeamRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -156,7 +157,38 @@ class ClubExternalMemberMergeService
             ->where('club_external_member_id', $externalMember->id)
             ->whereNull('user_id')
             ->update(['user_id' => $target->id, 'club_external_member_id' => null]);
+        $this->moveTeamAssignments($club, $externalMember, $target);
         app(ClubMemberNumberService::class)->linkAllocation($externalMember, $target);
+    }
+
+    private function moveTeamAssignments(Club $club, ClubExternalMember $externalMember, User $target): void
+    {
+        $teamIds = DB::table('club_external_member_team')
+            ->join('teams', 'teams.id', '=', 'club_external_member_team.team_id')
+            ->where('teams.club_id', $club->id)
+            ->where('club_external_member_team.club_external_member_id', $externalMember->id)
+            ->pluck('club_external_member_team.team_id');
+
+        foreach ($teamIds as $teamId) {
+            $alreadyInTeam = DB::table('team_user')
+                ->where('team_id', $teamId)
+                ->where('user_id', $target->id)
+                ->exists();
+
+            if (! $alreadyInTeam) {
+                DB::table('team_user')->insert([
+                    'team_id' => $teamId,
+                    'user_id' => $target->id,
+                    'role' => TeamRoles::PLAYER,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        DB::table('club_external_member_team')
+            ->where('club_external_member_id', $externalMember->id)
+            ->delete();
     }
 
     private function moveFinancialRecords(Club $club, ClubExternalMember $external, User $target): void

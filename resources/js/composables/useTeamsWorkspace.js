@@ -307,16 +307,48 @@ const inviteFormFor = (team) => {
 }
 
 const teamMemberFormFor = (team) => {
-    teamMemberForms.value[team.id] ??= { user_id: '', role: 'Player' }
+    teamMemberForms.value[team.id] ??= {
+        user_id: '',
+        role: 'Player',
+        member_type: 'internal',
+        search: '',
+        send_invitation: false,
+        invitation_channel: 'internal',
+    }
     return teamMemberForms.value[team.id]
 }
 
 const availableTeamMemberOptions = (team) => {
     const club = clubForTeam(team)
+    const form = teamMemberFormFor(team)
+    const query = String(form.search || '').trim().toLowerCase()
     const currentMemberIds = new Set((team.users || []).map((member) => Number(member.id)))
+    const currentExternalIds = new Set((team.external_members || []).map((member) => Number(member.id)))
 
-    return (club?.users || [])
-        .filter((member) => !currentMemberIds.has(Number(member.id)))
+    const source = form.member_type === 'external'
+        ? (club?.external_members || [])
+            .filter((member) => !currentExternalIds.has(Number(member.id)))
+            .map((member) => ({
+                key: `external:${member.id}`,
+                type: 'external',
+                id: member.id,
+                name: member.name,
+                email: member.email,
+            }))
+        : (club?.users || [])
+            .filter((member) => !currentMemberIds.has(Number(member.id)))
+            .map((member) => ({
+                key: `user:${member.id}`,
+                type: 'user',
+                id: member.id,
+                name: member.name,
+                email: member.email,
+            }))
+
+    return source
+        .filter((member) => !query
+            || String(member.name || '').toLowerCase().includes(query)
+            || String(member.email || '').toLowerCase().includes(query))
         .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
 }
 
@@ -536,14 +568,49 @@ const addTeamMember = (team) => {
     actionNotice.value = null
     inviteNotices.value[team.id] = null
 
-    router.post(route('auth.teams.members.store', team.id), teamMemberFormFor(team), {
+    const form = teamMemberFormFor(team)
+    const selection = String(form.user_id || '')
+    const isExternal = form.member_type === 'external' || selection.startsWith('external:')
+    const targetId = Number(selection.replace(/^(user:|external:)/, ''))
+
+    const targetRoute = isExternal
+        ? route('auth.teams.external-members.store', team.id)
+        : route('auth.teams.members.store', team.id)
+    const payload = isExternal
+        ? {
+            club_external_member_id: targetId,
+            send_invitation: Boolean(form.send_invitation),
+        }
+        : {
+            user_id: targetId,
+            role: form.role,
+            send_invitation: Boolean(form.send_invitation),
+            invitation_channel: form.send_invitation ? (form.invitation_channel || 'internal') : 'internal',
+        }
+
+    router.post(targetRoute, payload, {
         preserveScroll: true,
         onSuccess: () => {
-            teamMemberForms.value[team.id] = { user_id: '', role: 'Player' }
-            setInviteNotice(team, 'success', tx('messages.member_added', 'Mitglied wurde zum Team hinzugefügt.'))
+            const currentType = form.member_type
+            teamMemberForms.value[team.id] = {
+                user_id: '',
+                role: 'Player',
+                member_type: currentType,
+                search: '',
+                send_invitation: false,
+                invitation_channel: currentType === 'external' ? 'email' : 'internal',
+            }
+            setInviteNotice(
+                team,
+                'success',
+                form.send_invitation
+                    ? tx('messages.invitation_sent', 'Einladung wurde gesendet.')
+                    : tx('messages.member_added', 'Mitglied wurde zum Team hinzugefügt.'),
+            )
         },
         onError: (errors) => {
             const message = errors.user_id
+                || errors.club_external_member_id
                 || errors.role
                 || errors.general
                 || errors.message
@@ -787,8 +854,8 @@ const updateTeamMemberRole = (team, member, role = member.pivot.role) => {
     })
 }
 
-const removeTeamMember = (team, member) => {
-    const isLeavingSelf = member.id === user?.id
+const removeTeamMember = (team, member, isExternal = false) => {
+    const isLeavingSelf = !isExternal && member.id === user?.id
 
     openDeleteModal({
         title: isLeavingSelf
@@ -797,7 +864,7 @@ const removeTeamMember = (team, member) => {
         description: isLeavingSelf
             ? tx('messages.leave_team_message', 'Du kannst dieses Team nur verlassen, wenn alle offenen Rechnungen im zugehörigen Verein ausgeglichen sind.')
             : tx('messages.remove_member_message', 'Das Mitglied wird aus diesem Team entfernt. Die Vereinsmitgliedschaft bleibt bestehen.'),
-        route: 'auth.teams.members.destroy',
+        route: isExternal ? 'auth.teams.external-members.destroy' : 'auth.teams.members.destroy',
         params: [team.id, member.id],
         confirmText: isLeavingSelf ? 'verlassen' : 'entfernen',
         buttonLabel: isLeavingSelf ? tx('messages.leave_team_button', 'Team verlassen') : tx('messages.remove_member_button', 'Mitglied entfernen'),
