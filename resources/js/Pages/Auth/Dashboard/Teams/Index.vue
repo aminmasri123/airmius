@@ -11,7 +11,7 @@ import { useClubSwitch } from "@/composables/useClubSwitch"
 import { usePermissions } from "@/composables/usePermissions"
 import { communicationLabel } from "@/Pages/Auth/Dashboard/Clubs/communicationLabels"
 import teamLifecycleLocalization from "@/i18n/teamLifecycleLocalization.json"
-import { Head, Link } from "@inertiajs/vue3"
+import { Head, Link, router } from "@inertiajs/vue3"
 import { useI18n } from "vue-i18n"
 import { computed, onMounted, ref, watch } from "vue"
 
@@ -41,6 +41,50 @@ const tAuto = (value, params = {}) => {
     if (dictionary[source]) return dictionary[source]
 
     return te(source) ? t(source, params) : source
+}
+
+const teamMediaUrl = (path) => {
+    if (!path) return null
+    if (String(path).startsWith('http') || String(path).startsWith('/')) return path
+    return `/storage/${path}`
+}
+
+const teamImageBusyKey = ref('')
+const teamImageError = ref({})
+const teamImageNotice = ref({})
+const uploadTeamImage = (team, field, event) => {
+    const file = event.target?.files?.[0]
+    if (!file) return
+    const key = `${team.id}:${field}`
+    teamImageBusyKey.value = key
+    teamImageError.value = { ...teamImageError.value, [team.id]: '' }
+    teamImageNotice.value = { ...teamImageNotice.value, [team.id]: '' }
+    router.post(
+        route('auth.teams.images.update', team.id),
+        { [field]: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                teamImageNotice.value = {
+                    ...teamImageNotice.value,
+                    [team.id]: field === 'logo'
+                        ? tAuto('Teamlogo wurde aktualisiert.')
+                        : tAuto('Titelbild wurde aktualisiert.'),
+                }
+            },
+            onError: (errors) => {
+                teamImageError.value = {
+                    ...teamImageError.value,
+                    [team.id]: errors[field] || tAuto('Bild konnte nicht hochgeladen werden.'),
+                }
+            },
+            onFinish: () => {
+                teamImageBusyKey.value = ''
+                if (event.target) event.target.value = ''
+            },
+        },
+    )
 }
 
 const {
@@ -983,10 +1027,31 @@ onMounted(() => {
                     :key="team.id"
                     class="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4"
                 >
+                    <div
+                        v-if="team.cover_image"
+                        class="-mx-4 -mt-4 overflow-hidden rounded-t-xl border-b border-border bg-muted"
+                    >
+                        <img
+                            :src="teamMediaUrl(team.cover_image)"
+                            :alt="team.name"
+                            loading="lazy"
+                            decoding="async"
+                            class="h-24 w-full object-cover"
+                        >
+                    </div>
+
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="team-identity flex min-w-0 flex-1 basis-48 items-center gap-3">
-                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
-                                {{ initials(team.name) }}
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-xs font-bold">
+                                <img
+                                    v-if="team.logo"
+                                    :src="teamMediaUrl(team.logo)"
+                                    :alt="team.name"
+                                    loading="lazy"
+                                    decoding="async"
+                                    class="h-full w-full object-cover"
+                                >
+                                <span v-else>{{ initials(team.name) }}</span>
                             </div>
 
                             <div class="min-w-0">
@@ -1084,6 +1149,41 @@ onMounted(() => {
                                 </option>
                             </select>
                         </label>
+
+                        <div class="grid gap-3 rounded-lg border border-border bg-inputBg p-3 sm:grid-cols-2">
+                            <label class="grid gap-1.5 text-sm font-semibold text-primary">
+                                {{ tAuto('Teamlogo / Profilbild') }}
+                                <span class="text-xs font-normal text-secondary">
+                                    {{ tAuto('JPG, PNG oder WebP (max. 5 MB)') }}
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    :disabled="teamImageBusyKey === `${team.id}:logo`"
+                                    class="min-h-11 w-full cursor-pointer rounded-lg border border-border bg-card px-3 py-2 text-xs text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-buttonTextPrimary hover:file:bg-buttonPrimaryHover disabled:opacity-60"
+                                    @change="uploadTeamImage(team, 'logo', $event)"
+                                >
+                            </label>
+                            <label class="grid gap-1.5 text-sm font-semibold text-primary">
+                                {{ tAuto('Titelbild (Cover)') }}
+                                <span class="text-xs font-normal text-secondary">
+                                    {{ tAuto('JPG, PNG oder WebP (max. 8 MB)') }}
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    :disabled="teamImageBusyKey === `${team.id}:cover_image`"
+                                    class="min-h-11 w-full cursor-pointer rounded-lg border border-border bg-card px-3 py-2 text-xs text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-buttonTextPrimary hover:file:bg-buttonPrimaryHover disabled:opacity-60"
+                                    @change="uploadTeamImage(team, 'cover_image', $event)"
+                                >
+                            </label>
+                            <p v-if="teamImageError[team.id]" role="alert" class="text-xs text-error sm:col-span-2">
+                                {{ teamImageError[team.id] }}
+                            </p>
+                            <p v-if="teamImageNotice[team.id]" role="status" class="text-xs text-readable-emerald sm:col-span-2">
+                                {{ teamImageNotice[team.id] }}
+                            </p>
+                        </div>
 
                         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                             <button
