@@ -10,7 +10,12 @@ class TeamRoleOffer extends Model
 
     protected function casts(): array
     {
-        return ['expires_at' => 'datetime', 'responded_at' => 'datetime', 'membership_created_at' => 'datetime'];
+        return [
+            'roles' => 'array',
+            'expires_at' => 'datetime',
+            'responded_at' => 'datetime',
+            'membership_created_at' => 'datetime',
+        ];
     }
 
     public function team()

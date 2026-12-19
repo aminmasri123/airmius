@@ -1,5 +1,6 @@
 <script setup>
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
+import TeamMemberRolesEditor from '@/Components/Teams/TeamMemberRolesEditor.vue'
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import ClubMetadataSubjectEditor from "@/Components/Clubs/ClubMetadataSubjectEditor.vue"
@@ -1278,35 +1279,16 @@ onMounted(() => {
                                 <p class="break-words text-sm font-medium text-primary">
                                     {{ member.name }}
                                 </p>
-
-                                <p class="text-xs text-secondary">
-                                    {{ teamRoleLabel(member.pivot.role) }}
-                                </p>
                             </div>
 
                             <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
-                                <select
-                                    v-if="team.can_update_member_roles"
-                                    :value="member.pivot.role"
-                                    :aria-label="`${member.name}: ${tAuto('Teamrolle')}`"
-                                    class="max-w-full rounded border border-border bg-card px-2 py-1 text-xs text-primary"
-                                    @change="updateTeamMemberRole(team, member, $event.target.value); $event.target.value = member.pivot.role"
-                                >
-                                    <option
-                                        v-for="role in teamRoles"
-                                        :key="role"
-                                        :value="role"
-                                    >
-                                        {{ teamRoleLabel(role) }}
-                                    </option>
-                                </select>
-
-                                <span
-                                    v-else
-                                    class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
-                                >
-                                    {{ teamRoleLabel(member.pivot.role) }}
-                                </span>
+                                <TeamMemberRolesEditor
+                                    :member="member"
+                                    :team-roles="teamRoles"
+                                    :role-label="teamRoleLabel"
+                                    :can-edit="Boolean(team.can_update_member_roles)"
+                                    @save="(roles) => updateTeamMemberRole(team, member, roles)"
+                                />
 
                                 <button
                                     v-if="member.id === user?.id || team.can_remove_members"
@@ -1317,7 +1299,7 @@ onMounted(() => {
                                 >
                                     {{ member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen') }}
                                 </button>
-                                </div>
+                            </div>
                         </div>
 
                         <div

@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { confirmDialog } from '@/services/dialogService'
@@ -1144,7 +1144,7 @@ const confirmLogoCrop = ({ file }) => {
                             <img :src="member.profile_photo_url" :alt="member.name" width="36" height="36" loading="lazy" decoding="async" class="h-9 w-9 rounded-full object-cover">
                             <div class="min-w-0">
                                 <p class="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">{{ member.name }}</p>
-                                <p class="text-xs text-secondary">{{ tAuto(member.pivot?.role || 'Mitglied') }}</p>
+                                <p class="text-xs text-secondary">{{ (Array.isArray(member.pivot?.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot?.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot?.role || 'Mitglied'])).map((r) => tAuto(r)).join(' · ') }}</p>
                             </div>
                         </Link>
                         <AppEmptyState

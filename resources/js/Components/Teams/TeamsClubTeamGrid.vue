@@ -1,5 +1,6 @@
-﻿<script setup>
+<script setup>
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
+import TeamMemberRolesEditor from '@/Components/Teams/TeamMemberRolesEditor.vue'
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -382,7 +383,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                 <div
                     v-for="member in team.users"
                     :key="member.id"
-                    class="flex items-center gap-3 rounded-lg p-2 hover:bg-muted"
+                    class="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
                 >
                     <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                         {{ initials(member.name) }}
@@ -392,42 +393,26 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                         <p class="truncate text-sm font-medium text-primary">
                             {{ member.name }}
                         </p>
-
-                        <p class="text-xs text-secondary">
-                            {{ (Array.isArray(member.pivot.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot.role])).map((role) => teamRoleLabel(role)).join(' · ') }}
-                        </p>
                     </div>
 
-                    <select
-                        v-if="team.can_update_member_roles"
-                        :value="member.pivot.role"
-                        class="rounded border border-border bg-card px-2 py-1 text-xs text-primary"
-                        @change="updateTeamMemberRole(team, member, $event.target.value); $event.target.value = member.pivot.role"
-                    >
-                        <option
-                            v-for="role in teamRoles"
-                            :key="role"
-                            :value="role"
+                    <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
+                        <TeamMemberRolesEditor
+                            :member="member"
+                            :team-roles="teamRoles"
+                            :role-label="teamRoleLabel"
+                            :can-edit="Boolean(team.can_update_member_roles)"
+                            @save="(roles) => updateTeamMemberRole(team, member, roles)"
+                        />
+
+                        <button
+                            v-if="member.id === user?.id || team.can_remove_members"
+                            type="button"
+                            class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
+                            @click="removeTeamMember(team, member)"
                         >
-                            {{ teamRoleLabel(role) }}
-                        </option>
-                    </select>
-
-                    <span
-                        v-else
-                        class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
-                    >
-                        {{ teamRoleLabel(member.pivot.role) }}
-                    </span>
-
-                    <button
-                        v-if="member.id === user?.id || team.can_remove_members"
-                        type="button"
-                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
-                        @click="removeTeamMember(team, member)"
-                    >
-                        {{ member.id === user?.id ? $t('teams_workspace.ui.leave_team') : $t('teams_workspace.ui.remove_member') }}
-                    </button>
+                            {{ member.id === user?.id ? $t('teams_workspace.ui.leave_team') : $t('teams_workspace.ui.remove_member') }}
+                        </button>
+                    </div>
                 </div>
 
                 <div

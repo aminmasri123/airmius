@@ -1,5 +1,16 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teams-Seite: Mehrfachrollen pro Teammitglied (z. B. Spieler + Kassenwart + Kapitän)
+
+- **Backend (`database/migrations/2026_12_19_000001_add_roles_to_team_role_offers_table.php`, `app/Models/TeamRoleOffer.php`, `app/Services/TeamRoleOfferService.php`, `app/Http/Controllers/Api/V1/TeamController.php`):**
+  - `team_role_offers` um die JSON-Spalte `roles` erweitert, damit Rollenangebote mehrere Zielrollen gleichzeitig (z. B. `Player`, `Captain`, `Treasurer`) vollständig abbilden und bei Annahme alle angebotenen Rollen auf `team_user.roles` aktivieren.
+  - Teilweiser Rollenentzug (z. B. Kassenwart entfernen, Spieler + Kapitän behalten) greift weiterhin sofort ohne neues Rollenangebot.
+  - `Api\V1\TeamController::updateMember()` akzeptiert analog zum Web-Controller nun ebenfalls ein `roles`-Array.
+- **Web (`resources/js/Components/Teams/TeamMemberRolesEditor.vue`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`):**
+  - Neue wiederverwendbare Komponente `TeamMemberRolesEditor.vue` ersetzt das Einzel-Dropdown auf der Teamseite und im Team-Grid durch Rollen-Badges sowie eine Mehrfachauswahl (Checkboxen) pro Mitglied (mindestens eine Rolle bleibt aktiv).
+  - `TeamRoleOffers.vue` und `Teams/Profile.vue` zeigen nun alle angebotenen bzw. aktiven Rollen eines Mitglieds an.
+- **Tests (`tests/Feature/TeamMemberRolesImprovementTest.php`):** Regressionstest für gleichzeitige Zuweisung von Spieler + Kapitän + Kassenwart, Angebotsannahme, Berechtigungsprüfung (403 für Unbefugte) und sofortigen Teilentzug ergänzt.
+
 ## 19.12.2026 · Teams-Seite: Externe Vereinsmitglieder ohne Konto & Seitentitel „Teams“
 
 - **Web (`resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Auth/Layouts/AppLayout.vue`):**

@@ -26,7 +26,7 @@ const respond = (offer, decision) => {
         <p class="mt-1 text-sm text-secondary">{{ text.hint }}</p>
         <p v-if="error" role="alert" class="mt-2 text-readable-red">{{ error }}</p>
         <article v-for="offer in offers" :key="offer.id" class="mt-3 rounded-lg bg-muted p-3">
-            <p class="font-semibold">{{ offer.recipient_name }} · {{ text[offer.role] || offer.role }}</p>
+            <p class="font-semibold">{{ offer.recipient_name }} · {{ (Array.isArray(offer.roles) && offer.roles.length ? offer.roles : [offer.role]).map((r) => text[r] || r).join(' · ') }}</p>
             <p class="text-sm">{{ text.active }}: {{ text[offer.previous_role] || offer.previous_role }}</p>
             <p class="text-sm text-secondary">{{ text.pending }}</p>
             <p class="text-xs text-secondary">{{ text.expires }}: {{ new Date(offer.expires_at).toLocaleDateString(locale) }}</p>
