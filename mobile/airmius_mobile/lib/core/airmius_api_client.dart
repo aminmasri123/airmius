@@ -608,6 +608,42 @@ class AirmiusApiClient {
   Future<AirmiusJson> clubDetail(int clubId) =>
       _json('GET', '/api/v1/clubs/$clubId');
 
+  Future<AirmiusJson> clubMasterDataChangeRequests(int clubId) =>
+      _json('GET', '/api/v1/clubs/$clubId/master-data-change-requests');
+
+  Future<AirmiusJson> createClubMasterDataChangeRequest(
+    int clubId,
+    AirmiusJson payload,
+  ) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/master-data-change-requests',
+    body: payload,
+  );
+
+  Future<AirmiusJson> approveClubMasterDataChangeRequest(
+    int clubId,
+    int requestId, {
+    String? reviewNote,
+  }) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/master-data-change-requests/$requestId/approve',
+    body: reviewNote != null && reviewNote.trim().isNotEmpty
+        ? {'review_note': reviewNote.trim()}
+        : const {},
+  );
+
+  Future<AirmiusJson> rejectClubMasterDataChangeRequest(
+    int clubId,
+    int requestId, {
+    String? reviewNote,
+  }) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/master-data-change-requests/$requestId/reject',
+    body: reviewNote != null && reviewNote.trim().isNotEmpty
+        ? {'review_note': reviewNote.trim()}
+        : const {},
+  );
+
   Future<AirmiusJson> clubVolunteerProfile(int clubId) =>
       _json('GET', '/api/v1/clubs/$clubId/volunteer-profile');
 

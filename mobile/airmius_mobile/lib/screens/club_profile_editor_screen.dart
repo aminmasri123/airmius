@@ -10,6 +10,7 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../models/club_summary.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/club_master_data_change_requests_card.dart';
 import 'club_membership_admin_screen.dart';
 import 'clubs_screen.dart';
 import 'club_finance_workspace_screen.dart';
@@ -833,6 +834,16 @@ class _ClubProfileFormState extends State<_ClubProfileForm> {
                       ],
                     ),
                   ),
+                if (club.canEditClubLegal || club.canEditClubContact) ...[
+                  const SizedBox(height: 14),
+                  ClubMasterDataChangeRequestsCard(
+                    clubId: club.id,
+                    currentUserId: AirmiusServicesScope.of(
+                      context,
+                    ).authState.user?.id,
+                    onApproved: () => _loadClub(club.id),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 if (club.canEditClubProfile)
                   AirmiusPanel(

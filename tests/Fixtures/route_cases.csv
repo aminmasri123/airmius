@@ -723,6 +723,7 @@ DELETE;;api/v1/clubs/{club}/metadata/number-ranges/{numberRange};api.v1.clubs.me
 POST;;api/v1/clubs/{club}/metadata/number-ranges/{numberRange}/allocate;api.v1.clubs.metadata.number-ranges.allocate;App\Http\Controllers\Api\V1\ClubMetadataController@allocateNumber;T22-08
 PUT;;api/v1/clubs/{club}/metadata/number-ranges/{numberRange}/default;api.v1.clubs.metadata.number-ranges.default.set;App\Http\Controllers\Api\V1\ClubMetadataController@setDefaultNumberRange;T45-02
 DELETE;;api/v1/clubs/{club}/metadata/number-ranges/{numberRange}/default;api.v1.clubs.metadata.number-ranges.default.clear;App\Http\Controllers\Api\V1\ClubMetadataController@clearDefaultNumberRange;T45-02
+PUT;;api/v1/clubs/{club}/metadata/settings;api.v1.clubs.metadata.settings.update;App\Http\Controllers\Api\V1\ClubMetadataController@updateSettings;T22-08
 GET;;api/v1/clubs/{club}/metadata/subjects/{subjectType}/{subjectId};api.v1.clubs.metadata.subjects.show;App\Http\Controllers\Api\V1\ClubMetadataController@showSubject;T22-07
 HEAD;;api/v1/clubs/{club}/metadata/subjects/{subjectType}/{subjectId};api.v1.clubs.metadata.subjects.show;App\Http\Controllers\Api\V1\ClubMetadataController@showSubject;T22-07
 PUT;;api/v1/clubs/{club}/metadata/subjects/{subjectType}/{subjectId};api.v1.clubs.metadata.subjects.update;App\Http\Controllers\Api\V1\ClubMetadataController@updateSubject;T22-07

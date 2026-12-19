@@ -7,6 +7,7 @@ import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import SportSelect from '@/Components/UI/SportSelect.vue'
 import ClubGovernanceSection from '@/Components/Clubs/ClubGovernanceSection.vue'
+import ClubMasterDataChangeRequestsPanel from '@/Components/Clubs/ClubMasterDataChangeRequestsPanel.vue'
 import ClubMetadataSection from '@/Components/Clubs/ClubMetadataSection.vue'
 import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSection.vue'
 import ClubYearPeriodsSection from '@/Components/Clubs/ClubYearPeriodsSection.vue'
@@ -1960,6 +1961,13 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         </div>
                     </div>
                 </form>
+
+                <ClubMasterDataChangeRequestsPanel
+                    v-if="canEditClubLegal || canEditClubContact"
+                    :club-id="clubProfile.id"
+                    class="mt-6"
+                    @approved="router.reload({ preserveScroll: true })"
+                />
             </section>
 
             <div v-if="activeProfileTab === 'overview'" class="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

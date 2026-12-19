@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · T22-09: Stammdaten-Änderungsanträge (Web-UI & Flutter-App)
+
+- Geändert / neu: `resources/js/Components/Clubs/ClubMasterDataChangeRequestsPanel.vue`, `resources/js/i18n/clubMasterDataChangeRequestLocalization.json`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/widgets/club_master_data_change_requests_card.dart`, `mobile/airmius_mobile/lib/screens/club_profile_editor_screen.dart`, `tests/Frontend/clubMasterDataChangeRequestsPanel.test.mjs`, `public/build/*`.
+- `node --test tests/Frontend/clubMasterDataChangeRequestsPanel.test.mjs` (Windows, Node): **bestanden** (1/1 Test, 0 Fehler) – prüft Mehrsprachigkeit (`de`, `en`, `fr`, `ar`), Vieraugen-Steuerung (`isOwnRequest`, `approve`, `reject`) und Einbindung in `Profile.vue` sowie `Administration.vue`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 19.04s`).
+- Nicht ausgeführt / blockiert: `flutter analyze` / `flutter test` (`flutter`-CLI im lokalen Windows-PATH nicht installiert) sowie `php artisan test --filter=MasterDataChangeRequest` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Nummernkreise: Automatische Mitgliedsnummern-Vergabe bei Erstellung
 
 - Geändert / neu: `database/migrations/2026_12_19_000001_add_auto_assign_member_number_to_clubs_table.php`, `app/Models/Club.php`, `app/Services/ClubMemberNumberService.php`, `app/Http/Controllers/Api/V1/ClubMetadataController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/Api/V1/ExternalClubMemberController.php`, `app/Http/Controllers/ClubMembershipController.php`, `app/Services/ClubMembershipLifecycleService.php`, `app/Support/ClubAuditLog.php`, `routes/api.php`, `resources/js/Components/Clubs/ClubMetadataSection.vue`, `resources/js/i18n/clubMetadataLocalization.json`, `tests/Feature/ClubAutoAssignMemberNumberTest.php`, `public/build/*`.

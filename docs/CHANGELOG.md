@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 19.12.2026 · T22-09: Oberfläche für Stammdaten-Änderungsanträge (Web & Flutter)
+
+- **Vereinsstammdaten & Vieraugenprinzip (`ClubMasterDataChangeRequestsPanel.vue`, `clubMasterDataChangeRequestLocalization.json`, `Clubs/Profile.vue`, `Clubs/Administration.vue`, `airmius_api_client.dart`, `club_master_data_change_requests_card.dart`, `club_profile_editor_screen.dart`):** Berechtigte Vereinsverantwortliche können sensible Stammdaten-Änderungsanträge (Register-, Steuer- und SEPA-Felder) jetzt direkt über die Oberfläche im Vereinsprofil (`?tab=management`), in der Vereinsverwaltung (Tab *Stammdaten & Metadaten*) sowie im Flutter-Vereinseditor stellen, einsehen und nach dem Vieraugenprinzip mit optionaler Prüfnotiz genehmigen oder ablehnen. Eigene offene Anträge zeigen einen Vieraugen-Hinweis statt Selbstfreigabe; nach Genehmigung werden die Vereinsdaten automatisch neu geladen.
+
 ## 19.12.2026 · Nummernkreise: Automatische Mitgliedsnummern-Vergabe bei Erstellung
 
 - **Vereins-Nummernkreise (`Club.php`, `ClubMemberNumberService.php`, `ClubMetadataController.php`, `ClubMetadataSection.vue`, `clubMetadataLocalization.json`, `ClubAutoAssignMemberNumberTest.php`):** Vereine können im Tab **„Nummernkreise“** unter *Eigene Daten und Nummernkreise* jetzt die Option **„Mitgliedsnummer bei Erstellung automatisch vergeben“** (`auto_assign_member_number`) aktivieren. Ist die Option aktiv, erhalten neu angelegte interne und externe Mitglieder ohne manuell eingetragene Nummer automatisch die nächste Nummer aus dem Standard-Nummernkreis (oder dem Standardformat). Manuell angegebene Mitgliedsnummern bleiben unverändert.

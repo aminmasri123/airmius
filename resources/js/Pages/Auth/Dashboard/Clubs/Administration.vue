@@ -6,6 +6,7 @@ import SportSelect from '@/Components/UI/SportSelect.vue'
 import Modal from '@/Components/Modal.vue'
 import ClubAccessManager from '@/Components/ClubMemberships/ClubAccessManager.vue'
 import ClubGovernanceSection from '@/Components/Clubs/ClubGovernanceSection.vue'
+import ClubMasterDataChangeRequestsPanel from '@/Components/Clubs/ClubMasterDataChangeRequestsPanel.vue'
 import ClubMetadataSection from '@/Components/Clubs/ClubMetadataSection.vue'
 import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSection.vue'
 import ClubYearPeriodsSection from '@/Components/Clubs/ClubYearPeriodsSection.vue'
@@ -735,6 +736,12 @@ onMounted(() => {
             <!-- TAB 5: STAMMDATEN, METADATEN & AUDIT (T22-07, T22-08, T22-09, T22-12) -->
             <section v-if="activeTab === 'masterdata' && canViewMasterData" class="space-y-5">
                 <ClubMetadataSection v-if="viewer.can_view_metadata" :club-id="clubProfile.id" />
+
+                <ClubMasterDataChangeRequestsPanel
+                    v-if="canManageAccess"
+                    :club-id="clubProfile.id"
+                    @approved="router.reload({ preserveScroll: true })"
+                />
 
                 <div class="surface-card p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ tAuto('Stammdaten, Nummernkreise & Audit-Protokoll') }}</h2>
