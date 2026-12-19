@@ -41,7 +41,8 @@ class ClubAuditMembershipAccessTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $join);
         $this->actingAs($finance)->getJson($path.'/billing')->assertOk();
         $this->getJson($path.'/membership-requests')->assertOk()->assertJsonCount(0, 'data');
-        $this->get(route('auth.club-memberships.index'))->assertOk()
+        $this->get(route('auth.club-memberships.index'))->assertForbidden();
+        $this->get(route('auth.club-finance.index'))->assertOk()
             ->assertDontSee('Privater Aufnahmetext')->assertDontSee('Privater Austrittsgrund');
         $this->getJson($path)->assertOk()
             ->assertJsonPath('data.can_view_finance', true)
@@ -98,7 +99,8 @@ class ClubAuditMembershipAccessTest extends TestCase
         $this->getJson($pathA)->assertOk()->assertJsonMissingPath('data.management.audit_logs');
         $this->getJson($pathB.'/billing')->assertOk()
             ->assertJsonCount(1, 'data.audit_logs')->assertJsonPath('data.audit_logs.0.id', $second->id);
-        $this->get(route('auth.club-memberships.index', ['club_id' => $b->id]))->assertOk()
+        $this->get(route('auth.club-memberships.index', ['club_id' => $b->id]))->assertForbidden();
+        $this->get(route('auth.club-finance.index', ['club_id' => $b->id]))->assertOk()
             ->assertInertia(fn ($page) => $page->has('clubs', 1)->where('clubs.0.id', $b->id)
                 ->has('clubs.0.audit_logs', 1)->where('clubs.0.audit_logs.0.id', $second->id));
     }
