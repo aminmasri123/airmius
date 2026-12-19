@@ -19,7 +19,6 @@ class ClubCommunicationEnhancementsTest extends TestCase
         $owner = User::factory()->create();
         $member = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'club_admin', 'membership_status' => 'active']);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
 
         Sanctum::actingAs($owner);
@@ -63,7 +62,6 @@ class ClubCommunicationEnhancementsTest extends TestCase
         $owner = User::factory()->create();
         $member = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
-        $club->users()->attach($owner->id, ['role' => 'club_admin', 'membership_status' => 'active']);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
 
         Sanctum::actingAs($owner);

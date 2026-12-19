@@ -501,6 +501,8 @@ HEAD;;api/v1/clubs/{club}/advertising;api.v1.commerce.club-advertising;App\Http\
 GET;;api/v1/clubs/{club}/announcements;api.v1.clubs.announcements.index;App\Http\Controllers\Api\V1\ClubAnnouncementController@index;T26-01
 HEAD;;api/v1/clubs/{club}/announcements;api.v1.clubs.announcements.index;App\Http\Controllers\Api\V1\ClubAnnouncementController@index;T26-01
 POST;;api/v1/clubs/{club}/announcements;api.v1.clubs.announcements.store;App\Http\Controllers\Api\V1\ClubAnnouncementController@store;T26-01
+GET;;api/v1/clubs/{club}/announcements/audience-preview;api.v1.clubs.announcements.audience-preview;App\Http\Controllers\Api\V1\ClubAnnouncementController@audiencePreview;T26-01
+HEAD;;api/v1/clubs/{club}/announcements/audience-preview;api.v1.clubs.announcements.audience-preview;App\Http\Controllers\Api\V1\ClubAnnouncementController@audiencePreview;T26-01
 GET;;api/v1/clubs/{club}/announcements/{announcement};api.v1.clubs.announcements.show;App\Http\Controllers\Api\V1\ClubAnnouncementController@show;T26-01
 HEAD;;api/v1/clubs/{club}/announcements/{announcement};api.v1.clubs.announcements.show;App\Http\Controllers\Api\V1\ClubAnnouncementController@show;T26-01
 PUT;;api/v1/clubs/{club}/announcements/{announcement};api.v1.clubs.announcements.update;App\Http\Controllers\Api\V1\ClubAnnouncementController@update;T26-01
@@ -508,6 +510,7 @@ DELETE;;api/v1/clubs/{club}/announcements/{announcement};api.v1.clubs.announceme
 POST;;api/v1/clubs/{club}/announcements/{announcement}/publish;api.v1.clubs.announcements.publish;App\Http\Controllers\Api\V1\ClubAnnouncementController@publish;T26-02
 POST;;api/v1/clubs/{club}/announcements/{announcement}/read;api.v1.clubs.announcements.read;App\Http\Controllers\Api\V1\ClubAnnouncementController@acknowledge;T26-03
 POST;;api/v1/clubs/{club}/announcements/{announcement}/withdraw;api.v1.clubs.announcements.withdraw;App\Http\Controllers\Api\V1\ClubAnnouncementController@withdraw;T26-02
+POST;;api/v1/clubs/{club}/announcements/{announcement}/remind-unread;api.v1.clubs.announcements.remind-unread;App\Http\Controllers\Api\V1\ClubAnnouncementController@remindUnread;T26-02
 POST;;api/v1/clubs/{club}/bank-transactions/import;api.v1.clubs.bank-transactions.import;App\Http\Controllers\Api\V1\ClubController@importBankTransactions;T21-04
 POST;;api/v1/clubs/{club}/bank-transactions/preview;api.v1.clubs.bank-transactions.preview;App\Http\Controllers\Api\V1\ClubController@previewBankTransactions;T21-03
 POST;;api/v1/clubs/{club}/bank-transactions/bulk-confirm;api.v1.clubs.bank-transactions.bulk-confirm;App\Http\Controllers\Api\V1\ClubController@bulkConfirmBankTransactions;T21-04
@@ -615,6 +618,7 @@ POST;;api/v1/clubs/{club}/inventory/{item}/damage-reports;api.v1.clubs.inventory
 POST;;api/v1/clubs/{club}/inventory/{item}/image;api.v1.clubs.inventory.image.store;App\Http\Controllers\Api\V1\ClubInventoryController@storeImage;T27-01
 DELETE;;api/v1/clubs/{club}/inventory/{item}/image;api.v1.clubs.inventory.image.destroy;App\Http\Controllers\Api\V1\ClubInventoryController@destroyImage;T27-01
 POST;;api/v1/clubs/{club}/inventory/{item}/maintenance;api.v1.clubs.inventory.maintenance.store;App\Http\Controllers\Api\V1\ClubInventoryController@storeMaintenance;T27-05
+POST;;api/v1/clubs/{club}/inventory/maintenance/{maintenance}/procurement;api.v1.clubs.inventory.maintenance.procurement.store;App\Http\Controllers\Api\V1\ClubInventoryController@createProcurementFromMaintenance;T27-05
 POST;;api/v1/clubs/{club}/inventory/{item}/movements;api.v1.clubs.inventory.movements.store;App\Http\Controllers\Api\V1\ClubInventoryController@recordMovement;T27-04
 POST;;api/v1/clubs/{club}/inventory/{item}/qr/reissue;api.v1.clubs.inventory.qr.reissue;App\Http\Controllers\Api\V1\ClubInventoryController@reissueQr;T27-03
 POST;;api/v1/clubs/{club}/inventory/{item}/qr/revoke;api.v1.clubs.inventory.qr.revoke;App\Http\Controllers\Api\V1\ClubInventoryController@revokeQr;T27-03
@@ -855,6 +859,8 @@ PUT;;api/v1/clubs/{club}/surveys/{survey};api.v1.clubs.surveys.update;App\Http\C
 DELETE;;api/v1/clubs/{club}/surveys/{survey};api.v1.clubs.surveys.destroy;App\Http\Controllers\Api\V1\ClubSurveyController@destroy;T26-07
 POST;;api/v1/clubs/{club}/surveys/{survey}/close;api.v1.clubs.surveys.close;App\Http\Controllers\Api\V1\ClubSurveyController@close;T26-07
 POST;;api/v1/clubs/{club}/surveys/{survey}/vote;api.v1.clubs.surveys.vote;App\Http\Controllers\Api\V1\ClubSurveyController@vote;T26-06
+GET;;api/v1/clubs/{club}/surveys/{survey}/export;api.v1.clubs.surveys.export;App\Http\Controllers\Api\V1\ClubSurveyController@export;T26-06
+HEAD;;api/v1/clubs/{club}/surveys/{survey}/export;api.v1.clubs.surveys.export;App\Http\Controllers\Api\V1\ClubSurveyController@export;T26-06
 GET;;api/v1/clubs/{club}/tasks;api.v1.clubs.tasks.index;App\Http\Controllers\Api\V1\ClubTaskController@index;T24-04,T24-12
 HEAD;;api/v1/clubs/{club}/tasks;api.v1.clubs.tasks.index;App\Http\Controllers\Api\V1\ClubTaskController@index;T24-04,T24-12
 POST;;api/v1/clubs/{club}/tasks;api.v1.clubs.tasks.store;App\Http\Controllers\Api\V1\ClubTaskController@store;T24-01,T24-03,T24-05

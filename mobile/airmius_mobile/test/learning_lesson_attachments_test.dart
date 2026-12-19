@@ -1,4 +1,4 @@
-import 'package:airmius_mobile/widgets/learning_lesson_attachments.dart';
+import 'package:airmius/widgets/learning_lesson_attachments.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

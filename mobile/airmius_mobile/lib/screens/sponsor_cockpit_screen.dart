@@ -6,6 +6,7 @@ import '../widgets/airmius_form.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_external_url.dart';
@@ -1295,8 +1296,18 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                             ),
                           if (hasSafeUrl)
                             TextButton.icon(
-                              onPressed: () =>
-                                  openAirmiusExternalUrl(context, targetUrl),
+                              onPressed: () {
+                                final uri = safeExternalHttpUrl(
+                                  targetUrl,
+                                  httpsOnly: false,
+                                );
+                                if (uri != null) {
+                                  launchUrl(
+                                    uri,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
+                              },
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,

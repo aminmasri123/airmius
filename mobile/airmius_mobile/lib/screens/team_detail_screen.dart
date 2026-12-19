@@ -2294,9 +2294,10 @@ class _AttendanceStatsPanelState extends State<_AttendanceStatsPanel> {
       _error = null;
     });
     try {
-      final response = await AirmiusScope.of(
-        context,
-      ).api.teamAttendanceStats(widget.teamId, days: days);
+      final services = AirmiusServicesScope.of(context);
+      final response = await services
+          .clientForSession(services.authState.session)
+          .teamAttendanceStats(widget.teamId, days: days);
       final data = response['data'];
       if (!mounted) return;
       if (data is JsonMap) {
@@ -3797,7 +3798,10 @@ class _MemberRow extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await AirmiusScope.of(context).api.removeTeamMember(id, user.id);
+      final services = AirmiusServicesScope.of(context);
+      await services
+          .clientForSession(services.authState.session)
+          .removeTeamMember(id, user.id);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/airmius_api_models.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
-import '../core/airmius_external_url.dart';
 import '../core/learning_experience_copy.dart';
 import '../widgets/learning_course_cover.dart';
 import '../widgets/airmius_inline_video.dart';

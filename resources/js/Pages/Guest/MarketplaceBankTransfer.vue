@@ -124,7 +124,7 @@ const formatMoney = (cents, currency = 'EUR') => new Intl.NumberFormat(localeCod
                 <section v-if="epcQrPayload" class="surface-card p-6">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">SEPA / GiroCode (EPC069-12)</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t("SEPA / GiroCode (EPC069-12)") }}</p>
                             <p class="mt-1 text-sm text-secondary">{{ $t("Nutze die SEPA-Überweisungsdaten für deine Banking-App.") }}</p>
                         </div>
                         <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-muted" @click="copyValue('epc', epcQrPayload)">

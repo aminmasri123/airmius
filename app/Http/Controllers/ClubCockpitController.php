@@ -267,7 +267,7 @@ class ClubCockpitController extends Controller
                 ->count();
             $items[] = [
                 'key' => 'inventory_loans',
-                'label' => 'Ausleihanfragen',
+                'label' => __('Ausleihanfragen'),
                 'count' => $count,
                 'href' => route('auth.club-inventory.index', ['club' => $club->id, 'tab' => 'loans']),
             ];
@@ -280,7 +280,7 @@ class ClubCockpitController extends Controller
                 ->count();
             $items[] = [
                 'key' => 'maintenance',
-                'label' => 'Offene Schäden & Wartungen',
+                'label' => __('Offene Schäden & Wartungen'),
                 'count' => $count,
                 'href' => route('auth.club-inventory.index', ['club' => $club->id, 'tab' => 'maintenance']),
             ];
@@ -293,7 +293,7 @@ class ClubCockpitController extends Controller
                 ->count();
             $items[] = [
                 'key' => 'procurements',
-                'label' => 'Beschaffungsanträge',
+                'label' => __('Beschaffungsanträge'),
                 'count' => $count,
                 'href' => route('auth.clubs.administration', $club->id).'?tab=finance',
             ];
@@ -306,7 +306,7 @@ class ClubCockpitController extends Controller
                 ->count();
             $items[] = [
                 'key' => 'service_hours',
-                'label' => 'Offene Dienststunden',
+                'label' => __('Offene Dienststunden'),
                 'count' => $count,
                 'href' => route('auth.clubs.administration', $club->id).'?tab=members',
             ];

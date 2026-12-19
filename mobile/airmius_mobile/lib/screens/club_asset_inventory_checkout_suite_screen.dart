@@ -830,7 +830,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
     final clubId = _int(_club?['id']);
     final recordId = _int(record['id']);
     if (clubId == null || recordId == null) return;
-    await _runAction(
+    await _run(
       () => _client.createClubProcurementFromMaintenance(clubId, recordId),
     );
   }

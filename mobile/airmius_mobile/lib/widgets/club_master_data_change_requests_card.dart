@@ -65,7 +65,10 @@ class _ClubMasterDataChangeRequestsCardState
     super.dispose();
   }
 
-  AirmiusApiClient get _api => AirmiusServicesScope.of(context).apiClient;
+  AirmiusApiClient get _api {
+    final services = AirmiusServicesScope.of(context);
+    return services.clientForSession(services.authState.session);
+  }
 
   TextEditingController _noteControllerFor(int id) =>
       _noteControllers.putIfAbsent(id, TextEditingController.new);
@@ -188,8 +191,10 @@ class _ClubMasterDataChangeRequestsCardState
 
   @override
   Widget build(BuildContext context) {
-    return AirmiusCard(
-      child: Column(
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -357,6 +362,8 @@ class _ClubMasterDataChangeRequestsCardState
           ],
         ],
       ],
+      ),
+      ),
     );
   }
 }
