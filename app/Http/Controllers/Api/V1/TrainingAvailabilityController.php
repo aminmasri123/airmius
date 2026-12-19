@@ -143,8 +143,8 @@ class TrainingAvailabilityController extends Controller
         $viewerTeams = $viewer->teams()->get();
         $allTeamIds = $viewerTeams->pluck('id');
         $staffTeamIds = $viewerTeams->filter(function (Team $team) {
-            $role = strtolower((string) ($team->pivot?->role ?? ''));
-            return in_array($role, array_map('strtolower', TeamRoles::TEAM_STAFF_ROLES), true);
+            $roles = TeamRoles::memberRoles($team->pivot);
+            return array_intersect($roles, TeamRoles::TEAM_LEADERSHIP_ROLES) !== [];
         })->pluck('id');
 
         if ($staffTeamIds->isNotEmpty() && Team::query()

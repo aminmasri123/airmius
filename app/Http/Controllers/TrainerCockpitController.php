@@ -161,7 +161,7 @@ class TrainerCockpitController extends Controller
     {
         return $user->teams()
             ->with('club')
-            ->wherePivotIn('role', self::TEAM_STAFF_ROLES)
+            ->where(fn ($query) => \App\Support\TeamRoles::whereAny($query, self::TEAM_STAFF_ROLES))
             ->get()
             ->contains(fn (Team $team) => ! $team->club
                 || ! ClubPermissions::explicitlyDenies(
@@ -190,7 +190,7 @@ class TrainerCockpitController extends Controller
 
         $staffTeamIds = $user->teams()
             ->with('club')
-            ->wherePivotIn('role', self::TEAM_STAFF_ROLES)
+            ->where(fn ($query) => \App\Support\TeamRoles::whereAny($query, self::TEAM_STAFF_ROLES))
             ->get()
             ->filter(fn (Team $team) => ! $team->club
                 || ! ClubPermissions::explicitlyDenies(

@@ -10,9 +10,12 @@ import ClubMasterDataChangeRequestsPanel from '@/Components/Clubs/ClubMasterData
 import ClubMetadataSection from '@/Components/Clubs/ClubMetadataSection.vue'
 import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSection.vue'
 import ClubYearPeriodsSection from '@/Components/Clubs/ClubYearPeriodsSection.vue'
+import TeamsClubJobsSection from '@/Components/Teams/TeamsClubJobsSection.vue'
+import TeamsJobModal from '@/Components/Teams/TeamsJobModal.vue'
+import { useTeamsJobs } from '@/composables/useTeamsJobs'
 import organizationTranslations from '@/i18n/clubOrganizationLocalization.json'
 import { confirmDialog } from '@/services/dialogService'
-import { Link, router } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -23,6 +26,46 @@ const props = defineProps({
     sports: { type: Array, default: () => [] },
     canViewAuditLogs: { type: Boolean, default: false },
     auditLogs: { type: Array, default: () => [] },
+    clubJobsWorkspace: { type: Object, default: null },
+})
+
+const page = usePage()
+const jobsNotice = ref(null)
+const setJobsNotice = (type, message) => {
+    jobsNotice.value = type ? { type, message } : null
+}
+
+const openJobDeleteConfirm = async ({ title, description, route: routeName, params, successMessage, errorMessage }) => {
+    const confirmed = await confirmDialog({
+        title,
+        message: description,
+        confirmText: 'Löschen',
+        cancelText: 'Abbrechen',
+        tone: 'danger',
+    })
+    if (!confirmed) return
+    router.delete(route(routeName, params), {
+        preserveScroll: true,
+        onSuccess: () => setJobsNotice('success', successMessage),
+        onError: () => setJobsNotice('error', errorMessage),
+    })
+}
+
+const {
+    closeJobModal,
+    deleteJob,
+    editJob,
+    editingJobId,
+    isSubmittingJob,
+    jobFormFor,
+    jobModalNotice,
+    openJobModal,
+    selectedJobClub,
+    showJobModal,
+    submitJob,
+} = useTeamsJobs({
+    openDeleteModal: openJobDeleteConfirm,
+    setActionNotice: setJobsNotice,
 })
 
 const { t, te, locale, messages } = useI18n()
@@ -89,6 +132,7 @@ const tabs = computed(() => [
     { key: 'structure', label: 'Struktur', icon: 'las la-sitemap' },
     { key: 'governance', label: 'Gremien', icon: 'las la-users-cog' },
     canManageAccess.value ? { key: 'access', label: 'Rollen & Zugriffe', icon: 'las la-user-shield' } : null,
+    props.clubJobsWorkspace ? { key: 'jobs', label: 'Jobs & Ehrenamt', icon: 'las la-hands-helping' } : null,
     { key: 'documents', label: 'Dokumente', icon: 'las la-file-contract' },
     canViewYearPeriods.value ? { key: 'year-periods', label: 'Vereinsjahre', icon: 'las la-calendar-alt' } : null,
     canViewMasterData.value ? { key: 'masterdata', label: 'Stammdaten & Metadaten', icon: 'las la-sliders-h' } : null,
@@ -98,7 +142,7 @@ const tabs = computed(() => [
 const resolveInitialTab = () => {
     if (typeof window === 'undefined') return 'structure'
     const requested = new URLSearchParams(window.location.search).get('tab')
-    return ['structure', 'governance', 'access', 'documents', 'year-periods', 'masterdata', 'audit'].includes(requested) ? requested : 'structure'
+    return ['structure', 'governance', 'access', 'jobs', 'documents', 'year-periods', 'masterdata', 'audit'].includes(requested) ? requested : 'structure'
 }
 
 const activeTab = ref(resolveInitialTab())
@@ -782,7 +826,26 @@ onMounted(() => {
                 />
             </section>
 
-            <!-- TAB 4: DOKUMENTE (T22-10) -->
+            <!-- TAB 4: JOBS & EHRENAMT -->
+            <section v-if="activeTab === 'jobs' && clubJobsWorkspace" class="space-y-4">
+                <div
+                    v-if="jobsNotice"
+                    class="rounded-xl border px-4 py-3 text-sm"
+                    :class="jobsNotice.type === 'error'
+                        ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'"
+                >
+                    {{ jobsNotice.message }}
+                </div>
+                <TeamsClubJobsSection
+                    :club="clubJobsWorkspace"
+                    :open-job-modal="openJobModal"
+                    :edit-job="editJob"
+                    :delete-job="deleteJob"
+                />
+            </section>
+
+            <!-- TAB 5: DOKUMENTE (T22-10) -->
             <section v-if="activeTab === 'documents'" class="space-y-5">
                 <ClubPolicyDocumentsSection :club-id="clubProfile.id" />
             </section>
@@ -1014,5 +1077,18 @@ onMounted(() => {
                 </div>
             </form>
         </Modal>
+
+        <TeamsJobModal
+            :show="showJobModal"
+            :selected-club="selectedJobClub"
+            :editing-job-id="editingJobId"
+            :job-form-for="jobFormFor"
+            :job-modal-notice="jobModalNotice"
+            :is-submitting-job="isSubmittingJob"
+            :sports="sports"
+            :errors="page.props.errors || {}"
+            @close="closeJobModal"
+            @submit="submitJob"
+        />
     </AppLayout>
 </template>

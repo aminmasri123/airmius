@@ -408,7 +408,7 @@ class TrainingExerciseController extends Controller
         return $this->canEditClub($team->club, $user)
             || ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINING_EXERCISES_EDIT)
             || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINING_EXERCISES_EDIT)
-                && $team->users()->whereKey($user->id)->wherePivotIn('role', TeamRoles::TEAM_STAFF_ROLES)->exists());
+                && TeamRoles::hasAnyRole($team, $user, TeamRoles::TEAM_COACHING_ROLES));
     }
 
     private function canDeleteTeam(Team $team, User $user): bool
@@ -416,7 +416,7 @@ class TrainingExerciseController extends Controller
         return $this->canDeleteClub($team->club, $user)
             || ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINING_EXERCISES_DELETE)
             || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINING_EXERCISES_DELETE)
-                && $team->users()->whereKey($user->id)->wherePivotIn('role', TeamRoles::TEAM_STAFF_ROLES)->exists());
+                && TeamRoles::hasAnyRole($team, $user, TeamRoles::TEAM_COACHING_ROLES));
     }
 
     private function viewableClubIds(User $user)

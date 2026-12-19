@@ -166,7 +166,7 @@ class TrainingLogAccessService
 
         $managedTeamIds = $user->teams()
             ->with('club')
-            ->wherePivotIn('role', ['Coach', 'coach', 'Trainer', 'trainer', 'ClubPresident', 'club_president', 'Captain', 'captain', 'Admin', 'admin', 'Manager', 'manager'])
+            ->where(fn ($query) => \App\Support\TeamRoles::whereAny($query, \App\Support\TeamRoles::TEAM_COACHING_ROLES))
             ->get()
             ->filter(fn (Team $team) => ! $team->club
                 || ! ClubPermissions::explicitlyDenies(

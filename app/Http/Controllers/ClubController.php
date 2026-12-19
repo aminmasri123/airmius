@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Club;
 use App\Models\ClubPermissionDelegation;
 use App\Models\ClubRoleAssignment;
+use App\Models\OrganizationJob;
 use App\Models\Sponsor;
 use App\Models\Sport;
 use App\Models\User;
@@ -119,6 +120,29 @@ class ClubController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'category']);
 
+        $user = $request->user();
+        $canViewRecruiting = ClubPermissions::allows($club, $user, ClubPermissions::RECRUITING_VIEW);
+        $canEditJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_EDIT);
+        $canPublishJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_PUBLISH);
+        $canDeleteJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE);
+        $jobs = $club->jobs()->latest()->get();
+        if (! $canViewRecruiting && ! $canEditJobs && ! $canPublishJobs && ! $canDeleteJobs) {
+            $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+            $jobs = $jobs->filter(fn (OrganizationJob $job) => $job->is_published
+                && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
+                    || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values();
+        }
+        $payload['clubJobsWorkspace'] = [
+            'id' => $club->id,
+            'name' => $club->name,
+            'jobs' => $jobs->values(),
+            'can_view_recruiting' => $canViewRecruiting,
+            'can_manage_jobs' => $canViewRecruiting,
+            'can_edit_jobs' => $canEditJobs,
+            'can_publish_jobs' => $canPublishJobs,
+            'can_delete_jobs' => $canDeleteJobs,
+        ];
+
         return Inertia::render(
             'Auth/Dashboard/Clubs/Profile',
             $payload,
@@ -155,6 +179,29 @@ class ClubController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'category']);
+
+        $user = $request->user();
+        $canViewRecruiting = ClubPermissions::allows($club, $user, ClubPermissions::RECRUITING_VIEW);
+        $canEditJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_EDIT);
+        $canPublishJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_PUBLISH);
+        $canDeleteJobs = ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE);
+        $jobs = $club->jobs()->latest()->get();
+        if (! $canViewRecruiting && ! $canEditJobs && ! $canPublishJobs && ! $canDeleteJobs) {
+            $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+            $jobs = $jobs->filter(fn (OrganizationJob $job) => $job->is_published
+                && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
+                    || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values();
+        }
+        $payload['clubJobsWorkspace'] = [
+            'id' => $club->id,
+            'name' => $club->name,
+            'jobs' => $jobs->values(),
+            'can_view_recruiting' => $canViewRecruiting,
+            'can_manage_jobs' => $canViewRecruiting,
+            'can_edit_jobs' => $canEditJobs,
+            'can_publish_jobs' => $canPublishJobs,
+            'can_delete_jobs' => $canDeleteJobs,
+        ];
 
         return Inertia::render(
             'Auth/Dashboard/Clubs/Administration',

@@ -1,7 +1,6 @@
 ﻿<script setup>
 import { Link } from '@inertiajs/vue3'
 import TeamsClubEditForm from '@/Components/Teams/TeamsClubEditForm.vue'
-import TeamsClubJobsSection from '@/Components/Teams/TeamsClubJobsSection.vue'
 import TeamsClubMembersSection from '@/Components/Teams/TeamsClubMembersSection.vue'
 import TeamsClubTeamGrid from '@/Components/Teams/TeamsClubTeamGrid.vue'
 
@@ -173,14 +172,6 @@ defineProps({
             :club-role-label="clubRoleLabel"
             :club-role-list="clubRoleList"
             :update-club-member-role="updateClubMemberRole"
-        />
-
-        <TeamsClubJobsSection
-            v-if="openClubId === club.id"
-            :club="club"
-            :open-job-modal="openJobModal"
-            :edit-job="editJob"
-            :delete-job="deleteJob"
         />
     </div>
 </template>

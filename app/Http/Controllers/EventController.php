@@ -699,10 +699,7 @@ class EventController extends Controller
         return ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TEAM_CASHBOX_MANAGE)
             || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TEAM_CASHBOX_MANAGE)
                 && ($user->can('update', $team)
-                    || $team->users()
-                        ->where('users.id', $user->id)
-                        ->wherePivotIn('role', TeamRoles::TEAM_STAFF_ROLES)
-                        ->exists()));
+                    || TeamRoles::hasAnyRole($team, $user, TeamRoles::TEAM_FINANCE_ROLES)));
     }
 
     private function eventDefaultFiltersFor(User $user): array
