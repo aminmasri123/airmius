@@ -13,6 +13,19 @@ const { t } = useI18n()
 const checklistTotal = computed(() => props.task.checklist?.length || 0)
 const checklistDone = computed(() => (props.task.checklist || []).filter(item => item.done).length)
 const checklistPercent = computed(() => (checklistTotal.value ? Math.round((checklistDone.value / checklistTotal.value) * 100) : 0))
+
+function isChecklistItemOverdue(item) {
+    if (!item?.due_at || item.done) return false
+    const due = new Date(`${item.due_at}T23:59:59`)
+    return !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+}
+
+function formatChecklistDue(dateStr) {
+    if (!dateStr) return ''
+    const parts = String(dateStr).split('-')
+    if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`
+    return dateStr
+}
 </script>
 
 <template>
@@ -40,17 +53,40 @@ const checklistPercent = computed(() => (checklistTotal.value ? Math.round((chec
                 />
             </div>
             <div class="space-y-1">
-                <label v-for="(item, index) in task.checklist" :key="index"
-                    class="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5 text-sm text-primary transition hover:border-border/80 hover:bg-inputBg/60">
-                    <input type="checkbox" :checked="item.done" :disabled="saving || !(task.can_toggle_checklist || task.can_update)"
-                        class="h-4 w-4 shrink-0 rounded border-border text-readable-accent" @click.prevent="$emit('toggle', index)" />
-                    <span class="min-w-0 flex-1 break-words transition" :class="{ 'line-through opacity-60': item.done }">
-                        {{ item.title }}
-                    </span>
-                    <span v-if="item.assigned_name" class="shrink-0 rounded-full bg-inputBg px-2 py-0.5 text-[11px] font-semibold text-secondary">
-                        {{ item.assigned_name }}
-                    </span>
-                </label>
+                <div v-for="(item, index) in task.checklist" :key="index"
+                    class="rounded-lg border border-transparent px-2 py-1.5 text-sm text-primary transition hover:border-border/80 hover:bg-inputBg/60">
+                    <label class="flex min-h-7 cursor-pointer items-start gap-2.5">
+                        <input type="checkbox" :checked="item.done" :disabled="saving || !(task.can_toggle_checklist || task.can_update)"
+                            class="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-readable-accent" @click.prevent="$emit('toggle', index)" />
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="min-w-0 break-words transition" :class="{ 'line-through opacity-60': item.done }">
+                                    {{ item.title }}
+                                </span>
+                                <span v-if="item.assigned_name" class="shrink-0 rounded-full bg-inputBg px-2 py-0.5 text-[11px] font-semibold text-secondary">
+                                    {{ item.assigned_name }}
+                                </span>
+                                <span v-if="item.due_at"
+                                    class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                    :class="isChecklistItemOverdue(item) ? 'bg-red-500/15 text-readable-red' : 'bg-inputBg text-secondary'">
+                                    <i class="las la-calendar" aria-hidden="true"></i>
+                                    {{ formatChecklistDue(item.due_at) }}
+                                </span>
+                            </div>
+                            <p v-if="item.description" class="mt-0.5 break-words text-xs text-secondary" :class="{ 'opacity-60': item.done }">
+                                {{ item.description }}
+                            </p>
+                            <div v-if="item.attachment_url" class="mt-1">
+                                <a :href="item.attachment_url" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-readable-accent transition hover:border-borderHover"
+                                    @click.stop>
+                                    <i class="las la-paperclip shrink-0" aria-hidden="true"></i>
+                                    <span class="truncate">{{ item.attachment_name || item.attachment_url }}</span>
+                                </a>
+                            </div>
+                        </div>
+                    </label>
+                </div>
             </div>
         </div>
         <div v-if="task.can_update || task.can_delete || task.can_leave" class="flex flex-wrap items-center gap-1.5">

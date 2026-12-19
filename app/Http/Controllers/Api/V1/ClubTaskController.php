@@ -155,6 +155,11 @@ class ClubTaskController extends Controller
             'checklist.*.title' => ['required_with:checklist', 'string', 'max:255'],
             'checklist.*.done' => ['nullable', 'boolean'],
             'checklist.*.assigned_to' => ['nullable', 'integer'],
+            'checklist.*.description' => ['nullable', 'string', 'max:1000'],
+            'checklist.*.due_at' => ['nullable', 'date'],
+            'checklist.*.attachment_name' => ['nullable', 'string', 'max:160'],
+            'checklist.*.attachment_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'checklist.*.attachment_file_id' => ['nullable', 'integer'],
             'attachment_links' => ['nullable', 'array', 'max:20'],
             'attachment_links.*.title' => ['nullable', 'string', 'max:160'],
             'attachment_links.*.url' => ['required_with:attachment_links', 'url:http,https', 'max:2048'],
@@ -455,6 +460,11 @@ class ClubTaskController extends Controller
             'checklist.*.title' => ['required_with:checklist', 'string', 'max:255'],
             'checklist.*.done' => ['nullable', 'boolean'],
             'checklist.*.assigned_to' => ['nullable', 'integer'],
+            'checklist.*.description' => ['nullable', 'string', 'max:1000'],
+            'checklist.*.due_at' => ['nullable', 'date'],
+            'checklist.*.attachment_name' => ['nullable', 'string', 'max:160'],
+            'checklist.*.attachment_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'checklist.*.attachment_file_id' => ['nullable', 'integer'],
             'attachment_links' => ['nullable', 'array', 'max:20'],
             'attachment_links.*.title' => ['nullable', 'string', 'max:160'],
             'attachment_links.*.url' => ['required_with:attachment_links', 'url:http,https', 'max:2048'],
@@ -739,11 +749,24 @@ class ClubTaskController extends Controller
         }
         if (array_key_exists('checklist', $data)) {
             $attributes['checklist'] = collect($data['checklist'] ?? [])
-                ->map(fn (array $item) => [
-                    'title' => trim((string) $item['title']),
-                    'done' => (bool) ($item['done'] ?? false),
-                    'assigned_to' => isset($item['assigned_to']) ? (int) $item['assigned_to'] : null,
-                ])
+                ->map(function (array $item): array {
+                    $description = trim((string) ($item['description'] ?? ''));
+                    $dueAt = trim((string) ($item['due_at'] ?? ''));
+                    $attachmentUrl = trim((string) ($item['attachment_url'] ?? ''));
+                    $attachmentName = trim((string) ($item['attachment_name'] ?? ''));
+                    $attachmentFileId = isset($item['attachment_file_id']) && $item['attachment_file_id'] !== '' ? (int) $item['attachment_file_id'] : null;
+
+                    return [
+                        'title' => trim((string) $item['title']),
+                        'done' => (bool) ($item['done'] ?? false),
+                        'assigned_to' => isset($item['assigned_to']) && $item['assigned_to'] !== '' ? (int) $item['assigned_to'] : null,
+                        'description' => $description !== '' ? $description : null,
+                        'due_at' => $dueAt !== '' ? $dueAt : null,
+                        'attachment_name' => $attachmentUrl !== '' ? ($attachmentName !== '' ? $attachmentName : (parse_url($attachmentUrl, PHP_URL_HOST) ?: $attachmentUrl)) : null,
+                        'attachment_url' => $attachmentUrl !== '' ? $attachmentUrl : null,
+                        'attachment_file_id' => $attachmentUrl !== '' ? $attachmentFileId : null,
+                    ];
+                })
                 ->filter(fn (array $item) => $item['title'] !== '')
                 ->values()
                 ->all();

@@ -826,6 +826,15 @@ function resetTaskDraft() {
     clubTaskDraftFiles.value = []
 }
 
+async function openCreateTaskModal() {
+    if (clubTasksSaving.value || clubTasksLoading.value) return
+    resetTaskDraft()
+    showTaskForm.value = true
+    clubTaskError.value = ''
+    await nextTick()
+    taskTitleInput.value?.focus({ preventScroll: true })
+}
+
 function cancelTaskEdit() {
     if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
     resetTaskDraft()
@@ -845,13 +854,21 @@ async function editTask(task) {
         status: task.status, visibility: task.visibility, assignment_mode: task.assignment_mode,
         participant_ids: [...new Set([...(task.participant_ids || []), task.assigned_to].filter(Boolean).map(Number))],
         team_id: task.team_id || '', start_at: task.start_at || '', due_at: task.due_at || '', due_time: task.due_time?.slice(0, 5) || '',
-        checklist: (task.checklist || []).map(item => ({ ...item, assigned_to: item.assigned_to || '' })),
+        checklist: (task.checklist || []).map(item => ({
+            ...item,
+            assigned_to: item.assigned_to || '',
+            description: item.description || '',
+            due_at: item.due_at || '',
+            attachment_name: item.attachment_name || '',
+            attachment_url: item.attachment_url || '',
+            attachment_file_id: item.attachment_file_id || null,
+            _pendingFile: null,
+        })),
         attachment_links: (task.attachment_links || []).map(item => ({ title: item.title || '', url: item.url || '' })),
     }
     originalDraft.value = JSON.stringify(clubTaskDraft.value)
     await nextTick()
     taskTitleInput.value?.focus({ preventScroll: true })
-    taskTitleInput.value?.closest('form')?.scrollIntoView({ block: 'center' })
 }
 
 async function selectChecklistItem(task, index) {
@@ -1032,7 +1049,16 @@ async function saveTask() {
             due_time: clubTaskDraft.value.due_at && clubTaskDraft.value.due_time || null,
             checklist: clubTaskDraft.value.checklist
                 .filter(item => item.title.trim())
-                .map(item => ({ title: item.title.trim(), done: Boolean(item.done), assigned_to: item.assigned_to ? Number(item.assigned_to) : null })),
+                .map(item => ({
+                    title: item.title.trim(),
+                    done: Boolean(item.done),
+                    assigned_to: item.assigned_to ? Number(item.assigned_to) : null,
+                    description: (item.description || '').trim() || null,
+                    due_at: item.due_at || null,
+                    attachment_name: (item.attachment_name || '').trim() || null,
+                    attachment_url: (item.attachment_url || '').trim() || null,
+                    attachment_file_id: item.attachment_file_id ? Number(item.attachment_file_id) : null,
+                })),
             attachment_links: (clubTaskDraft.value.attachment_links || [])
                 .map(item => ({ title: (item.title || '').trim(), url: (item.url || '').trim() }))
                 .filter(item => item.url),
@@ -1057,13 +1083,48 @@ async function saveTask() {
         if (context !== taskContext) return
         const task = response.data.data
         const files = clubTaskDraftFiles.value
+        const pendingChecklistFiles = clubTaskDraft.value.checklist
+            .filter(item => item.title.trim())
+            .map((item, idx) => ({ idx, file: item._pendingFile }))
+            .filter(entry => entry.file)
         clubTasks.value = [task, ...clubTasks.value.filter(item => item.id !== task.id)]
         resetTaskDraft()
         showTaskForm.value = false
         showTaskNotice(t(original ? 'Aufgabe wurde aktualisiert.' : 'Aufgabe wurde angelegt.'))
-        if (files.length) {
+        if (files.length || pendingChecklistFiles.length) {
             try {
-                await sendAttachments(selectedClubId.value, task.id, files)
+                if (files.length) {
+                    await sendAttachments(selectedClubId.value, task.id, files)
+                }
+                if (pendingChecklistFiles.length) {
+                    let latestTask = task
+                    const updatedChecklist = (latestTask.checklist || []).map(item => ({
+                        title: item.title,
+                        done: Boolean(item.done),
+                        assigned_to: item.assigned_to ? Number(item.assigned_to) : null,
+                        description: item.description || null,
+                        due_at: item.due_at || null,
+                        attachment_name: item.attachment_name || null,
+                        attachment_url: item.attachment_url || null,
+                        attachment_file_id: item.attachment_file_id ? Number(item.attachment_file_id) : null,
+                    }))
+                    for (const entry of pendingChecklistFiles) {
+                        const prevIds = new Set((latestTask.attachments || []).map(a => a.id))
+                        const uploadRes = await sendAttachments(selectedClubId.value, task.id, [entry.file])
+                        latestTask = uploadRes.data?.data || latestTask
+                        const uploaded = (latestTask.attachments || []).find(a => !prevIds.has(a.id)) || (latestTask.attachments || []).slice(-1)[0]
+                        if (uploaded && updatedChecklist[entry.idx]) {
+                            updatedChecklist[entry.idx].attachment_file_id = uploaded.id
+                            updatedChecklist[entry.idx].attachment_name = uploaded.display_name || entry.file.name
+                            updatedChecklist[entry.idx].attachment_url = uploaded.url
+                        }
+                    }
+                    await window.axios.put(path + '/' + task.id, {
+                        checklist: updatedChecklist,
+                        revision: latestTask.revision,
+                        updated_at: latestTask.updated_at,
+                    })
+                }
             } catch (error) {
                 if ([401, 403, 404].includes(error?.response?.status)) {
                     await handleTaskFailure(error, 'clubTaskEditor.attachmentFailed', context)
@@ -1194,7 +1255,12 @@ async function detachTaskFile(task, file) {
     clubTasksSaving.value = true
     try {
         await window.axios.delete(`/api/v1/clubs/${clubId}/tasks/${task.id}/attachments/${file.id}`)
-        if (context === taskContext) await loadClubTasks()
+        if (context === taskContext) {
+            await loadClubTasks()
+            if (editingTask.value?.id === task.id) {
+                editingTask.value = clubTasks.value.find(item => item.id === task.id) || editingTask.value
+            }
+        }
     } catch (error) {
         if (context === taskContext) await handleTaskFailure(error, 'clubTaskEditor.detachFailed', context)
     } finally {
@@ -1206,6 +1272,48 @@ function sendAttachments(clubId, taskId, files) {
     const form = new FormData()
     files.forEach(file => form.append('attachments[]', file))
     return window.axios.post(`/api/v1/clubs/${clubId}/tasks/${taskId}/attachments`, form)
+}
+
+async function handleChecklistFileChange(item, event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (editingTask.value && selectedClubId.value) {
+        clubTaskError.value = ''
+        clubTasksSaving.value = true
+        try {
+            const prevIds = new Set((editingTask.value.attachments || []).map(a => a.id))
+            const res = await sendAttachments(selectedClubId.value, editingTask.value.id, [file])
+            const updatedTask = res.data?.data
+            if (updatedTask) {
+                editingTask.value = updatedTask
+                clubTasks.value = clubTasks.value.map(t => t.id === updatedTask.id ? updatedTask : t)
+                const uploaded = (updatedTask.attachments || []).find(a => !prevIds.has(a.id)) || (updatedTask.attachments || []).slice(-1)[0]
+                if (uploaded) {
+                    item.attachment_file_id = uploaded.id
+                    item.attachment_name = uploaded.display_name || file.name
+                    item.attachment_url = uploaded.url
+                    item._pendingFile = null
+                }
+            }
+        } catch (error) {
+            clubTaskError.value = t('clubTaskEditor.attachmentFailed')
+        } finally {
+            clubTasksSaving.value = false
+        }
+    } else {
+        item._pendingFile = file
+        item.attachment_name = file.name
+        item.attachment_url = ''
+        item.attachment_file_id = null
+    }
+}
+
+function clearChecklistAttachment(item) {
+    item._pendingFile = null
+    item.attachment_name = ''
+    item.attachment_url = ''
+    item.attachment_file_id = null
 }
 
 async function uploadClubTaskAttachments(task, event) {
@@ -1911,79 +2019,52 @@ async function uploadClubTaskAttachments(task, event) {
                         </div>
                     </div>
 
-                    <div class="rounded-xl border border-border bg-inputBg/35 p-2.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <form class="flex min-w-0 flex-1 gap-2" @submit.prevent="quickCreateTask">
-                                <input
-                                    v-model="quickTaskTitle"
-                                    maxlength="255"
-                                    :disabled="clubTasksSaving || clubTasksLoading"
-                                    class="min-w-0 flex-1 rounded-xl border-border bg-card px-3.5 text-sm text-primary"
-                                    :placeholder="t('Schnell-Aufgabe anlegen (Titel + Enter)...')"
-                                />
-                                <button
-                                    type="submit"
-                                    :disabled="clubTasksSaving || clubTasksLoading || !quickTaskTitle.trim()"
-                                    class="min-h-10 shrink-0 rounded-xl bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary transition hover:opacity-95 disabled:opacity-50"
-                                >
-                                    + {{ t('Anlegen') }}
-                                </button>
-                            </form>
-                            <button
-                                type="button"
-                                class="min-h-10 rounded-xl border border-border bg-card px-3.5 text-sm font-bold text-primary transition hover:border-borderHover"
-                                :aria-expanded="showTaskForm"
-                                @click="showTaskForm = !showTaskForm"
-                            >
-                                <i :class="['las mr-1', showTaskForm ? 'la-chevron-up' : 'la-sliders-h']" aria-hidden="true"></i>
-                                {{ showTaskForm ? t('Formular schließen') : t('clubTaskEditor.add') }}
-                            </button>
-                        </div>
-                        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                            <span class="font-bold text-secondary mr-1">{{ t('Schnellwahl') }}:</span>
-                            <button v-for="prio in [{ key: 'normal', label: t('Normal') }, { key: 'high', label: t('Hoch') }, { key: 'urgent', label: t('Dringend') }]" :key="prio.key"
-                                type="button"
-                                class="rounded-full border px-2.5 py-1 font-bold transition"
-                                :class="quickTaskPriority === prio.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-secondary hover:text-primary'"
-                                @click="quickTaskPriority = prio.key">
-                                {{ prio.label }}
-                            </button>
-                            <span class="mx-1 text-border">|</span>
-                            <button type="button"
-                                class="rounded-full border px-2.5 py-1 font-bold transition"
-                                :class="quickTaskDueOffset === 0 ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-secondary hover:text-primary'"
-                                @click="quickTaskDueOffset = quickTaskDueOffset === 0 ? null : 0">
-                                <i class="las la-calendar-day mr-0.5" aria-hidden="true"></i>{{ t('Heute') }}
-                            </button>
-                            <button type="button"
-                                class="rounded-full border px-2.5 py-1 font-bold transition"
-                                :class="quickTaskDueOffset === 1 ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-secondary hover:text-primary'"
-                                @click="quickTaskDueOffset = quickTaskDueOffset === 1 ? null : 1">
-                                <i class="las la-calendar-plus mr-0.5" aria-hidden="true"></i>{{ t('Morgen') }}
-                            </button>
-                        </div>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            :disabled="clubTasksSaving || clubTasksLoading"
+                            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary transition hover:opacity-95 disabled:opacity-50"
+                            @click="openCreateTaskModal"
+                        >
+                            <i class="las la-plus" aria-hidden="true"></i>
+                            {{ t('clubTaskEditor.add') }}
+                        </button>
                     </div>
                 </div>
 
-                <form v-if="activeWorkPanel === 'tasks' && !taskAccessDenied && (showTaskForm || editingTask)" :inert="clubTasksSaving || clubTasksLoading"
-                    class="mt-3 grid min-w-0 grid-cols-1 gap-3.5 rounded-xl border border-border bg-inputBg/45 p-4 lg:grid-cols-12"
+                <Modal
+                    :show="activeWorkPanel === 'tasks' && !taskAccessDenied && (showTaskForm || Boolean(editingTask))"
+                    max-width="2xl"
+                    :aria-label="t(editingTask ? 'clubTaskEditor.edit' : 'clubTaskEditor.add')"
+                    @close="cancelTaskEdit"
+                >
+                <form :inert="clubTasksSaving || clubTasksLoading"
+                    class="grid min-w-0 grid-cols-1 gap-3.5 p-5 sm:p-6 lg:grid-cols-12"
                     novalidate @submit.prevent="saveTask">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3 lg:col-span-12">
                         <h3 class="break-words text-base font-bold text-primary">{{ t(editingTask ? 'clubTaskEditor.edit' : 'clubTaskEditor.add') }}</h3>
-                        <div role="group" :aria-label="t('Aufgabe')" class="flex flex-wrap gap-1.5">
-                            <button v-for="(step, index) in taskSteps" :key="step" type="button" :aria-pressed="taskStep === step"
-                                class="min-h-9 rounded-xl border px-3 py-1.5 text-xs font-bold transition"
-                                :class="taskStep === step ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary shadow-sm' : 'border-border bg-card text-secondary hover:text-primary'"
-                                @click="taskStep = step">
-                                {{ index + 1 }} · {{ t('clubTaskEditor.' + step) }}
-                                <span v-if="step === 'planning' && (clubTaskDraft.participant_ids.length || clubTaskDraft.due_at)" class="ml-1 rounded-full bg-black/15 px-1.5 text-[11px]">
-                                    {{ clubTaskDraft.participant_ids.length + (clubTaskDraft.due_at ? 1 : 0) }}
-                                </span>
-                                <span v-if="step === 'checklist' && (clubTaskDraft.checklist.length || clubTaskDraft.attachment_links.length)" class="ml-1 rounded-full bg-black/15 px-1.5 text-[11px]">
-                                    {{ clubTaskDraft.checklist.length + clubTaskDraft.attachment_links.length }}
-                                </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div role="group" :aria-label="t('Aufgabe')" class="flex flex-wrap gap-1.5">
+                                <button v-for="(step, index) in taskSteps" :key="step" type="button" :aria-pressed="taskStep === step"
+                                    class="min-h-9 rounded-xl border px-3 py-1.5 text-xs font-bold transition"
+                                    :class="taskStep === step ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary shadow-sm' : 'border-border bg-card text-secondary hover:text-primary'"
+                                    @click="taskStep = step">
+                                    {{ index + 1 }} · {{ t('clubTaskEditor.' + step) }}
+                                    <span v-if="step === 'planning' && (clubTaskDraft.participant_ids.length || clubTaskDraft.due_at)" class="ml-1 rounded-full bg-black/15 px-1.5 text-[11px]">
+                                        {{ clubTaskDraft.participant_ids.length + (clubTaskDraft.due_at ? 1 : 0) }}
+                                    </span>
+                                    <span v-if="step === 'checklist' && (clubTaskDraft.checklist.length || clubTaskDraft.attachment_links.length)" class="ml-1 rounded-full bg-black/15 px-1.5 text-[11px]">
+                                        {{ clubTaskDraft.checklist.length + clubTaskDraft.attachment_links.length }}
+                                    </span>
+                                </button>
+                            </div>
+                            <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-secondary transition hover:text-primary" :aria-label="t('Schließen')" @click="cancelTaskEdit">
+                                <i class="las la-times text-base" aria-hidden="true"></i>
                             </button>
                         </div>
+                    </div>
+                    <div v-if="clubTaskError" role="alert" class="rounded-xl border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-semibold text-readable-red lg:col-span-12">
+                        {{ clubTaskError }}
                     </div>
                     <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Aufgabe') }} <span class="text-readable-red">*</span></span>
@@ -2083,21 +2164,51 @@ async function uploadClubTaskAttachments(task, event) {
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.time') }}</span>
                         <input v-model="clubTaskDraft.due_time" type="time" :disabled="!clubTaskDraft.due_at" class="w-full rounded-lg border-border bg-card text-sm text-primary disabled:opacity-60" />
                     </label>
-                    <div v-show="taskStep === 'checklist'" class="task-checklist min-w-0 space-y-2 lg:col-span-12">
-                        <div v-for="(item, index) in clubTaskDraft.checklist" :key="index" class="checklist-line flex flex-wrap items-center gap-2">
-                            <label class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
-                                <input v-model="item.done" type="checkbox" class="h-5 w-5 rounded border-border text-readable-accent" :aria-label="t('Erledigt') + ' ' + (index + 1)" />
-                            </label>
-                            <input v-model="item.title" :aria-label="t('Checkliste') + ' ' + (index + 1)" maxlength="255" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" />
-                            <select v-model="item.assigned_to" :aria-label="t('Verantwortlich') + ' ' + (index + 1)" class="rounded-lg border-border bg-card text-xs text-primary">
-                                <option value="">{{ t('Unzugewiesen') }}</option>
-                                <option v-for="member in clubTaskMeta.members" :key="member.id" :value="member.id">{{ member.name }}</option>
-                            </select>
-                            <button type="button" class="min-h-10 min-w-10 rounded-lg border border-border text-readable-red" :aria-label="t('clubTaskEditor.removeItem') + ' ' + (index + 1)" @click="clubTaskDraft.checklist.splice(index, 1)">
-                                <i class="las la-trash" aria-hidden="true"></i>
-                            </button>
+                    <div v-show="taskStep === 'checklist'" class="task-checklist min-w-0 space-y-2.5 lg:col-span-12">
+                        <div v-for="(item, index) in clubTaskDraft.checklist" :key="index" class="checklist-line space-y-2 rounded-xl border border-border/80 bg-inputBg/35 p-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center">
+                                    <input v-model="item.done" type="checkbox" class="h-5 w-5 rounded border-border text-readable-accent" :aria-label="t('Erledigt') + ' ' + (index + 1)" />
+                                </label>
+                                <input v-model="item.title" :aria-label="t('Checkliste') + ' ' + (index + 1)" maxlength="255" :placeholder="t('Checklistenpunkt...')" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" />
+                                <select v-model="item.assigned_to" :aria-label="t('Verantwortlich') + ' ' + (index + 1)" class="rounded-lg border-border bg-card text-xs text-primary">
+                                    <option value="">{{ t('Unzugewiesen') }}</option>
+                                    <option v-for="member in clubTaskMeta.members" :key="member.id" :value="member.id">{{ member.name }}</option>
+                                </select>
+                                <button type="button" class="min-h-10 min-w-10 rounded-lg border border-border text-readable-red" :aria-label="t('clubTaskEditor.removeItem') + ' ' + (index + 1)" @click="clubTaskDraft.checklist.splice(index, 1)">
+                                    <i class="las la-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-1 gap-2 pl-0 sm:grid-cols-12 sm:pl-12">
+                                <input v-model="item.description" maxlength="1000" :aria-label="t('Beschreibung') + ' ' + (index + 1)" :placeholder="t('Beschreibung (optional)')" class="min-w-0 rounded-lg border-border bg-card text-xs text-primary sm:col-span-8" />
+                                <input v-model="item.due_at" type="date" :aria-label="t('Frist') + ' ' + (index + 1)" class="min-w-0 rounded-lg border-border bg-card text-xs text-primary sm:col-span-4" />
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 pl-0 sm:pl-12">
+                                <template v-if="item.attachment_url || item._pendingFile">
+                                    <a v-if="item.attachment_url" :href="item.attachment_url" target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-readable-accent hover:border-borderHover">
+                                        <i class="las la-paperclip shrink-0" aria-hidden="true"></i>
+                                        <span class="truncate">{{ item.attachment_name || item.attachment_url }}</span>
+                                    </a>
+                                    <span v-else class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-primary">
+                                        <i class="las la-paperclip shrink-0 text-readable-accent" aria-hidden="true"></i>
+                                        <span class="truncate">{{ item._pendingFile.name }}</span>
+                                    </span>
+                                    <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card text-xs text-readable-red hover:border-red-500/50" :aria-label="t('Entfernen')" @click="clearChecklistAttachment(item)">
+                                        <i class="las la-times" aria-hidden="true"></i>
+                                    </button>
+                                </template>
+                                <template v-else>
+                                    <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-secondary transition hover:border-borderHover hover:text-primary">
+                                        <i class="las la-paperclip" aria-hidden="true"></i>
+                                        <span>{{ t('Anhang') }}</span>
+                                        <input type="file" class="sr-only" :disabled="clubTasksSaving" @change="handleChecklistFileChange(item, $event)" />
+                                    </label>
+                                    <input v-model="item.attachment_url" type="url" maxlength="2048" :aria-label="t('Anhang-Link') + ' ' + (index + 1)" :placeholder="t('oder Anhang-Link (https://...)')" class="min-w-0 flex-1 rounded-lg border-border bg-card text-xs text-primary" />
+                                </template>
+                            </div>
                         </div>
-                        <button type="button" class="min-h-10 rounded-lg border border-border bg-card px-3 text-sm font-bold text-primary" :disabled="clubTaskDraft.checklist.length >= 50" @click="clubTaskDraft.checklist.push({ title: '', done: false, assigned_to: '' })">
+                        <button type="button" class="min-h-10 rounded-lg border border-border bg-card px-3 text-sm font-bold text-primary" :disabled="clubTaskDraft.checklist.length >= 50" @click="clubTaskDraft.checklist.push({ title: '', done: false, assigned_to: '', description: '', due_at: '', attachment_name: '', attachment_url: '', attachment_file_id: null, _pendingFile: null })">
                             + {{ t('clubTaskEditor.addItem') }}
                         </button>
                     </div>
@@ -2114,11 +2225,28 @@ async function uploadClubTaskAttachments(task, event) {
                             + {{ t('Link hinzufügen') }}
                         </button>
                     </div>
-                    <label v-show="taskStep === 'checklist'" class="min-w-0 lg:col-span-6">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Dateien') }}</span>
-                        <span v-if="clubTaskDraftFiles.length" class="block break-all text-sm text-secondary">{{ clubTaskDraftFiles.map(file => file.name).join(', ') }}</span>
+                    <div v-show="taskStep === 'checklist'" class="min-w-0 space-y-2 lg:col-span-6">
+                        <span class="block text-xs font-bold uppercase text-secondary">{{ t('Dateien') }}</span>
+                        <div v-if="editingTask?.attachments?.length" class="space-y-1.5">
+                            <div v-for="attachment in editingTask.attachments" :key="attachment.id"
+                                class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs">
+                                <a :href="attachment.url" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex min-w-0 flex-1 items-center gap-1.5 font-semibold text-readable-accent hover:underline">
+                                    <i class="las la-paperclip shrink-0" aria-hidden="true"></i>
+                                    <span class="truncate">{{ attachment.display_name || attachment.name }}</span>
+                                </a>
+                                <button v-if="attachment.can_detach ?? editingTask.can_update" type="button"
+                                    class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border text-readable-red transition hover:border-red-500/50"
+                                    :disabled="clubTasksSaving"
+                                    :aria-label="t('Entfernen') + ' ' + (attachment.display_name || attachment.name)"
+                                    @click="detachTaskFile(editingTask, attachment)">
+                                    <i class="las la-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <span v-if="clubTaskDraftFiles.length" class="block break-all text-xs text-secondary">{{ clubTaskDraftFiles.map(file => file.name).join(', ') }}</span>
                         <input ref="draftFileInput" :key="selectedClubId" type="file" multiple class="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" @change="updateTaskDraftFiles" />
-                    </label>
+                    </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 lg:col-span-12">
                         <div class="flex gap-2">
                             <button v-if="taskStep !== 'basic'" type="button" class="min-h-10 rounded-lg border border-border px-3 text-sm font-bold text-secondary hover:text-primary" @click="taskStep = taskSteps[taskSteps.indexOf(taskStep) - 1]">
@@ -2137,6 +2265,7 @@ async function uploadClubTaskAttachments(task, event) {
                         </div>
                     </div>
                 </form>
+                </Modal>
 
                 <div v-if="clubTasksLoading" class="mt-5 h-1 overflow-hidden rounded-full bg-inputBg">
                     <div class="h-full w-1/2 animate-pulse rounded-full bg-buttonPrimary"></div>
@@ -2294,9 +2423,13 @@ async function uploadClubTaskAttachments(task, event) {
                                     </span>
                                 </div>
                                 <div v-if="!task.requires_response && (task.can_update_progress || task.can_update)" class="mt-3 flex flex-wrap gap-1.5">
-                                    <button v-for="statusKey in ['open', 'read', 'in_progress', 'waiting']" :key="statusKey" type="button"
+                                    <button v-for="statusKey in ['open', 'read', 'in_progress', 'waiting', 'done']" :key="statusKey" type="button"
                                         class="rounded-lg border px-2.5 py-1 text-xs font-bold transition disabled:opacity-50"
-                                        :class="(task.can_update_progress ? task.my_progress : task.status) === statusKey ? 'border-buttonPrimary bg-buttonPrimary/15 text-primary' : 'border-border bg-card text-secondary hover:text-primary'"
+                                        :class="(task.can_update_progress ? task.my_progress : task.status) === statusKey
+                                            ? 'border-buttonPrimary bg-buttonPrimary/15 text-primary'
+                                            : statusKey === 'done'
+                                                ? 'border-border bg-card text-secondary hover:border-emerald-500/60 hover:bg-emerald-500/10 hover:text-readable-emerald'
+                                                : 'border-border bg-card text-secondary hover:text-primary'"
                                         :disabled="clubTasksSaving || (task.can_update_progress ? task.my_progress : task.status) === statusKey"
                                         @click="updateClubTask(task, { status: statusKey })">
                                         {{ t(taskStatusLabels[statusKey]) }}
