@@ -2135,6 +2135,16 @@ class AirmiusApiClient {
     body: payload,
   );
 
+  Future<AirmiusJson> createClubProcurementFromMaintenance(
+    int clubId,
+    int maintenanceId, {
+    AirmiusJson payload = const {},
+  }) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/inventory/maintenance/$maintenanceId/procurement',
+    body: payload,
+  );
+
   Future<AirmiusJson> updateClubInventoryMaintenance(
     int clubId,
     int maintenanceId,
@@ -2334,8 +2344,15 @@ class AirmiusApiClient {
     }
   }
 
-  Future<AirmiusJson> teamAttendanceStats(int teamId) =>
-      _json('GET', '/api/v1/teams/$teamId/attendance-stats');
+  Future<AirmiusJson> removeTeamMember(int teamId, int userId) =>
+      _json('DELETE', '/api/v1/teams/$teamId/members/$userId');
+
+  Future<AirmiusJson> teamAttendanceStats(int teamId, {int? days}) => _json(
+    'GET',
+    days == null
+        ? '/api/v1/teams/$teamId/attendance-stats'
+        : '/api/v1/teams/$teamId/attendance-stats?days=$days',
+  );
 
   Future<AirmiusJson> teamPenalties(int teamId, {int? eventId}) => _json(
     'GET',

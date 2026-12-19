@@ -19,6 +19,15 @@ const form = ref(null)
 const busy = ref(false)
 const error = ref('')
 const serverState = ref('')
+const audienceCount = ref(null)
+const multiSelection = ref({})
+const timeZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const aiTemplates = [
+    { key: 'tplWeather', text: 'Kurzfristige Absage wegen Wetter/Platzsperre, nächster Termin folgt.' },
+    { key: 'tplAgm', text: 'Einladung zur Mitgliederversammlung mit Tagesordnung, Datum, Ort und Bitte um Rückmeldung.' },
+    { key: 'tplHelpers', text: 'Helferaufruf für unser kommendes Turnier/Event (Aufbau, Verkauf, Abbau).' },
+    { key: 'tplDues', text: 'Freundlicher Hinweis zum anstehenden Mitgliedsbeitrag und aktuellen Bankdaten.' },
+]
 const base = () => route('api.v1.clubs.' + section.value + '.index', props.club.id)
 const audience = row => row.team?.name || label('all')
 const localTime = value => new Date(value).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
@@ -147,10 +156,45 @@ function compose(item = {}) {
         options: item.options?.map(option => option.label) ?? ['', ''],
         mode: item.publication_status === 'scheduled' && item.can_publish ? 'schedule' : 'draft',
         content_type: item.content_type ?? 'message',
+        priority: item.priority ?? 'normal',
+        requires_read_confirmation: Boolean(item.requires_read_confirmation),
+        include_guardians: Boolean(item.include_guardians),
+        allow_multiple: Boolean(item.allow_multiple),
+        is_anonymous: Boolean(item.is_anonymous),
+        allow_vote_change: item.allow_vote_change ?? true,
+        results_visibility: item.results_visibility ?? 'always',
         when: inputTime(poll.value ? item.closes_at : item.published_at), quorum: item.quorum ?? '',
     }
+    if (!poll.value) loadAudiencePreview()
 }
-function save() {
+async function loadAudiencePreview() {
+    if (!form.value || poll.value) {
+        audienceCount.value = null
+        return
+    }
+    try {
+        const params = form.value.target
+            ? { audience_type: 'team', team_id: form.value.target, include_guardians: form.value.include_guardians ? 1 : 0 }
+            : { audience_type: 'all_members', include_guardians: form.value.include_guardians ? 1 : 0 }
+        const { data } = await window.axios.get(route('api.v1.clubs.announcements.audience-preview', props.club.id), { params })
+        audienceCount.value = data?.data?.recipient_count ?? null
+    } catch {
+        audienceCount.value = null
+    }
+}
+function toggleMultiOption(surveyId, optionId, currentIds = []) {
+    const existing = multiSelection.value[surveyId] ?? [...currentIds]
+    const next = existing.includes(optionId) ? existing.filter(id => id !== optionId) : [...existing, optionId]
+    multiSelection.value = { ...multiSelection.value, [surveyId]: next }
+}
+function selectedIdsFor(item) {
+    return multiSelection.value[item.id] ?? item.my_option_ids ?? (item.my_option_id ? [item.my_option_id] : [])
+}
+function optionPercent(item, option) {
+    if (!item.results_visible || !item.votes || option.votes == null) return 0
+    return Math.round((option.votes / item.votes) * 100)
+}
+async function save() {
     if (aiOpen.value) return
     const draft = form.value
     const to = draft.target ? { audience_type: 'team', team_id: draft.target } : { audience_type: 'all_members' }
@@ -164,11 +208,25 @@ function save() {
         error.value = label('distinct')
         return
     }
+    if (!poll.value && canPublish.value && draft.mode === 'now') {
+        const targetLabel = targets.value.find(row => row.id === draft.target)?.name || label('all')
+        const reach = audienceCount.value != null ? ` (${audienceCount.value} ${label('recipientsUnit')})` : ''
+        const ok = await confirmDialog({
+            title: label('confirmPublishNow'),
+            confirmLabel: label('publish'),
+            message: `${draft.title.trim()} · ${targetLabel}${reach}`,
+        })
+        if (!ok) return
+    }
     const data = poll.value ? {
         ...to, question: draft.title.trim(), description: draft.body.trim(), options,
+        allow_multiple: draft.allow_multiple, is_anonymous: draft.is_anonymous,
+        allow_vote_change: draft.allow_vote_change, results_visibility: draft.results_visibility,
         closes_at: when?.toISOString() ?? null, quorum: draft.quorum === '' ? null : draft.quorum,
     } : {
         ...to, title: draft.title.trim(), body: draft.body.trim(), content_type: draft.content_type,
+        priority: draft.priority, requires_read_confirmation: draft.requires_read_confirmation,
+        include_guardians: draft.include_guardians,
         publication_mode: canPublish.value ? draft.mode : 'draft', publish_at: when?.toISOString() ?? null,
     }
     request(() => draft.id ? window.axios.put(base() + '/' + draft.id, data) : window.axios.post(base(), data))
@@ -225,6 +283,13 @@ onMounted(() => request())
                     <div v-if="aiOpen" class="mt-3 grid min-w-0 gap-3 rounded-xl border border-border p-3" @keydown.esc.prevent.stop="closeAssistant">
                         <template v-if="!aiPreview">
                             <p class="text-sm text-secondary">{{ label('aiHint') }}</p>
+                            <div class="flex flex-wrap gap-1.5" :aria-label="label('aiQuickTemplates')">
+                                <button v-for="tpl in aiTemplates" :key="tpl.key" type="button"
+                                    class="rounded-lg border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-primary hover:ring-1 hover:ring-sky-500"
+                                    :disabled="aiBusy" @click="aiNotes = tpl.text">
+                                    {{ label(tpl.key) }}
+                                </button>
+                            </div>
                             <label>{{ label('aiNotes') }}
                                 <textarea v-model="aiNotes" :disabled="aiBusy" rows="3" maxlength="600" />
                             </label>
@@ -259,20 +324,62 @@ onMounted(() => request())
                 </label>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label>{{ label('audience') }}
-                        <select v-model="form.target" required @change="closeAssistant(); form.mode = 'draft'">
+                        <select v-model="form.target" required @change="closeAssistant(); form.mode = 'draft'; loadAudiencePreview()">
                             <option v-for="target in targets" :key="target.id" :value="target.id">{{ target.name || label('all') }}</option>
                         </select>
+                        <span v-if="!poll && audienceCount !== null" class="text-xs font-normal text-secondary">
+                            {{ label('recipientsPreview') }}: {{ audienceCount }} {{ label('recipientsUnit') }}
+                        </span>
                     </label>
                     <label v-if="!poll && canPublish">{{ label('mode') }}
                         <select v-model="form.mode">
                             <option v-for="mode in ['draft', 'schedule', 'now']" :key="mode" :value="mode">{{ label(mode) }}</option>
                         </select>
                     </label>
+                    <label v-if="!poll">{{ label('priority') }}
+                        <select v-model="form.priority">
+                            <option v-for="prio in ['normal', 'important', 'urgent']" :key="prio" :value="prio">{{ label('priority_' + prio) }}</option>
+                        </select>
+                    </label>
                     <label v-if="poll">{{ label('quorum') }}<input v-model="form.quorum" type="number" min="1" max="100" /></label>
-                    <label v-if="poll || form.mode === 'schedule'">{{ label(poll ? 'until' : 'when') }}
+                    <label v-if="poll || form.mode === 'schedule'">{{ label(poll ? 'until' : 'when') }} ({{ timeZoneName }})
                         <input v-model="form.when" type="datetime-local" :required="!poll" />
                     </label>
                 </div>
+                <details class="rounded-xl border border-border bg-muted/40 p-3">
+                    <summary class="cursor-pointer text-sm font-bold text-primary">{{ label('advancedOptions') }}</summary>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <template v-if="!poll">
+                            <label class="flex flex-row items-center gap-2 font-medium">
+                                <input v-model="form.requires_read_confirmation" type="checkbox" class="!h-5 !min-h-0 !w-5" />
+                                <span>{{ label('requiresReadConfirmation') }}</span>
+                            </label>
+                            <label class="flex flex-row items-center gap-2 font-medium">
+                                <input v-model="form.include_guardians" type="checkbox" class="!h-5 !min-h-0 !w-5" @change="loadAudiencePreview()" />
+                                <span>{{ label('includeGuardians') }}</span>
+                            </label>
+                        </template>
+                        <template v-else>
+                            <label class="flex flex-row items-center gap-2 font-medium">
+                                <input v-model="form.allow_multiple" type="checkbox" class="!h-5 !min-h-0 !w-5" />
+                                <span>{{ label('allowMultiple') }}</span>
+                            </label>
+                            <label class="flex flex-row items-center gap-2 font-medium">
+                                <input v-model="form.is_anonymous" type="checkbox" class="!h-5 !min-h-0 !w-5" />
+                                <span>{{ label('isAnonymous') }}</span>
+                            </label>
+                            <label class="flex flex-row items-center gap-2 font-medium">
+                                <input v-model="form.allow_vote_change" type="checkbox" class="!h-5 !min-h-0 !w-5" />
+                                <span>{{ label('allowVoteChange') }}</span>
+                            </label>
+                            <label>{{ label('resultsVisibility') }}
+                                <select v-model="form.results_visibility">
+                                    <option v-for="vis in ['always', 'after_vote', 'after_close']" :key="vis" :value="vis">{{ label('visibility_' + vis) }}</option>
+                                </select>
+                            </label>
+                        </template>
+                    </div>
+                </details>
                 <template v-if="poll">
                     <div v-for="(_, index) in form.options" :key="index" class="flex items-end gap-2">
                         <label class="flex-1">{{ label('option') }} {{ index + 1 }}
@@ -297,37 +404,78 @@ onMounted(() => request())
         <div v-if="!form" class="space-y-4" :aria-busy="busy">
             <article v-for="item in items" :key="item.id" class="panel space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-secondary">
-                    <span>{{ audience(item) }}</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span>{{ audience(item) }}</span>
+                        <span v-if="!poll && item.priority && item.priority !== 'normal'"
+                            class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            :class="item.priority === 'urgent' ? 'bg-red-600 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'">
+                            {{ label('priority_' + item.priority) }}
+                        </span>
+                        <span v-if="!poll && item.requires_read_confirmation" class="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-200">
+                            {{ label('readRequiredBadge') }}
+                        </span>
+                        <span v-if="!poll && item.include_guardians" class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            {{ label('guardiansIncluded') }}
+                        </span>
+                        <span v-if="poll && item.is_anonymous" class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            {{ label('anonymousBadge') }}
+                        </span>
+                        <span v-if="poll && item.allow_multiple" class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            {{ label('multipleBadge') }}
+                        </span>
+                    </div>
                     <span class="rounded-full bg-muted px-3 py-1 font-bold text-primary">{{ status(item) }}</span>
                 </div>
                 <h2 class="text-xl font-bold">{{ item.title || item.question }}</h2>
                 <p v-if="item.body || item.description" class="whitespace-pre-wrap">{{ item.body || item.description }}</p>
                 <template v-if="poll">
                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-secondary">
-                        <span>{{ label('votes') }} · {{ item.votes }}</span>
+                        <span v-if="item.results_visible !== false">{{ label('votes') }} · {{ item.votes }}</span>
                         <span>{{ label('eligible') }} · {{ item.eligible_voters }}</span>
                         <span v-if="item.quorum">{{ label(item.quorum_reached ? 'reached' : 'pending') }} · {{ item.quorum }}%</span>
                         <span v-if="item.closes_at">{{ localTime(item.closes_at) }}</span>
                     </div>
+                    <p v-if="item.results_visible === false" class="text-xs text-secondary">{{ label('resultsHiddenHint') }}</p>
                     <div class="grid gap-2">
-                        <button v-for="option in item.options" :key="option.id" class="control text-start"
-                            :aria-pressed="item.my_option_id === option.id"
+                        <button v-for="option in item.options" :key="option.id" class="control relative overflow-hidden text-start"
+                            :aria-pressed="item.allow_multiple ? selectedIdsFor(item).includes(option.id) : item.my_option_id === option.id"
                             :disabled="busy || !item.can_vote || state(item) === 'closed'"
-                            @click="action(item, 'vote', { option_id: option.id })">
-                            <i v-if="item.my_option_id === option.id" class="las la-check-circle" aria-hidden="true"></i>
-                            <span v-if="item.my_option_id === option.id" class="sr-only">{{ label('yourVote') }}</span>
-                            {{ option.label }}
-                            <span class="ms-auto">{{ option.votes }}</span>
+                            @click="item.allow_multiple ? toggleMultiOption(item.id, option.id, item.my_option_ids) : action(item, 'vote', { option_id: option.id })">
+                            <span v-if="item.results_visible !== false && option.votes != null"
+                                class="pointer-events-none absolute inset-y-0 start-0 bg-sky-500/15 transition-all"
+                                :style="{ width: optionPercent(item, option) + '%' }" aria-hidden="true"></span>
+                            <i v-if="(item.allow_multiple ? selectedIdsFor(item).includes(option.id) : item.my_option_id === option.id)"
+                                class="las la-check-circle relative z-10" aria-hidden="true"></i>
+                            <span v-if="(item.allow_multiple ? selectedIdsFor(item).includes(option.id) : item.my_option_id === option.id)"
+                                class="sr-only">{{ label('yourVote') }}</span>
+                            <span class="relative z-10">{{ option.label }}</span>
+                            <span v-if="item.results_visible !== false && option.votes != null" class="relative z-10 ms-auto text-xs font-semibold">
+                                {{ option.votes }} ({{ optionPercent(item, option) }}%)
+                            </span>
+                        </button>
+                    </div>
+                    <div v-if="item.allow_multiple && item.can_vote && state(item) !== 'closed'" class="flex justify-end">
+                        <button type="button" class="control primary"
+                            :disabled="busy || !selectedIdsFor(item).length"
+                            @click="action(item, 'vote', { option_ids: selectedIdsFor(item) })">
+                            {{ label('submitVotes') }}
                         </button>
                     </div>
                 </template>
                 <div v-else class="flex flex-wrap items-center gap-3 text-sm text-secondary">
                     <span v-if="item.published_at">{{ localTime(item.published_at) }}</span>
-                    <span v-if="item.can_manage && item.publication_status === 'published'">{{ label('reads') }} · {{ item.read_count }}</span>
+                    <span v-if="item.can_manage && item.publication_status === 'published'">
+                        {{ label('reads') }} · {{ item.read_count }}<template v-if="item.recipient_snapshot?.count"> / {{ item.recipient_snapshot.count }}</template>
+                        <template v-if="item.unread_count != null"> ({{ label('unread') }}: {{ item.unread_count }})</template>
+                    </span>
                     <span v-if="item.read_by_me"><i class="las la-check-double" aria-hidden="true"></i> {{ label('seen') }}</span>
                 </div>
                 <fieldset :disabled="busy" class="flex min-w-0 flex-wrap gap-2 empty:hidden">
                     <button v-if="item.can_acknowledge && !item.read_by_me" class="control" @click="action(item, 'read')">{{ label('read') }}</button>
+                    <button v-if="!poll && item.can_remind_unread && item.unread_count > 0" class="control"
+                        @click="action(item, 'remind-unread')">{{ label('remindUnread') }}</button>
+                    <a v-if="poll && item.can_manage" :href="route('api.v1.clubs.surveys.export', [club.id, item.id])"
+                        class="control" download>{{ label('exportCsv') }}</a>
                     <button v-if="editable(item) && state(item) !== 'closed'" class="control" @click="compose(item)">{{ label('edit') }}</button>
                     <button v-if="item.can_publish && ['draft', 'scheduled', 'in_review'].includes(state(item))"
                         class="control primary" @click="action(item, 'publish')">{{ label('publish') }}</button>

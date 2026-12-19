@@ -396,6 +396,7 @@ class ClubStaffSchedulingController extends Controller
         $this->assertAssignmentBelongsToClub($assignment, $club);
         $userId = $request->user()->id;
         $this->assertActiveClubUser($club, $userId);
+        $this->assertYouthProtectionEligibility($request->user(), $assignment);
 
         return DB::transaction(function () use ($request, $club, $assignment, $userId) {
             $assignment = ClubStaffAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
@@ -443,6 +444,7 @@ class ClubStaffSchedulingController extends Controller
     public function waitlistAssignment(Request $request, Club $club, ClubStaffAssignment $assignment)
     {
         $this->authorizeView($request, $club);
+        $this->assertYouthProtectionEligibility($request->user(), $assignment);
         $this->assertAssignmentBelongsToClub($assignment, $club);
         $this->assertActiveClubUser($club, $request->user()->id);
 
@@ -1117,5 +1119,21 @@ class ClubStaffSchedulingController extends Controller
                 'conflicts' => $conflicts,
             ],
         ], 409);
+    }
+
+    private function assertYouthProtectionEligibility(User $user, ClubStaffAssignment $assignment): void
+    {
+        $required = collect($assignment->required_qualifications ?? [])
+            ->map(fn ($value) => strtolower(trim((string) $value)))
+            ->filter();
+
+        $adultOnlyTokens = ['adult_18_plus', 'min_age_18', 'u18_restricted', 'bar_service', 'alcohol_service'];
+        if ($required->intersect($adultOnlyTokens)->isEmpty()) {
+            return;
+        }
+
+        if ($user->birth_date && $user->birth_date->age < 18) {
+            abort(422, 'Diese Schicht ist aus Jugendschutzgründen nur für volljährige Mitglieder (ab 18 Jahren) freigegeben.');
+        }
     }
 }

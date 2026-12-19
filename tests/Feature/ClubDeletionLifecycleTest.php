@@ -737,4 +737,41 @@ class ClubDeletionLifecycleTest extends TestCase
         Storage::disk('public')->assertExists($post->image);
         $this->assertDatabaseCount('club_deletion_file_cleanups', 0);
     }
+
+    public function test_active_sponsor_partnership_blocks_club_deletion_and_appears_in_preflight_checks(): void
+    {
+        $club = $this->ownedClub();
+        $sponsorOwner = User::factory()->create();
+        $sponsor = \App\Models\Sponsor::create([
+            'name' => 'Active Partner GmbH',
+            'owner_user_id' => $sponsorOwner->id,
+            'scope' => 'platform',
+            'verification_status' => 'verified',
+        ]);
+        $partnership = \App\Models\SponsorPartnership::create([
+            'sponsor_id' => $sponsor->id,
+            'club_id' => $club->id,
+            'created_by' => $sponsorOwner->id,
+            'status' => \App\Models\SponsorPartnership::STATUS_ACTIVE,
+            'starts_at' => today()->subDays(5),
+            'ends_at' => today()->addDays(60),
+        ]);
+
+        $this->getJson('/api/v1/clubs/'.$club->id.'/deletion')
+            ->assertOk()
+            ->assertJsonPath('data.active_sponsor_partnerships_count', 1)
+            ->assertJsonPath('data.preflight_checks.1.key', 'sponsor_partnerships')
+            ->assertJsonPath('data.preflight_checks.1.status', 'blocked');
+
+        $this->assertNotNull(app(ClubDeletionService::class)->blocker($club));
+
+        $partnership->update(['status' => \App\Models\SponsorPartnership::STATUS_ENDED]);
+
+        $this->getJson('/api/v1/clubs/'.$club->id.'/deletion')
+            ->assertOk()
+            ->assertJsonPath('data.active_sponsor_partnerships_count', 0)
+            ->assertJsonPath('data.preflight_checks.1.status', 'passed');
+
+        $this->assertNull(app(ClubDeletionService::class)->blocker($club));
+    }
 }

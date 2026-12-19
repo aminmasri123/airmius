@@ -1879,7 +1879,10 @@ class _ProfilePanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (team?.attendanceStats != null) ...[
-            _AttendanceStatsPanel(stats: team!.attendanceStats!),
+            _AttendanceStatsPanel(
+              teamId: team!.id,
+              stats: team!.attendanceStats!,
+            ),
             const SizedBox(height: 12),
           ],
           if (canManageTeam && team != null) ...[
@@ -2251,15 +2254,81 @@ class _TeamSportField extends StatelessWidget {
   }
 }
 
-class _AttendanceStatsPanel extends StatelessWidget {
-  const _AttendanceStatsPanel({required this.stats});
+class _AttendanceStatsPanel extends StatefulWidget {
+  const _AttendanceStatsPanel({required this.teamId, required this.stats});
 
+  final int teamId;
   final AirmiusTeamAttendanceStats stats;
 
   @override
+  State<_AttendanceStatsPanel> createState() => _AttendanceStatsPanelState();
+}
+
+class _AttendanceStatsPanelState extends State<_AttendanceStatsPanel> {
+  late AirmiusTeamAttendanceStats _stats;
+  int? _selectedDays;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _stats = widget.stats;
+  }
+
+  @override
+  void didUpdateWidget(covariant _AttendanceStatsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.teamId != widget.teamId || oldWidget.stats != widget.stats) {
+      _stats = widget.stats;
+      _selectedDays = null;
+      _error = null;
+    }
+  }
+
+  Future<void> _selectDays(int? days) async {
+    if (_loading || _selectedDays == days) return;
+    setState(() {
+      _selectedDays = days;
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final response = await AirmiusScope.of(
+        context,
+      ).api.teamAttendanceStats(widget.teamId, days: days);
+      final data = response['data'];
+      if (!mounted) return;
+      if (data is JsonMap) {
+        setState(() {
+          _stats = AirmiusTeamAttendanceStats.fromJson(data);
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = AirmiusScope.of(context).t('teamDetail.noAttendance');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = AirmiusScope.of(context).t;
-    final members = stats.members.take(8).toList();
+    final scope = AirmiusScope.of(context);
+    final t = scope.t;
+    final isDe = scope.language == 'de';
+    final members = _stats.members.take(8).toList();
+    final periods = <(int?, String)>[
+      (null, isDe ? 'Gesamt' : 'All'),
+      (7, isDe ? '7 Tage' : '7d'),
+      (30, isDe ? '30 Tage' : '30d'),
+      (90, isDe ? '90 Tage' : '90d'),
+      (365, isDe ? 'Saison' : 'Season'),
+    ];
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -2274,13 +2343,40 @@ class _AttendanceStatsPanel extends StatelessWidget {
             children: [
               Expanded(child: Eyebrow(t('teamDetail.trainingAttendance'))),
               StatusPill(
-                '${stats.trainingsTotal} ${t('teamDetail.trainings')}',
+                '${_stats.trainingsTotal} ${t('teamDetail.trainings')}',
                 color: airmiusAccentColor(context),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: periods
+                .map(
+                  (entry) => ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: _selectedDays == entry.$1,
+                    onSelected: _loading ? null : (_) => _selectDays(entry.$1),
+                  ),
+                )
+                .toList(),
+          ),
           const SizedBox(height: 10),
-          if (members.isEmpty)
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            Text(
+              _error!,
+              style: const TextStyle(
+                color: AirmiusColors.red,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else if (members.isEmpty)
             Text(
               t('teamDetail.noAttendance'),
               style: TextStyle(
@@ -2477,6 +2573,7 @@ class _RosterPanel extends StatelessWidget {
           else
             for (final user in users) ...[
               _MemberRow(
+                teamId: team?.id,
                 user: user,
                 canManageTeam: canManageTeam,
                 isUpdating: updatingUserId == user.id,
@@ -3659,16 +3756,71 @@ class _ChatPanel extends StatelessWidget {
 
 class _MemberRow extends StatelessWidget {
   const _MemberRow({
+    this.teamId,
     required this.user,
     required this.canManageTeam,
     required this.isUpdating,
     required this.onRoleChanged,
   });
 
+  final int? teamId;
   final AirmiusUser user;
   final bool canManageTeam;
   final bool isUpdating;
   final ValueChanged<String>? onRoleChanged;
+
+  Future<void> _confirmRemove(BuildContext context) async {
+    final id = teamId;
+    if (id == null) return;
+    final isDe = AirmiusScope.of(context).language == 'de';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isDe ? 'Aus Team entfernen?' : 'Remove from team?'),
+        content: Text(
+          isDe
+              ? '${user.name} wird aus diesem Team entfernt. Team-Rechte (Chat, Dateien, Trainings) werden sofort entzogen. Die Vereinsmitgliedschaft bleibt bestehen.'
+              : '${user.name} will be removed from this team. Team access (chat, files, trainings) is revoked immediately. Club membership remains active.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isDe ? 'Abbrechen' : 'Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AirmiusColors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isDe ? 'Entfernen' : 'Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await AirmiusScope.of(context).api.removeTeamMember(id, user.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isDe
+                ? '${user.name} wurde aus dem Team entfernt.'
+                : '${user.name} was removed from the team.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isDe
+                ? 'Entfernen fehlgeschlagen: $error'
+                : 'Removal failed: $error',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3723,7 +3875,13 @@ class _MemberRow extends StatelessWidget {
                     PopupMenuButton<String>(
                       enabled: !isUpdating,
                       tooltip: t('teamDetail.teamRole'),
-                      onSelected: onRoleChanged,
+                      onSelected: (value) {
+                        if (value == '__remove__') {
+                          _confirmRemove(context);
+                          return;
+                        }
+                        onRoleChanged?.call(value);
+                      },
                       itemBuilder: (_) => [
                         for (final item in _teamRoleValues)
                           PopupMenuItem(
@@ -3737,6 +3895,31 @@ class _MemberRow extends StatelessWidget {
                                   : _teamRoleLabel(item, t),
                             ),
                           ),
+                        if (teamId != null) ...[
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: '__remove__',
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.person_remove_outlined,
+                                  color: AirmiusColors.red,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  AirmiusScope.of(context).language == 'de'
+                                      ? 'Aus Team entfernen'
+                                      : 'Remove from team',
+                                  style: const TextStyle(
+                                    color: AirmiusColors.red,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                       child: Padding(
                         padding: const EdgeInsets.only(top: 6),

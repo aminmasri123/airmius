@@ -341,14 +341,92 @@ const taskResponsibleNames = (task) => {
         .join(', ')
 }
 
+const clubTaskSearch = ref('')
+const clubTaskQuickFilter = ref('all')
+
+const currentUserId = computed(() => Number(page.props.auth?.user?.id || 0))
+
+const isTaskOverdue = (task) => {
+    if (!task?.due_at || task.status === 'done') return false
+    const today = new Date()
+    const yyyy = today.getFullYear()
+    const mm = String(today.getMonth() + 1).padStart(2, '0')
+    const dd = String(today.getDate()).padStart(2, '0')
+    return String(task.due_at).slice(0, 10) < `${yyyy}-${mm}-${dd}`
+}
+
+const isAssignedToCurrentUser = (task) => {
+    const uid = currentUserId.value
+    if (!uid) return false
+    if (Number(task.assigned_to) === uid) return true
+    return (task.participants || []).some((member) => Number(member.id) === uid)
+}
+
+const setQuickDueDate = (daysOffset) => {
+    if (daysOffset === null) {
+        clubTaskDraft.value.due_at = ''
+        clubTaskDraft.value.due_time = ''
+        return
+    }
+    const target = new Date()
+    target.setDate(target.getDate() + daysOffset)
+    const yyyy = target.getFullYear()
+    const mm = String(target.getMonth() + 1).padStart(2, '0')
+    const dd = String(target.getDate()).padStart(2, '0')
+    clubTaskDraft.value.due_at = `${yyyy}-${mm}-${dd}`
+}
+
+const visibilityHint = computed(() => {
+    switch (clubTaskDraft.value.visibility) {
+        case 'personal':
+            return t('Nur für dich sichtbar.')
+        case 'shared':
+            return t('Nur für dich und die zugewiesenen Personen sichtbar.')
+        case 'team':
+            return t('Für das gewählte Team und die Vereinsleitung sichtbar.')
+        case 'club':
+            return t('Für alle Mitglieder dieses Vereins sichtbar.')
+        default:
+            return ''
+    }
+})
+
 const scopedClubTasks = computed(() => clubTasks.value.filter((task) => {
     if (clubTaskScope.value === 'all') return true
     if (clubTaskScope.value === 'personal') return ['personal', 'shared'].includes(task.visibility)
 
     return task.visibility === clubTaskScope.value
 }))
-const openClubTasks = computed(() => scopedClubTasks.value.filter((task) => task.status !== 'done'))
-const doneClubTasks = computed(() => scopedClubTasks.value.filter((task) => task.status === 'done'))
+
+const taskQuickFilterCounts = computed(() => {
+    const open = scopedClubTasks.value.filter((task) => task.status !== 'done')
+    return {
+        all: scopedClubTasks.value.length,
+        mine: open.filter((task) => isAssignedToCurrentUser(task)).length,
+        overdue: open.filter((task) => isTaskOverdue(task)).length,
+        high: open.filter((task) => ['high', 'urgent'].includes(task.priority)).length,
+        unassigned: open.filter((task) => !taskResponsibleNames(task)).length,
+    }
+})
+
+const filteredClubTasks = computed(() => {
+    const q = clubTaskSearch.value.trim().toLowerCase()
+    return scopedClubTasks.value.filter((task) => {
+        if (clubTaskQuickFilter.value === 'mine' && !isAssignedToCurrentUser(task)) return false
+        if (clubTaskQuickFilter.value === 'overdue' && !isTaskOverdue(task)) return false
+        if (clubTaskQuickFilter.value === 'high' && !['high', 'urgent'].includes(task.priority)) return false
+        if (clubTaskQuickFilter.value === 'unassigned' && Boolean(taskResponsibleNames(task))) return false
+        if (!q) return true
+        const haystack = [task.title, task.description, taskResponsibleNames(task), task.team?.name]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+        return haystack.includes(q)
+    })
+})
+
+const openClubTasks = computed(() => filteredClubTasks.value.filter((task) => task.status !== 'done'))
+const doneClubTasks = computed(() => filteredClubTasks.value.filter((task) => task.status === 'done'))
 const taskLink = computed(() => {
     const params = new URLSearchParams(String(page.url || '').split('?')[1] || '')
     if (params.get('panel') !== 'tasks' || !params.has('task_id')) return null
@@ -1164,6 +1242,40 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
+            <section
+                v-if="activeCockpitView === 'overview' && selectedClub && (selectedClub.approval_inbox?.items || []).length"
+                class="surface-card p-5"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Genehmigungs-Postfach') }}</p>
+                        <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Offene Freigaben & Vereinsbetrieb') }}</h2>
+                    </div>
+                    <span
+                        class="rounded-full px-3 py-1 text-xs font-bold"
+                        :class="(selectedClub.approval_inbox?.total || 0) > 0 ? 'bg-warning/15 text-readable-amber' : 'bg-success/15 text-readable-emerald'"
+                    >
+                        {{ selectedClub.approval_inbox?.total || 0 }} {{ t('offen') }}
+                    </span>
+                </div>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Link
+                        v-for="inboxItem in selectedClub.approval_inbox.items"
+                        :key="inboxItem.key"
+                        :href="inboxItem.href"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-inputBg/40 p-4 transition hover:border-air-blue/50 hover:bg-inputBg"
+                    >
+                        <span class="text-sm font-semibold text-primary">{{ t(inboxItem.label) }}</span>
+                        <span
+                            class="rounded-full px-2.5 py-0.5 text-sm font-bold"
+                            :class="inboxItem.count > 0 ? 'bg-buttonPrimary text-buttonTextPrimary' : 'bg-card text-secondary'"
+                        >
+                            {{ inboxItem.count }}
+                        </span>
+                    </Link>
+                </div>
+            </section>
+
             <section v-if="activeCockpitView === 'overview' && selectedClub" class="surface-card p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1466,6 +1578,7 @@ async function uploadClubTaskAttachments(task, event) {
                             <option v-if="clubTaskMeta.visibilities?.includes('team')" value="team">{{ t('Team') }}</option>
                             <option v-if="clubTaskMeta.visibilities?.includes('club')" value="club">{{ t('Verein') }}</option>
                         </select>
+                        <span v-if="visibilityHint" class="mt-1 block text-xs text-secondary">{{ visibilityHint }}</span>
                     </label>
                     <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-4">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Verantwortliche') }}</span>
@@ -1486,10 +1599,18 @@ async function uploadClubTaskAttachments(task, event) {
                             <option v-for="team in clubTaskMeta.teams" :key="team.id" :value="team.id">{{ team.name }}</option>
                         </select>
                     </label>
-                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-6">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Fällig') }}</span>
-                        <input v-model="clubTaskDraft.due_at" type="date" @change="!clubTaskDraft.due_at && (clubTaskDraft.due_time = '')" class="w-full rounded-lg border-border bg-card text-sm text-primary" />
-                    </label>
+                    <div v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-6">
+                        <label class="block">
+                            <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Fällig') }}</span>
+                            <input v-model="clubTaskDraft.due_at" type="date" @change="!clubTaskDraft.due_at && (clubTaskDraft.due_time = '')" class="w-full rounded-lg border-border bg-card text-sm text-primary" />
+                        </label>
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                            <button type="button" class="min-h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-secondary hover:text-primary" @click="setQuickDueDate(0)">{{ t('Heute') }}</button>
+                            <button type="button" class="min-h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-secondary hover:text-primary" @click="setQuickDueDate(1)">{{ t('Morgen') }}</button>
+                            <button type="button" class="min-h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-secondary hover:text-primary" @click="setQuickDueDate(7)">{{ t('+7 Tage') }}</button>
+                            <button v-if="clubTaskDraft.due_at" type="button" class="min-h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-readable-red" @click="setQuickDueDate(null)">{{ t('Entfernen') }}</button>
+                        </div>
+                    </div>
                     <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.time') }}</span>
                         <input v-model="clubTaskDraft.due_time" type="time" :disabled="!clubTaskDraft.due_at" class="w-full rounded-lg border-border bg-card text-sm text-primary disabled:opacity-60" />
@@ -1531,15 +1652,42 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
 
                 <div v-if="activeWorkPanel === 'tasks'" class="mt-5 grid gap-4 xl:grid-cols-2">
-                    <label class="xl:col-span-2">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.filter') }}</span>
-                        <select v-model="clubTaskScope" class="w-full rounded-lg border-border bg-inputBg text-sm font-semibold text-primary sm:max-w-sm">
-                            <option value="all">{{ t('Alle Bereiche') }}</option>
-                            <option value="personal">{{ t('Persönlich & geteilt') }}</option>
-                            <option value="team">{{ t('Team') }}</option>
-                            <option value="club">{{ t('Verein') }}</option>
-                        </select>
-                    </label>
+                    <div class="space-y-3 xl:col-span-2">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="block">
+                                <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.filter') }}</span>
+                                <select v-model="clubTaskScope" class="w-full rounded-lg border-border bg-inputBg text-sm font-semibold text-primary">
+                                    <option value="all">{{ t('Alle Bereiche') }}</option>
+                                    <option value="personal">{{ t('Persönlich & geteilt') }}</option>
+                                    <option value="team">{{ t('Team') }}</option>
+                                    <option value="club">{{ t('Verein') }}</option>
+                                </select>
+                            </label>
+                            <label class="block">
+                                <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Suchen') }}</span>
+                                <input v-model="clubTaskSearch" type="search" class="w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('Titel, Beschreibung oder Person suchen...')" />
+                            </label>
+                        </div>
+                        <div role="group" :aria-label="t('Schnellfilter')" class="flex flex-wrap gap-2">
+                            <button
+                                v-for="chip in [
+                                    { key: 'all', label: t('Alle'), count: taskQuickFilterCounts.all },
+                                    { key: 'mine', label: t('Mir zugewiesen'), count: taskQuickFilterCounts.mine },
+                                    { key: 'overdue', label: t('Überfällig'), count: taskQuickFilterCounts.overdue },
+                                    { key: 'high', label: t('Hohe Priorität'), count: taskQuickFilterCounts.high },
+                                    { key: 'unassigned', label: t('Ohne Verantwortlichen'), count: taskQuickFilterCounts.unassigned },
+                                ]"
+                                :key="chip.key"
+                                type="button"
+                                :aria-pressed="clubTaskQuickFilter === chip.key"
+                                class="min-h-10 rounded-full border px-3 py-1.5 text-xs font-bold transition"
+                                :class="clubTaskQuickFilter === chip.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-secondary hover:text-primary'"
+                                @click="clubTaskQuickFilter = chip.key"
+                            >
+                                {{ chip.label }} ({{ chip.count }})
+                            </button>
+                        </div>
+                    </div>
                     <div>
                         <div class="mb-3 flex items-center justify-between">
                             <h3 class="font-bold text-primary">{{ t('Offen') }}</h3>
@@ -1561,6 +1709,7 @@ async function uploadClubTaskAttachments(task, event) {
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-readable-accent">{{ task.visibility === 'shared' ? t('Geteilt') : task.visibility === 'team' ? t('Team') : task.visibility === 'club' ? t('Verein') : t('Privat') }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskRelationshipLabels[task.relationship] || 'Vereinsaufgabe') }}</span>
                                             <span v-if="task.requires_response" class="rounded-full bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-readable-amber">{{ t('Antwort ausstehend') }}</span>
+                                            <span v-if="isTaskOverdue(task)" class="rounded-full bg-red-500/15 px-2 py-1 text-[11px] font-bold text-readable-red"><i class="las la-exclamation-circle mr-1" aria-hidden="true"></i>{{ t('Überfällig') }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskPriorityLabels[task.priority] || task.priority) }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskStatusLabels[task.status] || task.status) }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskAssignmentModeLabels[task.assignment_mode] || task.assignment_mode) }}</span>

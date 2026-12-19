@@ -2250,6 +2250,13 @@ const _sponsorCockpitDe = {
   'sponsorCockpit.noCampaigns': 'Noch keine Kampagne vorhanden',
   'sponsorCockpit.noCampaignsBody':
       'Starte klein, regional und mit einem klar messbaren Ziel.',
+  'sponsorCockpit.consentNotice':
+      'DSGVO & Jugendschutz: Conversions werden nur mit aktiver Einwilligung und dedupliziert gemessen. Kein personenbezogenes Werbetracking bei Minderjährigen.',
+  'sponsorCockpit.reviewNote': 'Prüfhinweis',
+  'sponsorCockpit.budgetExhausted': 'Budget erreicht',
+  'sponsorCockpit.youthSafe': 'Jugendschutz konform',
+  'sponsorCockpit.testLink': 'Link testen',
+  'sponsorCockpit.renewalSoon': 'Frist bald',
   'sponsorCockpit.partnerships': 'Partnerschaften',
   'sponsorCockpit.requestPartnership': 'Partnerschaft anfragen',
   'sponsorCockpit.partnershipReviewHint':
@@ -2448,6 +2455,13 @@ const _sponsorCockpitEn = {
   'sponsorCockpit.noCampaigns': 'No campaign yet',
   'sponsorCockpit.noCampaignsBody':
       'Start small and local with one clearly measurable goal.',
+  'sponsorCockpit.consentNotice':
+      'GDPR & youth protection: conversions are measured only with active consent and deduplication. No personalized ad tracking for minors.',
+  'sponsorCockpit.reviewNote': 'Review note',
+  'sponsorCockpit.budgetExhausted': 'Budget reached',
+  'sponsorCockpit.youthSafe': 'Youth-safe',
+  'sponsorCockpit.testLink': 'Test link',
+  'sponsorCockpit.renewalSoon': 'Renewal soon',
   'sponsorCockpit.partnerships': 'Partnerships',
   'sponsorCockpit.requestPartnership': 'Request partnership',
   'sponsorCockpit.partnershipReviewHint':

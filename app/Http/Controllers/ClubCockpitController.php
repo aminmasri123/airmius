@@ -17,6 +17,7 @@ use App\Support\ClubRoles;
 use App\Support\Roles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
 class ClubCockpitController extends Controller
@@ -246,7 +247,74 @@ class ClubCockpitController extends Controller
                 limit: 8,
                 includeFinance: ClubPermissions::allowsAnyScope($club, request()->user(), ClubPermissions::FINANCE_VIEW),
             ),
+            'approval_inbox' => $this->approvalInbox($club, request()->user()),
             'actions' => $this->actions($club, $pendingMembershipRequests, $pendingTeamRequests, $openInvoices->count(), $sepaMissing, $upcomingCount),
+        ];
+    }
+
+    private function approvalInbox(Club $club, ?User $user): array
+    {
+        if (! $user) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $items = [];
+
+        if (ClubPermissions::allowsAnyInventoryScope($club, $user, ClubPermissions::INVENTORY_APPROVE) && Schema::hasTable('club_inventory_loans')) {
+            $count = DB::table('club_inventory_loans')
+                ->where('club_id', $club->id)
+                ->where('status', 'pending')
+                ->count();
+            $items[] = [
+                'key' => 'inventory_loans',
+                'label' => 'Ausleihanfragen',
+                'count' => $count,
+                'href' => route('auth.club-inventory.index', ['club' => $club->id, 'tab' => 'loans']),
+            ];
+        }
+
+        if (ClubPermissions::allowsAnyInventoryScope($club, $user, ClubPermissions::INVENTORY_EDIT) && Schema::hasTable('club_inventory_maintenance_records')) {
+            $count = DB::table('club_inventory_maintenance_records')
+                ->where('club_id', $club->id)
+                ->whereIn('status', ['open', 'in_progress'])
+                ->count();
+            $items[] = [
+                'key' => 'maintenance',
+                'label' => 'Offene Schäden & Wartungen',
+                'count' => $count,
+                'href' => route('auth.club-inventory.index', ['club' => $club->id, 'tab' => 'maintenance']),
+            ];
+        }
+
+        if (ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::FINANCE_APPROVE) && Schema::hasTable('club_procurement_requests')) {
+            $count = DB::table('club_procurement_requests')
+                ->where('club_id', $club->id)
+                ->where('status', 'submitted')
+                ->count();
+            $items[] = [
+                'key' => 'procurements',
+                'label' => 'Beschaffungsanträge',
+                'count' => $count,
+                'href' => route('auth.clubs.administration', $club->id).'?tab=finance',
+            ];
+        }
+
+        if (ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::MEMBERS_EDIT) && Schema::hasTable('club_service_hour_records')) {
+            $count = DB::table('club_service_hour_records')
+                ->where('club_id', $club->id)
+                ->where('status', 'pending')
+                ->count();
+            $items[] = [
+                'key' => 'service_hours',
+                'label' => 'Offene Dienststunden',
+                'count' => $count,
+                'href' => route('auth.clubs.administration', $club->id).'?tab=members',
+            ];
+        }
+
+        return [
+            'items' => $items,
+            'total' => collect($items)->sum('count'),
         ];
     }
 

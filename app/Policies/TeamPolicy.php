@@ -25,6 +25,11 @@ class TeamPolicy extends BasePolicy
         return Team::query()->visibleTo($user)->whereKey($team->id)->exists();
     }
 
+    public function viewProfile(User $user, Team $team): bool
+    {
+        return $this->view($user, $team) || $team->isPublic();
+    }
+
     public function create(User $user)
     {
         return $user->can('team.create')

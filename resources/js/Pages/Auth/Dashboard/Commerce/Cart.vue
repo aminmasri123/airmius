@@ -70,6 +70,14 @@ const couponChanged = computed(() => coupon.value.trim().toUpperCase() !== (loca
 watch(coupon, () => { cartCheckoutForm.accepted_terms = false })
 watch(() => localCart.value.quote_token, () => { cartCheckoutForm.accepted_terms = false })
 const cartItems = computed(() => localCart.value?.items || [])
+const distinctProviderCount = computed(() => {
+    const ids = new Set(
+        cartItems.value
+            .map(item => item.product?.provider_profile_id ?? item.product?.seller_id ?? item.product?.club_id ?? null)
+            .filter(Boolean),
+    )
+    return ids.size
+})
 const unavailableItems = computed(() => cartItems.value.filter(item => item.available === false))
 const cartItemCount = computed(() => cartItems.value.length)
 const savedAddressOptions = computed(() => props.shippingAddresses || [])
@@ -370,6 +378,9 @@ const checkoutCart = async () => {
                 <form class="h-fit rounded bg-card p-5 shadow-sm" @submit.prevent="checkoutCart">
                     <fieldset class="min-w-0" :disabled="checkoutBusy" :aria-busy="checkoutBusy">
                     <h2 class="text-lg font-black text-primary">{{ $t("Bestellung") }}</h2>
+                    <p v-if="distinctProviderCount > 1" class="mt-3 rounded-lg border border-border bg-bg px-3 py-2 text-xs text-secondary" role="note">
+                        {{ $t('Dein Warenkorb enthält Artikel von mehreren Anbietern. Versandkosten, Steuern und Lieferungen werden je Anbieter transparent berechnet.') }}
+                    </p>
                     <label class="mt-4 block text-sm font-semibold text-primary" for="market-coupon">{{ couponLabels.coupon }}</label>
                     <div class="mt-1 flex flex-wrap gap-2">
                         <input id="market-coupon" v-model="coupon" maxlength="80" autocomplete="off"

@@ -84,6 +84,9 @@ class ClubAnnouncementController extends Controller
             'body' => trim($data['body']),
             'audience_type' => $data['audience_type'],
             'content_type' => $data['content_type'] ?? 'message',
+            'priority' => $data['priority'] ?? 'normal',
+            'requires_read_confirmation' => (bool) ($data['requires_read_confirmation'] ?? false),
+            'include_guardians' => (bool) ($data['include_guardians'] ?? false),
             ...$this->workflowData($request, $mode),
             ...$this->recipientSnapshot($club, $data['audience_type'], $teamId),
             'published_at' => match ($mode) {
@@ -139,6 +142,13 @@ class ClubAnnouncementController extends Controller
                 'body' => trim($data['body']),
                 'audience_type' => $data['audience_type'],
                 'content_type' => $data['content_type'] ?? $current->content_type ?? 'message',
+                'priority' => $data['priority'] ?? $current->priority ?? 'normal',
+                'requires_read_confirmation' => array_key_exists('requires_read_confirmation', $data)
+                    ? (bool) $data['requires_read_confirmation']
+                    : (bool) $current->requires_read_confirmation,
+                'include_guardians' => array_key_exists('include_guardians', $data)
+                    ? (bool) $data['include_guardians']
+                    : (bool) $current->include_guardians,
                 'team_id' => $teamId,
                 ...$this->workflowData($request, $data['publication_mode'], $current),
                 ...$this->recipientSnapshot($club, $data['audience_type'], $teamId),
@@ -221,6 +231,60 @@ class ClubAnnouncementController extends Controller
         ]);
     }
 
+    public function audiencePreview(Request $request, Club $club)
+    {
+        $data = $request->validate([
+            'audience_type' => ['required', Rule::in(['all_members', 'team'])],
+            'team_id' => ['nullable', 'integer', Rule::exists('teams', 'id')->where('club_id', $club->id)],
+            'include_guardians' => ['sometimes', 'boolean'],
+        ]);
+        $teamId = $this->resolveTeamId($data);
+        $this->authorizeTarget($request, $club, $teamId, ClubPermissions::ANNOUNCEMENTS_EDIT);
+
+        $snapshot = app(CommunicationRecipientSegment::class)->snapshot($club, $data['audience_type'], $teamId);
+
+        return response()->json([
+            'data' => [
+                'audience_type' => $data['audience_type'],
+                'team_id' => $teamId,
+                'include_guardians' => (bool) ($data['include_guardians'] ?? false),
+                'recipient_count' => (int) ($snapshot['recipient_count'] ?? 0),
+            ],
+        ]);
+    }
+
+    public function remindUnread(Request $request, Club $club, ClubAnnouncement $announcement)
+    {
+        $result = DB::transaction(function () use ($request, $club, $announcement): array {
+            $current = $this->lockAnnouncement($club, $announcement);
+            $this->authorizeAnnouncement($request, $current, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
+            abort_unless($current->workflow_status === 'published' && $current->published_at?->isPast(), 409);
+
+            if ($current->last_reminded_at && $current->last_reminded_at->gt(now()->subMinutes(15))) {
+                throw ValidationException::withMessages([
+                    'announcement' => __('platform.organization.announcement_remind_cooldown'),
+                ]);
+            }
+
+            $readCount = $current->reads()->count();
+            $unreadCount = max(0, (int) $current->recipient_snapshot_count - $readCount);
+            $current->update(['last_reminded_at' => now()]);
+
+            return [
+                'announcement' => $current->fresh()->load(['team:id,name,club_id,club_department_id', 'user:id,name', 'reads']),
+                'unread_count' => $unreadCount,
+            ];
+        });
+
+        return response()->json([
+            'message' => __('platform.organization.announcement_reminded'),
+            'data' => [
+                'unread_count' => $result['unread_count'],
+                'announcement' => $this->payload($result['announcement'], $request->user()),
+            ],
+        ]);
+    }
+
     private function validatedData(Request $request, Club $club, bool $requireMode): array
     {
         return $request->validate([
@@ -228,6 +292,9 @@ class ClubAnnouncementController extends Controller
             'body' => ['required', 'string', 'max:10000'],
             'audience_type' => ['required', Rule::in(['all_members', 'team'])],
             'content_type' => ['sometimes', Rule::in(['message', 'event', 'result', 'press_release', 'report'])],
+            'priority' => ['sometimes', Rule::in(['normal', 'important', 'urgent'])],
+            'requires_read_confirmation' => ['sometimes', 'boolean'],
+            'include_guardians' => ['sometimes', 'boolean'],
             'team_id' => ['nullable', 'integer', Rule::exists('teams', 'id')->where('club_id', $club->id)],
             'publication_mode' => [$requireMode ? 'required' : 'sometimes', Rule::in(['now', 'draft', 'review', 'schedule'])],
             'publish_at' => ['nullable', 'required_if:publication_mode,schedule', 'date', 'after:now'],
@@ -283,12 +350,16 @@ class ClubAnnouncementController extends Controller
             'body' => $item->body,
             'audience_type' => $item->audience_type,
             'content_type' => $item->content_type ?? 'message',
+            'priority' => $item->priority ?? 'normal',
+            'requires_read_confirmation' => (bool) $item->requires_read_confirmation,
+            'include_guardians' => (bool) $item->include_guardians,
             'workflow_status' => $item->workflow_status ?? (! $item->published_at ? 'draft' : 'published'),
             'recipient_snapshot' => [
                 'count' => (int) $item->recipient_snapshot_count,
                 'taken_at' => $item->recipient_snapshot_at?->toJSON(),
             ],
             'published_at' => $item->published_at?->toJSON(),
+            'last_reminded_at' => $item->last_reminded_at?->toJSON(),
             'publication_status' => $item->workflow_status === 'withdrawn'
                 ? 'withdrawn'
                 : (! $item->published_at ? ($item->workflow_status ?? 'draft') : ($item->published_at->isFuture() ? 'scheduled' : 'published')),
@@ -299,6 +370,13 @@ class ClubAnnouncementController extends Controller
                 && $this->visibleTo($user, $item),
             'read_by_me' => $item->reads->contains('user_id', $user->id),
             'read_count' => (int) ($item->reads_count ?? $item->reads()->count()),
+            'unread_count' => ($canEdit || $canPublish)
+                ? max(0, (int) $item->recipient_snapshot_count - (int) ($item->reads_count ?? $item->reads()->count()))
+                : null,
+            'can_remind_unread' => $canPublish
+                && $item->workflow_status === 'published'
+                && $item->published_at?->isPast()
+                && (! $item->last_reminded_at || $item->last_reminded_at->lte(now()->subMinutes(15))),
             'can_manage' => $canEdit || $canPublish || $canDelete,
             'can_edit' => $canEdit && (! $item->published_at?->isFuture() || $canPublish),
             'can_publish' => $canPublish,

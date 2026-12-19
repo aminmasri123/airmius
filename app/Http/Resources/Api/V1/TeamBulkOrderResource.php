@@ -14,6 +14,15 @@ class TeamBulkOrderResource extends JsonResource
         $viewerItem = $this->relationLoaded('items')
             ? $this->items->firstWhere('user_id', $viewer?->id)
             : null;
+        $teamMembersCount = $this->relationLoaded('team') && $this->team
+            ? (int) ($this->team->users_count ?? $this->team->users()->count())
+            : null;
+        $submittedCount = $this->relationLoaded('items')
+            ? $this->items->count()
+            : (isset($this->items_count) ? (int) $this->items_count : null);
+        $completionPercent = ($teamMembersCount && $submittedCount !== null)
+            ? min(100, (int) round(($submittedCount / $teamMembersCount) * 100))
+            : null;
 
         return [
             'id' => $this->id,
@@ -42,6 +51,8 @@ class TeamBulkOrderResource extends JsonResource
                 'sku' => $this->product?->sku,
             ]),
             'items_count' => $this->whenCounted('items'),
+            'team_members_count' => $teamMembersCount,
+            'completion_percent' => $completionPercent,
             'total_quantity' => $this->when(
                 $this->relationLoaded('items'),
                 fn () => (int) ($this->items_sum_quantity ?? $this->items->sum('quantity'))
@@ -69,6 +80,9 @@ class TeamBulkOrderResource extends JsonResource
                     'id' => $viewerItem->id,
                     'quantity' => $viewerItem->quantity,
                     'personalization' => $viewerItem->personalization,
+                ] : null,
+                'defaults' => $viewer ? [
+                    'name' => $viewer->name,
                 ] : null,
             ],
         ];

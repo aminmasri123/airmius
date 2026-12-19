@@ -228,6 +228,15 @@ class SponsorWorkspaceService
                 $assetCount = $dealCampaigns
                     ->sum(fn (AdCampaign $campaign) => $assetsByCampaign->get($campaign->id, collect())->count());
 
+                $daysUntilEnd = $partnership->ends_at
+                    ? (int) now()->startOfDay()->diffInDays($partnership->ends_at->copy()->startOfDay(), false)
+                    : null;
+                $renewalTarget = $partnership->renewal_deadline ?? $partnership->ends_at;
+                $renewalDueSoon = $partnership->status === SponsorPartnership::STATUS_ACTIVE
+                    && $renewalTarget !== null
+                    && now()->startOfDay()->diffInDays($renewalTarget->copy()->startOfDay(), false) >= 0
+                    && now()->startOfDay()->diffInDays($renewalTarget->copy()->startOfDay(), false) <= 30;
+
                 return [
                     'key' => 'deal:'.$partnership->id,
                     'id' => $partnership->id,
@@ -236,6 +245,8 @@ class SponsorWorkspaceService
                     'status' => $this->partnershipStatus($partnership),
                     'starts_at' => $partnership->starts_at?->toDateString(),
                     'ends_at' => $partnership->ends_at?->toDateString(),
+                    'days_until_end' => $daysUntilEnd,
+                    'renewal_due_soon' => $renewalDueSoon,
                     'package_code' => $partnership->package_code,
                     'rights_package' => $partnership->rights_package ?? [],
                     'contract_version' => $partnership->contract_version,
@@ -304,9 +315,18 @@ class SponsorWorkspaceService
                 'impressions' => $impressions,
                 'clicks' => $clicks,
                 'ctr' => $impressions > 0 ? round(($clicks / $impressions) * 100, 2) : 0,
-                'budget_cents' => (int) ($campaignSummary?->budget_sum ?? 0),
-                'spent_cents' => (int) ($campaignSummary?->spent_sum ?? 0),
-                'open_budget_cents' => max(0, (int) ($campaignSummary?->budget_sum ?? 0) - (int) ($campaignSummary?->spent_sum ?? 0)),
+                'budget_cents' => $totalBudgetCents = (int) ($campaignSummary?->budget_sum ?? 0),
+                'spent_cents' => $totalSpentCents = (int) ($campaignSummary?->spent_sum ?? 0),
+                'open_budget_cents' => max(0, $totalBudgetCents - $totalSpentCents),
+                'budget_progress_percent' => $totalBudgetCents > 0 ? min(100, round(($totalSpentCents / $totalBudgetCents) * 100, 1)) : 0,
+                'budget_alert_level' => match (true) {
+                    $totalBudgetCents > 0 && $totalSpentCents >= $totalBudgetCents => 'exhausted',
+                    $totalBudgetCents > 0 && ($totalSpentCents / $totalBudgetCents) >= 0.8 => 'warning',
+                    default => 'ok',
+                },
+                'exhausted_campaigns_count' => $campaigns->filter(fn (AdCampaign $c) => (int) $c->budget_cents > 0 && (int) $c->spent_cents >= (int) $c->budget_cents)->count(),
+                'warning_budget_campaigns_count' => $campaigns->filter(fn (AdCampaign $c) => (int) $c->budget_cents > 0 && (int) $c->spent_cents < (int) $c->budget_cents && ((int) $c->spent_cents / (int) $c->budget_cents) >= 0.8)->count(),
+                'consent_privacy_mode' => 'consent_required_deduplicated',
                 'pending_approvals' => $campaigns->where('status', 'pending_review')->count()
                     + ($ownProfile?->verification_status === 'pending_review' ? 1 : 0),
                 'new_club_requests' => $openBriefsCount,
@@ -337,6 +357,9 @@ class SponsorWorkspaceService
                 'contract_version' => $partnership->contract_version,
                 'renewal_notice_days' => $partnership->renewal_notice_days,
                 'renewal_deadline' => $partnership->renewal_deadline?->toDateString(),
+                'renewal_soon' => $partnership->renewal_deadline !== null
+                    && $partnership->renewal_deadline->isFuture()
+                    && $partnership->renewal_deadline->lte(today()->addDays(60)),
                 'response_note' => $partnership->response_note,
                 'starts_at' => $partnership->starts_at?->toDateString(),
                 'ends_at' => $partnership->ends_at?->toDateString(),
@@ -392,6 +415,15 @@ class SponsorWorkspaceService
             ] : null,
             'campaigns' => $campaigns->map(function (AdCampaign $campaign) use ($metricsByCampaign, $displayStatus) {
                 $outcome = $this->outcomeMetrics($metricsByCampaign->get($campaign->id, collect()));
+                $budgetCents = (int) $campaign->budget_cents;
+                $spentCents = (int) $campaign->spent_cents;
+                $budgetProgress = $budgetCents > 0 ? min(100, round(($spentCents / $budgetCents) * 100, 1)) : 0;
+                $budgetAlert = match (true) {
+                    $budgetCents > 0 && $spentCents >= $budgetCents => 'exhausted',
+                    $budgetCents > 0 && ($spentCents / $budgetCents) >= 0.8 => 'warning',
+                    default => 'ok',
+                };
+                $audience = is_array($campaign->audience) ? $campaign->audience : [];
 
                 return [
                     'id' => $campaign->id,
@@ -400,6 +432,9 @@ class SponsorWorkspaceService
                     'headline' => $campaign->headline,
                     'status' => $campaign->status,
                     'display_status' => $displayStatus($campaign),
+                    'review_note' => $campaign->review_note,
+                    'target_url' => $campaign->target_url,
+                    'creative_image_url' => $campaign->creative_image_url ?: UploadStorage::url($campaign->creative_image_path),
                     'objective' => $campaign->objective,
                     'placement' => $campaign->placement,
                     'impressions' => (int) $campaign->impressions,
@@ -407,8 +442,12 @@ class SponsorWorkspaceService
                     'ctr' => $campaign->impressions > 0
                         ? round(($campaign->clicks / $campaign->impressions) * 100, 2)
                         : 0,
-                    'budget_cents' => (int) $campaign->budget_cents,
-                    'spent_cents' => (int) $campaign->spent_cents,
+                    'budget_cents' => $budgetCents,
+                    'daily_budget_cents' => $campaign->daily_budget_cents !== null ? (int) $campaign->daily_budget_cents : null,
+                    'spent_cents' => $spentCents,
+                    'budget_progress_percent' => $budgetProgress,
+                    'budget_alert_level' => $budgetAlert,
+                    'youth_safe' => ! (bool) ($audience['adult_only'] ?? false),
                     'leads_28d' => $outcome['leads'],
                     'sales_28d' => $outcome['sales'],
                     'conversion_rate_28d' => $outcome['conversion_rate'],

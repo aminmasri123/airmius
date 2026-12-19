@@ -67,5 +67,24 @@ class MarketplacePhase30WebReadinessContractTest extends TestCase
         self::assertStringContainsString("headers: { Accept: 'application/json' }", $cart);
         self::assertStringContainsString("@change=\"refreshQuote\"", $cart);
         self::assertStringContainsString("\$t('Preis aktualisieren')", $cart);
+        self::assertStringContainsString('distinctProviderCount', $cart);
+    }
+
+    public function test_web_checkout_and_bank_transfer_enforce_minor_guard_and_epc_qr_ergonomics(): void
+    {
+        $controller = file_get_contents(dirname(__DIR__, 2).'/app/Http/Controllers/CommerceCheckoutController.php');
+        $authBank = file_get_contents(dirname(__DIR__, 2).'/resources/js/Pages/Auth/Dashboard/Commerce/BankTransfer.vue');
+        $guestBank = file_get_contents(dirname(__DIR__, 2).'/resources/js/Pages/Guest/MarketplaceBankTransfer.vue');
+        $bulkOrders = file_get_contents(dirname(__DIR__, 2).'/resources/js/Components/Commerce/TeamBulkOrders.vue');
+
+        self::assertStringContainsString("hasRole('minor_pending_consent')", $controller);
+        self::assertStringContainsString('EpcQrPayload::make(', $controller);
+        self::assertStringContainsString('epcQrPayload', $authBank);
+        self::assertStringContainsString('copyValue(', $authBank);
+        self::assertStringContainsString('epcQrPayload', $guestBank);
+        self::assertStringContainsString('copyValue(', $guestBank);
+        self::assertStringContainsString('team_members_count', $bulkOrders);
+        self::assertStringContainsString('completion_percent', $bulkOrders);
+        self::assertStringContainsString('Widerrufsrecht', $bulkOrders);
     }
 }

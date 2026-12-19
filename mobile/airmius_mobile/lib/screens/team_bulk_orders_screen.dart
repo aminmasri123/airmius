@@ -487,6 +487,40 @@ class _BulkOrderCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (_int(order['team_members_count']) > 0) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  Localizations.localeOf(context).languageCode == 'de'
+                      ? 'Rückmeldungen im Team'
+                      : 'Team responses',
+                  style: TextStyle(
+                    color: airmiusMutedColor(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '${_int(order['items_count'])} / ${_int(order['team_members_count'])} (${_int(order['completion_percent'])}%)',
+                  style: TextStyle(
+                    color: airmiusMutedColor(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: (_int(order['completion_percent']).clamp(0, 100)) / 100,
+                minHeight: 6,
+              ),
+            ),
+          ],
           if (pending)
             Text(
               (Localizations.localeOf(context).languageCode == 'de'
@@ -871,13 +905,20 @@ class _BulkOrderItemSheetState extends State<_BulkOrderItemSheet> {
   @override
   void initState() {
     super.initState();
-    final item = _map(_map(widget.order['viewer'])['item']);
+    final viewer = _map(widget.order['viewer']);
+    final item = _map(viewer['item']);
+    final defaults = _map(viewer['defaults']);
     final personalization = _map(item['personalization']);
     _quantity = TextEditingController(
       text: '${_int(item['quantity']).clamp(1, 99)}',
     );
     _size = TextEditingController(text: _text(personalization['size']));
-    _name = TextEditingController(text: _text(personalization['name']));
+    _name = TextEditingController(
+      text: _text(
+        personalization['name'],
+        fallback: _text(defaults['name']),
+      ),
+    );
     _number = TextEditingController(text: _text(personalization['number']));
   }
 

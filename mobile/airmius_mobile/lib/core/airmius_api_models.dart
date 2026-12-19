@@ -1471,11 +1471,17 @@ class AirmiusClubSurvey {
     this.teamId,
     this.teamName,
     this.quorum,
+    this.allowMultiple = false,
+    this.isAnonymous = false,
+    this.resultsVisibility = 'always',
+    this.allowVoteChange = true,
+    this.resultsVisible = true,
     this.eligibleVoters = 0,
     this.canVote = true,
     this.quorumReached = true,
     this.closesAt,
     this.myOptionId,
+    this.myOptionIds = const [],
     this.votes = 0,
     this.canManage = false,
     this.canEdit = false,
@@ -1493,11 +1499,17 @@ class AirmiusClubSurvey {
   final int? teamId;
   final String? teamName;
   final int? quorum;
+  final bool allowMultiple;
+  final bool isAnonymous;
+  final String resultsVisibility;
+  final bool allowVoteChange;
+  final bool resultsVisible;
   final int eligibleVoters;
   final bool canVote;
   final bool quorumReached;
   final DateTime? closesAt;
   final int? myOptionId;
+  final List<int> myOptionIds;
   final int votes;
   final bool canManage;
   final bool canEdit;
@@ -1523,6 +1535,18 @@ class AirmiusClubSurvey {
       teamId: json['team_id'] == null ? null : _int(json['team_id']),
       teamName: team is JsonMap ? _nullableString(team['name']) : null,
       quorum: json['quorum'] == null ? null : _int(json['quorum']),
+      allowMultiple: _bool(json['allow_multiple']),
+      isAnonymous: _bool(json['is_anonymous']),
+      resultsVisibility: _string(
+        json['results_visibility'],
+        fallback: 'always',
+      ),
+      allowVoteChange:
+          !json.containsKey('allow_vote_change') ||
+          _bool(json['allow_vote_change']),
+      resultsVisible:
+          !json.containsKey('results_visible') ||
+          _bool(json['results_visible']),
       eligibleVoters: _int(json['eligible_voters']),
       canVote: !json.containsKey('can_vote') || _bool(json['can_vote']),
       quorumReached: _bool(json['quorum_reached']),
@@ -1530,6 +1554,9 @@ class AirmiusClubSurvey {
       myOptionId: json['my_option_id'] == null
           ? null
           : _int(json['my_option_id']),
+      myOptionIds: json['my_option_ids'] is List
+          ? (json['my_option_ids'] as List).map(_int).toList()
+          : (json['my_option_id'] == null ? const [] : [_int(json['my_option_id'])]),
       votes: _int(json['votes']),
       canManage: canManage,
       canEdit: json.containsKey('can_edit')
@@ -1564,6 +1591,11 @@ class AirmiusClubAnnouncement {
     this.publishedAt,
     this.readByMe = false,
     this.readCount = 0,
+    this.unreadCount,
+    this.priority = 'normal',
+    this.requiresReadConfirmation = false,
+    this.includeGuardians = false,
+    this.canRemindUnread = false,
     this.canManage = false,
     this.canEdit = false,
     this.canPublish = false,
@@ -1583,6 +1615,11 @@ class AirmiusClubAnnouncement {
   final DateTime? publishedAt;
   final bool readByMe;
   final int readCount;
+  final int? unreadCount;
+  final String priority;
+  final bool requiresReadConfirmation;
+  final bool includeGuardians;
+  final bool canRemindUnread;
   final bool canManage;
   final bool canEdit;
   final bool canPublish;
@@ -1613,6 +1650,13 @@ class AirmiusClubAnnouncement {
           !json.containsKey('can_acknowledge') ||
           _bool(json['can_acknowledge']),
       readCount: _int(json['read_count']),
+      unreadCount: json['unread_count'] == null
+          ? null
+          : _int(json['unread_count']),
+      priority: _string(json['priority'], fallback: 'normal'),
+      requiresReadConfirmation: _bool(json['requires_read_confirmation']),
+      includeGuardians: _bool(json['include_guardians']),
+      canRemindUnread: _bool(json['can_remind_unread']),
       canManage: canManage,
       canEdit: json.containsKey('can_edit')
           ? _bool(json['can_edit'])

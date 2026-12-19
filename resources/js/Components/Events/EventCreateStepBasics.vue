@@ -1,7 +1,8 @@
 ﻿<script setup>
+import { computed } from 'vue'
 import { Link } from '@inertiajs/vue3'
 
-defineProps({
+const props = defineProps({
     clubs: { type: Array, default: () => [] },
     eventTypes: { type: Array, default: () => [] },
     filteredTeams: { type: Array, default: () => [] },
@@ -11,6 +12,9 @@ defineProps({
     visibilities: { type: Array, default: () => [] },
     visibilityLabels: { type: Object, default: () => ({}) },
 })
+
+const selectedClubName = computed(() => props.clubs.find((c) => String(c.id) === String(props.form.club_id))?.name || '')
+const selectedTeamName = computed(() => props.filteredTeams.find((t) => String(t.id) === String(props.form.team_id))?.name || '')
 </script>
 
 <template>
@@ -144,6 +148,38 @@ defineProps({
                     {{ form.errors.team_id }}
                 </div>
             </div>
+        </div>
+
+        <div
+            role="status"
+            class="rounded-lg border px-3 py-2.5 text-xs"
+            :class="form.visibility === 'public'
+                ? 'border-warning/40 bg-warning/10 text-readable-amber'
+                : 'border-border bg-inputBg text-secondary'"
+        >
+            <p class="font-semibold text-primary">
+                <i class="las mr-1" :class="form.visibility === 'public' ? 'la-globe' : form.visibility === 'organization' ? 'la-building' : 'la-lock'" aria-hidden="true"></i>
+                {{ $t('Sichtbarkeits-Vorschau') }}
+            </p>
+            <p v-if="form.visibility === 'public'" class="mt-1">
+                {{ $t('Öffentlich sichtbar: Alle Nutzer (auch außerhalb deines Vereins) können dieses Event sehen.') }}
+            </p>
+            <p v-else-if="form.visibility === 'organization'" class="mt-1">
+                <template v-if="selectedClubName">
+                    {{ $t('Vereinsintern sichtbar: Nur Mitglieder von') }} <strong class="text-primary">{{ selectedClubName }}</strong>.
+                </template>
+                <template v-else>
+                    {{ $t('Vereinsintern sichtbar: Bitte wähle einen Verein aus.') }}
+                </template>
+            </p>
+            <p v-else class="mt-1">
+                <template v-if="selectedTeamName">
+                    {{ $t('Team-intern sichtbar: Nur Mitglieder von') }} <strong class="text-primary">{{ selectedTeamName }}</strong>.
+                </template>
+                <template v-else>
+                    {{ $t('Team-intern sichtbar: Bitte wähle ein Team aus.') }}
+                </template>
+            </p>
         </div>
     </section>
 </template>

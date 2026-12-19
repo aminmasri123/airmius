@@ -1118,7 +1118,10 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                         ),
                       ),
                       StatusPill(
-                        eventStatusLabel(context, _event.status),
+                        eventStatusLabel(
+                          context,
+                          effectiveEventStatus(_event.status, _event.completedAt),
+                        ),
                         color: _event.status == 'cancelled'
                             ? AirmiusColors.red
                             : AirmiusColors.green,

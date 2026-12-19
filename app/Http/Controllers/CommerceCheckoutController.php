@@ -1104,6 +1104,10 @@ class CommerceCheckoutController extends Controller
     public function checkoutCart(Request $request)
     {
         $guest = $request->routeIs('api.v1.public.commerce.cart.checkout');
+        if (! $guest && $request->user()) {
+            \App\Support\GuardianConsentState::sync($request->user());
+            abort_if($request->user()->fresh()->hasRole('minor_pending_consent'), 403, __('server.guardian.consent_required'));
+        }
         $data = $request->validate([
             'quote_token' => ['sometimes', 'required', 'string', 'size:64'],
             'guest_name' => [$guest ? 'required' : 'nullable', 'string', 'max:255'],
@@ -2632,9 +2636,19 @@ class CommerceCheckoutController extends Controller
     {
         abort_unless($order->user_id === $request->user()->id, 403);
 
+        $bank = $this->payments->bankTransferSettings();
+
         return inertia('Auth/Dashboard/Commerce/BankTransfer', [
             'order' => $this->orderResource($order->load(['orderable', 'items', 'returnRequests'])),
-            'bank' => $this->payments->bankTransferSettings(),
+            'bank' => $bank,
+            'epcQrPayload' => \App\Support\EpcQrPayload::make(
+                $bank['bank_account_holder'] ?? null,
+                $bank['iban'] ?? null,
+                $bank['bic'] ?? null,
+                (int) $order->amount_cents,
+                (string) ($order->currency ?: 'EUR'),
+                $order->payment_reference,
+            ),
         ]);
     }
 
@@ -2672,9 +2686,19 @@ class CommerceCheckoutController extends Controller
     {
         $this->authorizeGuestOrder($order, $token);
 
+        $bank = $this->payments->bankTransferSettings();
+
         return $this->privateGuestOrderPage($request, 'Guest/MarketplaceBankTransfer', [
             'order' => $this->orderResource($order->load(['orderable', 'items', 'returnRequests'])),
-            'bank' => $this->payments->bankTransferSettings(),
+            'bank' => $bank,
+            'epcQrPayload' => \App\Support\EpcQrPayload::make(
+                $bank['bank_account_holder'] ?? null,
+                $bank['iban'] ?? null,
+                $bank['bic'] ?? null,
+                (int) $order->amount_cents,
+                (string) ($order->currency ?: 'EUR'),
+                $order->payment_reference,
+            ),
         ]);
     }
 

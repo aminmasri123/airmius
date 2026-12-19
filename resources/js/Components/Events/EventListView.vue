@@ -71,16 +71,19 @@ defineProps({
                             {{ $t(visibilityLabels[event.visibility] || event.visibility) }}
                         </span>
                         <span v-if="event.comments_count" class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
-                            {{ event.comments_count }} Kommentare
+                            {{ event.comments_count }} {{ $t('Kommentare') }}
                         </span>
                         <span v-if="hasParticipantLimit(event)" class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                             Max. {{ event.max_participants }}
                         </span>
                         <span v-if="event.can_update" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
-                            Bearbeitbar
+                            {{ $t('Bearbeitbar') }}
                         </span>
                         <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
-                            Abgesagt
+                            {{ $t('Abgesagt') }}
+                        </span>
+                        <span v-else-if="event.completed_at" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">
+                            {{ $t('Abgeschlossen') }}
                         </span>
                     </div>
 
@@ -95,7 +98,7 @@ defineProps({
 
                         <p class="flex items-center gap-1 text-sm text-secondary">
                             <i class="las la-map-marker-alt text-base text-readable-accent"></i>
-                            <span class="truncate">{{ event.location || 'Keine Eingabe' }}</span>
+                            <span class="truncate">{{ event.location || $t('Keine Eingabe') }}</span>
                         </p>
                     </div>
 
@@ -104,7 +107,7 @@ defineProps({
                             class="rounded-lg border px-2 py-2 text-xs font-semibold transition"
                             :class="rsvpButtonClass(event, option.value)"
                             :disabled="event.status === 'cancelled' || (option.value === 'yes' && isEventFullForYes(event))"
-                            :title="event.status === 'cancelled' ? 'Event ist abgesagt' : option.value === 'yes' && isEventFullForYes(event) ? 'Dieses Event ist voll' : ''"
+                            :title="event.status === 'cancelled' ? $t('Event ist abgesagt') : option.value === 'yes' && isEventFullForYes(event) ? $t('Dieses Event ist voll') : ''"
                             @click="setParticipation(event, option.value)">
                             {{ $t(option.label) }}
                         </button>
@@ -124,7 +127,7 @@ defineProps({
                             class="inline-flex flex-1 items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-borderHover hover:bg-muted"
                         >
                             <i class="las la-edit mr-1"></i>
-                            Bearbeiten
+                            {{ $t('Bearbeiten') }}
                         </Link>
                     </div>
                 </div>

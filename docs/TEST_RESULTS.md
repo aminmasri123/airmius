@@ -1,5 +1,53 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · T28 & T29: Verein · Löschung/Rücknahme & Sponsor · Profil/Partnerschaften – All-in-One-Verzahnung & UX-Ausbau (Backend, Web & Flutter)
+
+- Geändert: `app/Services/ClubDeletionService.php`, `app/Services/SponsorWorkspaceService.php`, `resources/lang/de/club_deletion.php`, `resources/lang/en/club_deletion.php`, `resources/js/Pages/Auth/Dashboard/Clubs/DeletionSettings.vue`, `resources/js/Components/Sponsors/SponsorFormModal.vue`, `mobile/airmius_mobile/lib/screens/club_deletion_screen.dart`, `tests/Feature/ClubDeletionLifecycleTest.php`, `public/build/*`.
+- `php -l` auf alle geänderten PHP-Dateien (`ClubDeletionService.php`, `SponsorWorkspaceService.php`, `ClubDeletionLifecycleTest.php`): **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 19.41s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubDeletionLifecycleTest.php tests/Feature/SponsorProfileParityTest.php tests/Feature/SponsorDeliverableManagementTest.php` (PHPUnit meldet in dieser Windows-Sandbox `Cannot open bootstrap script "vendor/autoload.php"`) sowie Flutter-Tests (`flutter` nicht im PATH dieser Shell-Umgebung). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T30-01 bis T30-23: Marketplace, Checkout, Überweisung & Teamsammelbestellung (Backend, Web & Flutter)
+
+- Geändert / neu: `app/Support/EpcQrPayload.php`, `app/Http/Controllers/CommerceCheckoutController.php`, `app/Http/Resources/Api/V1/TeamBulkOrderResource.php`, `resources/js/Pages/Auth/Dashboard/Commerce/BankTransfer.vue`, `resources/js/Pages/Guest/MarketplaceBankTransfer.vue`, `resources/js/Pages/Auth/Dashboard/Commerce/Cart.vue`, `resources/js/Components/Commerce/TeamBulkOrders.vue`, `mobile/airmius_mobile/lib/screens/team_bulk_orders_screen.dart`, `tests/Unit/EpcQrPayloadTest.php`, `tests/Unit/MarketplacePhase30WebReadinessContractTest.php`, `tests/Unit/MarketplacePhase30MobileReadinessContractTest.php`.
+- `php vendor/phpunit/phpunit/phpunit tests/Unit/EpcQrPayloadTest.php tests/Unit/MarketplacePhase30WebReadinessContractTest.php tests/Unit/MarketplacePhase30MobileReadinessContractTest.php` (Windows, PHP 8.4.28, PHPUnit 11.5.56): **bestanden** (`OK (11 tests, 65 assertions)`).
+- Nicht ausgeführt: `npm run build` und `flutter test` / `flutter analyze` (in diesem Lauf nicht angestoßen bzw. Flutter-CLI nicht im PATH); datenbankgestützte Feature-Tests wurden nicht ausgeführt. Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T29-07 bis T29-12: Sponsor-Cockpit & Kampagnen – Budget-, Freigabe-, Consent-, Jugendschutz- & Ergonomie-Ausbau (Backend, Web & Flutter)
+
+- Geändert: `app/Services/SponsorWorkspaceService.php`, `resources/js/Pages/Auth/Dashboard/SponsorWorkspace/Index.vue`, `mobile/airmius_mobile/lib/screens/sponsor_cockpit_screen.dart`, `mobile/airmius_mobile/lib/core/airmius_l10n.dart`, `public/build/*`.
+- `php -l app/Services/SponsorWorkspaceService.php`: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 16.78s`).
+- Nicht ausgeführt / blockiert: `flutter analyze` und `flutter test test/sponsor_profile_test.dart` (`flutter` nicht im PATH dieser Shell-Umgebung) sowie datenbankgestützte PHPUnit-Featuretests (bekannte Sandbox-/SQLite-Einschränkung). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T27: Verein · Inventar, Beschaffung, Ehrenamt & Jugendschutz – UX-, UI- & All-in-One-Verzahnung (Backend, Web & Flutter)
+
+- Geändert / neu: `app/Http/Controllers/Api/V1/ClubInventoryController.php`, `app/Http/Controllers/Api/V1/ClubStaffSchedulingController.php`, `app/Http/Controllers/ClubCockpitController.php`, `routes/api.php`, `resources/js/Pages/Auth/Dashboard/ClubInventory/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/core/airmius_api_client.dart`, `mobile/airmius_mobile/lib/screens/club_asset_inventory_checkout_suite_screen.dart`, `tests/Feature/ClubInventoryProcurementChainTest.php`, `public/build/*`.
+- `php -l` auf alle geänderten/neuen PHP-Dateien (`ClubInventoryController.php`, `ClubStaffSchedulingController.php`, `ClubCockpitController.php`, `routes/api.php`, `ClubInventoryProcurementChainTest.php`): **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 17.91s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubInventoryProcurementChainTest.php tests/Feature/ClubInventoryApiTest.php tests/Feature/ClubProcurementWorkflowTest.php tests/Feature/ClubShiftCalendarTest.php` (PHPUnit meldet in dieser Windows-Sandbox `Cannot open bootstrap script "vendor/autoload.php"` trotz vorhandener Datei) sowie Flutter-Tests (`flutter` nicht im PATH dieser Shell-Umgebung). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T26: Verein · Mitteilungen, Newsletter & Umfragen – UX-, UI-, Ergonomie- & Fach-Ausbau (Backend, Web & Flutter)
+
+- Geändert / neu: `database/migrations/2026_12_19_000001_enhance_club_communications_and_surveys.php`, `app/Models/ClubAnnouncement.php`, `app/Models/ClubSurvey.php`, `app/Http/Controllers/Api/V1/ClubAnnouncementController.php`, `app/Http/Controllers/Api/V1/ClubSurveyController.php`, `routes/api.php`, `resources/js/Pages/Auth/Dashboard/Clubs/Communication.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/communicationLabels.js`, `mobile/airmius_mobile/lib/core/airmius_api_models.dart`, `tests/Feature/ClubCommunicationEnhancementsTest.php`, `public/build/*`.
+- `php -l` auf alle geänderten/neuen PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `php artisan test tests/Unit/ClubSurveyWebWorkspaceContractTest.php`: **bestanden** (1 Test, 8 Assertions).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 16.46s`).
+- Blockiert: SQLite-Feature-Tests (`ClubCommunicationEnhancementsTest`, `ClubAnnouncementApiTest`, `ClubSurveyApiTest`) meldeten `could not find driver (Connection: sqlite)` wegen fehlender `pdo_sqlite`-Extension im lokalen Windows-PHP-CLI. Migration noch in Zielumgebung auszuführen (`php artisan migrate`). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T24: Vereins-To-dos – UX-, UI- & Ergonomie-Ausbau (Web & Flutter)
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/ClubTaskControls.vue`, `mobile/airmius_mobile/lib/screens/club_tasks_screen.dart`, `public/build/*`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 17.23s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubTaskApiTest.php` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar) sowie `flutter test test/club_task_editor_test.dart test/club_task_readability_test.dart` (`flutter` nicht im PATH dieser Shell-Umgebung). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
+## 19.12.2026 · T23-02: Teamprofil bearbeiten, Beschreibung & öffentliche Team-Visitenkarte
+
+- Geändert / neu: `database/migrations/2026_12_19_120000_add_profile_fields_to_teams_table.php`, `app/Models/Team.php`, `app/Policies/TeamPolicy.php`, `app/Http/Controllers/TeamController.php`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `tests/Feature/TeamProfileVisibilityTest.php`, `public/build/*`.
+- `php -l` auf alle geänderten/neuen PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 20.27s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/TeamProfileVisibilityTest.php tests/Feature/TeamWorkspaceBoundaryTest.php` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar). Migration noch in Zielumgebung auszuführen (`php artisan migrate`). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Teams-Seite: UX-, UI- & Ergonomie-Optimierung
 
 - Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `public/build/*`.

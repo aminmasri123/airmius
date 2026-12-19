@@ -13,6 +13,8 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps({
     teamProfile: Object,
     posts: { type: Array, default: () => [] },
+    sports: { type: Array, default: () => [] },
+    sportYearPeriods: { type: Array, default: () => [] },
     viewer: Object,
 })
 
@@ -75,6 +77,43 @@ const imageForm = useForm({
     logo: null,
     cover_image: null,
 })
+const showEditModal = ref(false)
+const previewPublic = ref(false)
+const isPublicView = computed(() => Boolean(props.viewer?.is_public_view) || (Boolean(props.viewer?.can_manage) && previewPublic.value))
+const visiblePosts = computed(() => isPublicView.value
+    ? props.posts.filter((post) => post.visibility === 'public')
+    : props.posts)
+const editForm = useForm({
+    name: props.teamProfile?.name || '',
+    sport_type: props.teamProfile?.sport_type || '',
+    description: props.teamProfile?.description || '',
+    visibility: props.teamProfile?.visibility || 'club',
+    sport_year_period_id: props.teamProfile?.sport_year_period_id ?? '',
+})
+
+const openEditModal = () => {
+    editForm.name = props.teamProfile?.name || ''
+    editForm.sport_type = props.teamProfile?.sport_type || ''
+    editForm.description = props.teamProfile?.description || ''
+    editForm.visibility = props.teamProfile?.visibility || 'club'
+    editForm.sport_year_period_id = props.teamProfile?.sport_year_period_id ?? ''
+    editForm.clearErrors()
+    showEditModal.value = true
+}
+
+const submitEditProfile = () => {
+    editForm
+        .transform((data) => ({
+            ...data,
+            sport_year_period_id: data.sport_year_period_id === '' ? null : Number(data.sport_year_period_id),
+        }))
+        .put(route('auth.teams.update', props.teamProfile.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                showEditModal.value = false
+            },
+        })
+}
 
 const activePenaltyRules = computed(() => penalties.value.rules.filter((rule) => rule.is_active !== false))
 const canManagePenalties = computed(() => penalties.value.can_manage === true)
@@ -85,12 +124,76 @@ const attendanceDays = ref('')
 const attendanceLoading = ref(false)
 const attendanceError = ref('')
 const profileLabels = {
-    de: { period: 'Zeitraum', all: 'Gesamt', days: 'Tage', logo: 'Teamlogo ändern', error: 'Trainingsbeteiligung konnte nicht geladen werden.', appointments: 'Alle Termine verwalten', season: 'Saisonplanung', competition: 'Wettkampfplanung' },
-    en: { period: 'Period', all: 'All time', days: 'days', logo: 'Change team logo', error: 'Could not load training attendance.', appointments: 'Manage all appointments', season: 'Season planning', competition: 'Competition planning' },
-    fr: { period: 'Période', all: 'Tout', days: 'jours', logo: 'Modifier le logo de l’équipe', error: 'Impossible de charger les présences.', appointments: 'Gérer tous les rendez-vous', season: 'Planification de la saison', competition: 'Planification des compétitions' },
-    ar: { period: 'الفترة', all: 'الكل', days: 'أيام', logo: 'تغيير شعار الفريق', error: 'تعذّر تحميل الحضور.', appointments: 'إدارة جميع المواعيد', season: 'تخطيط الموسم', competition: 'تخطيط المنافسات' },
+    de: { period: 'Zeitraum', all: 'Gesamt', days: 'Tage', seasonPeriod: 'Saison', logo: 'Teamlogo ändern', error: 'Trainingsbeteiligung konnte nicht geladen werden.', appointments: 'Alle Termine verwalten', season: 'Saisonplanung', competition: 'Wettkampfplanung' },
+    en: { period: 'Period', all: 'All time', days: 'days', seasonPeriod: 'Season', logo: 'Change team logo', error: 'Could not load training attendance.', appointments: 'Manage all appointments', season: 'Season planning', competition: 'Competition planning' },
+    fr: { period: 'Période', all: 'Tout', days: 'jours', seasonPeriod: 'Saison', logo: 'Modifier le logo de l’équipe', error: 'Impossible de charger les présences.', appointments: 'Gérer tous les rendez-vous', season: 'Planification de la saison', competition: 'Planification des compétitions' },
+    ar: { period: 'الفترة', all: 'الكل', days: 'أيام', seasonPeriod: 'الموسم', logo: 'تغيير شعار الفريق', error: 'تعذّر تحميل الحضور.', appointments: 'إدارة جميع المواعيد', season: 'تخطيط الموسم', competition: 'تخطيط المنافسات' },
 }
 const profileText = computed(() => profileLabels[locale.value] || profileLabels.en)
+const attendancePeriodOptions = computed(() => [
+    { value: '', label: profileText.value.all },
+    { value: 7, label: `7 ${profileText.value.days}` },
+    { value: 30, label: `30 ${profileText.value.days}` },
+    { value: 90, label: `90 ${profileText.value.days}` },
+    { value: 365, label: profileText.value.seasonPeriod },
+])
+const selectAttendanceDays = (value) => {
+    if (attendanceLoading.value || attendanceDays.value === value) return
+    attendanceDays.value = value
+    loadAttendance()
+}
+
+const transferForm = ref({
+    user_id: '',
+    target_team_id: '',
+    role: 'Player',
+    effective_on: new Date().toISOString().slice(0, 10),
+})
+const transferSubmitting = ref(false)
+const transferBusyId = ref(null)
+const transferError = ref('')
+const transferNotice = ref('')
+
+const submitTransferRequest = async () => {
+    if (!transferForm.value.target_team_id || transferSubmitting.value) return
+    transferSubmitting.value = true
+    transferError.value = ''
+    transferNotice.value = ''
+    try {
+        await window.axios.post(`/api/v1/teams/${transferForm.value.target_team_id}/transfer-requests`, {
+            source_team_id: props.teamProfile.id,
+            user_id: transferForm.value.user_id || undefined,
+            role: transferForm.value.role,
+            effective_on: transferForm.value.effective_on || undefined,
+        })
+        transferNotice.value = tAuto('Transfer-Antrag wurde erstellt.')
+        transferForm.value.user_id = ''
+        transferForm.value.target_team_id = ''
+        router.reload({ only: ['teamProfile'] })
+    } catch (error) {
+        transferError.value = error.response?.data?.message || tAuto('Transfer-Antrag konnte nicht erstellt werden.')
+    } finally {
+        transferSubmitting.value = false
+    }
+}
+
+const decideTransferRequest = async (transferId, action) => {
+    if (transferBusyId.value) return
+    transferBusyId.value = transferId
+    transferError.value = ''
+    transferNotice.value = ''
+    try {
+        await window.axios.post(`/api/v1/team-transfer-requests/${transferId}/${action}`)
+        transferNotice.value = action === 'approve'
+            ? tAuto('Transfer wurde genehmigt und angewendet.')
+            : tAuto('Transfer-Antrag wurde abgelehnt.')
+        router.reload({ only: ['teamProfile'] })
+    } catch (error) {
+        transferError.value = error.response?.data?.message || tAuto('Transfer-Aktion konnte nicht ausgeführt werden.')
+    } finally {
+        transferBusyId.value = null
+    }
+}
 
 watch(() => props.teamProfile, (profile) => {
     attendanceStats.value = profile.attendance_stats
@@ -338,7 +441,11 @@ watch(() => ruleForm.value.calculation_type, (type) => {
     }
 })
 
-onMounted(loadPenalties)
+onMounted(() => {
+    if (props.viewer?.has_internal_access) {
+        loadPenalties()
+    }
+})
 
 const uploadImage = (field, event) => {
     const file = event.target.files?.[0] || null
@@ -366,17 +473,40 @@ const uploadImage = (field, event) => {
         <Head :title="teamProfile.name" />
 
         <div class="mx-auto max-w-5xl space-y-6">
-            <TeamRoleOffers :offers="teamProfile.role_offers || []" />
+            <TeamRoleOffers v-if="!isPublicView" :offers="teamProfile.role_offers || []" />
             <ClubWorkspaceNav
+                v-if="!isPublicView"
                 active="structure"
                 :description="tAuto('Teamprofil, Zugehörigkeit, Mitglieder und sichtbare Teambeiträge.')"
             />
+
+            <div
+                v-if="isPublicView"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-inputBg px-4 py-3 text-sm text-secondary"
+            >
+                <div class="flex items-center gap-2">
+                    <i class="las la-globe text-base text-primary" aria-hidden="true"></i>
+                    <span>
+                        {{ previewPublic
+                            ? tAuto('Öffentliche Vorschau aktiv: So sehen vereinsfremde Nutzer dieses Team. Mitgliederliste, Dateien und interne Beiträge sind ausgeblendet.')
+                            : tAuto('Öffentliche Teamansicht: Interne Teamdaten, Mitgliederliste und Dateien sind geschützt.') }}
+                    </span>
+                </div>
+                <button
+                    v-if="viewer.can_manage && previewPublic"
+                    type="button"
+                    class="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg"
+                    @click="previewPublic = false"
+                >
+                    {{ tAuto('Zur internen Sicht') }}
+                </button>
+            </div>
 
             <section class="overflow-hidden rounded-lg border border-border bg-card">
                 <div class="relative h-40 bg-gradient-to-r from-buttonPrimary to-borderHover">
                     <img v-if="teamProfile.cover_image" :src="storageUrl(teamProfile.cover_image)" :alt="teamProfile.name" width="1200" height="320" loading="eager" decoding="async" fetchpriority="high" class="h-full w-full object-cover" />
                     <button
-                        v-if="viewer.can_manage"
+                        v-if="viewer.can_manage && !isPublicView"
                         type="button"
                         class="absolute top-3 end-3 min-h-11 rounded-lg bg-card/90 px-3 py-2 text-sm font-semibold text-primary shadow hover:bg-card"
                         @click="coverInput?.click()"
@@ -388,11 +518,11 @@ const uploadImage = (field, event) => {
                 <div class="px-5 pb-5">
                     <div class="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div class="flex items-end gap-4">
-                            <div class="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border-4 border-card bg-inputBg text-3xl font-bold text-primary">
+                            <div class="group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-4 border-card bg-inputBg text-3xl font-bold text-primary">
                                 <img v-if="teamProfile.logo" :src="storageUrl(teamProfile.logo)" :alt="teamProfile.name" width="96" height="96" loading="eager" decoding="async" class="h-full w-full object-cover" />
                                 <span v-else>{{ initials(teamProfile.name) }}</span>
                                 <button
-                                    v-if="viewer.can_manage"
+                                    v-if="viewer.can_manage && !isPublicView"
                                     type="button"
                                     :aria-label="profileText.logo"
                                     class="absolute bottom-0 end-0 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
@@ -403,54 +533,89 @@ const uploadImage = (field, event) => {
                                 <input ref="logoInput" type="file" accept="image/*" class="hidden" @change="uploadImage('logo', $event)" />
                             </div>
                             <div class="pb-1">
-                                <h1 class="text-2xl font-bold leading-tight text-primary">{{ teamProfile.name }}</h1>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h1 class="text-2xl font-bold leading-tight text-primary">{{ teamProfile.name }}</h1>
+                                    <span
+                                        v-if="viewer.can_manage && !isPublicView"
+                                        class="inline-flex items-center gap-1 rounded-full border border-border bg-inputBg px-2.5 py-0.5 text-xs font-medium text-secondary"
+                                    >
+                                        <i :class="teamProfile.visibility === 'public' ? 'las la-globe' : 'las la-lock'" aria-hidden="true"></i>
+                                        {{ teamProfile.visibility === 'public' ? tAuto('Öffentlich') : tAuto('Vereinsintern') }}
+                                    </span>
+                                </div>
                                 <p v-if="teamProfile.club" class="mt-1 text-sm text-secondary">
                                     <span class="font-semibold text-secondary">{{ tAuto('Verein') }}:</span>
                                     <Link :href="route('auth.clubs.show', teamProfile.club.id)" class="ml-1 font-medium text-primary underline decoration-border hover:text-readable-accent">
                                         {{ teamProfile.club.name }}
                                     </Link>
                                 </p>
-                                <p class="mt-1 text-sm text-secondary">{{ sportLabel(teamProfile.sport_type) }}</p>
+                                <p class="mt-1 text-sm text-secondary">
+                                    {{ sportLabel(teamProfile.sport_type) }}
+                                    <span v-if="teamProfile.sport_year_period?.name"> · {{ teamProfile.sport_year_period.name }}</span>
+                                </p>
                             </div>
                         </div>
 
-                        <div class="flex gap-2">
-                            <Link :href="route('auth.teams.index', teamProfile.club && (viewer.is_member || viewer.can_manage) ? { club_id: teamProfile.club.id } : {})" class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg">
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                v-if="viewer.can_manage && !isPublicView"
+                                type="button"
+                                class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
+                                @click="openEditModal"
+                            >
+                                <i class="las la-pen"></i> {{ tAuto('Bearbeiten') }}
+                            </button>
+                            <button
+                                v-if="viewer.can_manage && !isPublicView"
+                                type="button"
+                                class="rounded-lg border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-inputBg"
+                                @click="previewPublic = true"
+                            >
+                                <i class="las la-eye"></i> {{ tAuto('Öffentliche Vorschau') }}
+                            </button>
+                            <Link
+                                v-if="!isPublicView"
+                                :href="route('auth.teams.index', teamProfile.club && (viewer.is_member || viewer.can_manage) ? { club_id: teamProfile.club.id } : {})"
+                                class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg"
+                            >
                                 {{ tAuto('Teams') }}
                             </Link>
                             <button
-                                v-if="!viewer.is_member && !viewer.has_pending_join_request"
+                                v-if="!isPublicView && viewer.can_request_join"
                                 class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
                                 @click="requestJoin"
                             >
                                 {{ tAuto('Beitritt anfragen') }}
                             </button>
-                            <span v-else-if="viewer.has_pending_join_request" class="rounded-lg border border-border px-4 py-2 text-sm text-secondary">
+                            <span v-else-if="!isPublicView && viewer.has_pending_join_request" class="rounded-lg border border-border px-4 py-2 text-sm text-secondary">
                                 {{ tAuto('Anfrage gesendet') }}
                             </span>
                         </div>
                     </div>
+                    <p v-if="teamProfile.description" class="mt-4 whitespace-pre-line text-sm leading-6 text-secondary">
+                        {{ teamProfile.description }}
+                    </p>
                 </div>
             </section>
 
-            <section class="grid gap-4 sm:grid-cols-3">
+            <section :class="isPublicView ? 'grid gap-4 sm:grid-cols-1' : 'grid gap-4 sm:grid-cols-3'">
                 <div class="rounded-lg border border-border bg-card p-4">
                     <div class="text-2xl font-semibold text-primary">{{ teamProfile.users_count }}</div>
                     <div class="text-sm text-secondary">{{ tAuto('Mitglieder') }}</div>
                 </div>
-                <div class="rounded-lg border border-border bg-card p-4">
+                <div v-if="!isPublicView" class="rounded-lg border border-border bg-card p-4">
                     <div class="text-2xl font-semibold text-primary">{{ teamProfile.events_count }}</div>
                     <div class="text-sm text-secondary">{{ tAuto('Events') }}</div>
                 </div>
-                <div class="rounded-lg border border-border bg-card p-4">
+                <div v-if="!isPublicView" class="rounded-lg border border-border bg-card p-4">
                     <div class="text-2xl font-semibold text-primary">{{ teamProfile.files_count }}</div>
                     <div class="text-sm text-secondary">{{ tAuto('Dateien') }}</div>
                 </div>
             </section>
 
-            <TeamDailyHomeWidget :team-id="teamProfile.id" />
+            <TeamDailyHomeWidget v-if="!isPublicView" :team-id="teamProfile.id" />
 
-            <nav v-if="teamProfile.club && (viewer.is_member || viewer.can_manage)" class="flex flex-wrap gap-4 border-y border-border py-3 text-sm" aria-label="Planung">
+            <nav v-if="!isPublicView && teamProfile.club && (viewer.is_member || viewer.can_manage)" class="flex flex-wrap gap-4 border-y border-border py-3 text-sm" aria-label="Planung">
                 <Link :href="route('auth.family-calendar.index')" class="text-link"><i class="las la-calendar-check" /> {{ profileText.appointments }}</Link>
                 <template v-if="viewer.can_view_planning">
                     <Link :href="`${route('auth.planning.index')}?tab=season&club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-calendar-alt" /> {{ profileText.season }}</Link>
@@ -458,7 +623,7 @@ const uploadImage = (field, event) => {
                 </template>
             </nav>
 
-            <section v-if="teamProfile.attendance_stats" :aria-busy="attendanceLoading" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="!isPublicView && teamProfile.attendance_stats" :aria-busy="attendanceLoading" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Training') }}</p>
@@ -467,13 +632,25 @@ const uploadImage = (field, event) => {
                             {{ tAuto('Gezählt werden nur abgeschlossene Trainingseinheiten mit bestätigter Anwesenheit. Anwesend und Verspätet zählen als Teilnahme.') }}
                         </p>
                     </div>
-                    <label class="shrink-0 text-sm font-medium text-primary">
-                        {{ profileText.period }}
-                        <select v-model="attendanceDays" :disabled="attendanceLoading" class="mt-1 block min-h-11 rounded-lg border border-border bg-inputBg px-3" @change="loadAttendance">
-                            <option value="">{{ profileText.all }}</option>
-                            <option v-for="days in [7, 30, 90]" :key="days" :value="days">{{ days }} {{ profileText.days }}</option>
-                        </select>
-                    </label>
+                    <div class="shrink-0">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ profileText.period }}</p>
+                        <div role="group" :aria-label="profileText.period" class="mt-2 flex flex-wrap gap-2">
+                            <button
+                                v-for="option in attendancePeriodOptions"
+                                :key="String(option.value)"
+                                type="button"
+                                :disabled="attendanceLoading"
+                                :aria-pressed="attendanceDays === option.value"
+                                class="min-h-11 rounded-lg border px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-air-blue/40 disabled:opacity-60"
+                                :class="attendanceDays === option.value
+                                    ? 'border-air-blue bg-air-blue text-white shadow-sm'
+                                    : 'border-border bg-inputBg text-primary hover:border-air-blue/60'"
+                                @click="selectAttendanceDays(option.value)"
+                            >
+                                {{ option.label }}
+                            </button>
+                        </div>
+                    </div>
                     <div v-if="attendanceStats && !attendanceLoading" class="grid grid-cols-2 gap-3 text-sm lg:min-w-72">
                         <div class="rounded-lg border border-border bg-inputBg p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Trainings') }}</p>
@@ -517,7 +694,7 @@ const uploadImage = (field, event) => {
                 </div>
             </section>
 
-            <section id="team-cash-box" class="min-w-0 scroll-mt-24 overflow-hidden rounded-lg border border-border bg-card p-5">
+            <section v-if="!isPublicView" id="team-cash-box" class="min-w-0 scroll-mt-24 overflow-hidden rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Teamkasse') }}</p>
@@ -749,13 +926,13 @@ const uploadImage = (field, event) => {
             </section>
 
             <ClubFinanceWorkspace
-                v-if="viewer.can_view_finance && teamProfile.club?.id"
+                v-if="!isPublicView && viewer.can_view_finance && teamProfile.club?.id"
                 :club-id="teamProfile.club.id"
             />
 
-            <div class="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <div :class="isPublicView ? 'grid gap-6' : 'grid gap-6 lg:grid-cols-[1fr_320px]'">
                 <section class="space-y-4">
-                    <article v-for="post in posts" :key="post.id" class="rounded-lg border border-border bg-card p-4">
+                    <article v-for="post in visiblePosts" :key="post.id" class="rounded-lg border border-border bg-card p-4">
                         <div class="flex items-center gap-3">
                             <img :src="post.user.profile_photo_url" :alt="post.user.name" width="40" height="40" loading="lazy" decoding="async" class="h-10 w-10 rounded-full object-cover">
                             <div>
@@ -771,12 +948,12 @@ const uploadImage = (field, event) => {
                             <span>{{ post.comments_count }} {{ tAuto('Kommentare') }}</span>
                         </div>
                     </article>
-                    <div v-if="!posts.length" class="rounded-lg border border-border bg-card p-8 text-center text-sm text-secondary">
+                    <div v-if="!visiblePosts.length" class="rounded-lg border border-border bg-card p-8 text-center text-sm text-secondary">
                         {{ tAuto('Noch keine sichtbaren Beiträge.') }}
                     </div>
                 </section>
 
-                <aside id="team-members" class="scroll-mt-24 rounded-lg border border-border bg-card p-4">
+                <aside v-if="!isPublicView" id="team-members" class="scroll-mt-24 rounded-lg border border-border bg-card p-4">
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Mitglieder') }}</h2>
                     <div class="mt-4 space-y-3">
                         <Link v-for="member in teamProfile.members" :key="member.id" :href="route('auth.users.show', member.id)" class="flex min-w-0 items-center gap-3 rounded-lg p-2 hover:bg-inputBg focus-visible:ring-2">
@@ -798,6 +975,246 @@ const uploadImage = (field, event) => {
                         </AppEmptyState>
                     </div>
                 </aside>
+            </div>
+
+            <section
+                v-if="viewer.has_internal_access && ((teamProfile.club_teams && teamProfile.club_teams.length) || (teamProfile.pending_transfer_requests && teamProfile.pending_transfer_requests.length))"
+                id="team-transfers"
+                class="rounded-lg border border-border bg-card p-5"
+            >
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Teamwechsel') }}</p>
+                        <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto('Team-Transfer') }}</h2>
+                        <p class="mt-1 text-sm text-secondary">
+                            {{ tAuto('Wechsel sind ausschließlich zwischen Teams innerhalb desselben Vereins möglich.') }}
+                        </p>
+                    </div>
+                </div>
+
+                <p v-if="transferError" role="alert" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-error">
+                    {{ transferError }}
+                </p>
+                <p v-if="transferNotice" role="status" class="mt-3 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-readable-emerald">
+                    {{ transferNotice }}
+                </p>
+
+                <div class="mt-4 grid gap-5 lg:grid-cols-2">
+                    <form
+                        v-if="teamProfile.club_teams && teamProfile.club_teams.length && (viewer.can_manage || viewer.is_member)"
+                        class="rounded-lg border border-border bg-inputBg p-4"
+                        @submit.prevent="submitTransferRequest"
+                    >
+                        <h3 class="font-bold text-primary">{{ tAuto('Transfer beantragen') }}</h3>
+                        <div class="mt-3 grid gap-3">
+                            <label v-if="viewer.can_manage" class="text-sm font-semibold text-primary">
+                                {{ tAuto('Mitglied') }}
+                                <select v-model="transferForm.user_id" required class="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-primary">
+                                    <option value="">{{ tAuto('Mitglied auswählen') }}</option>
+                                    <option v-for="member in teamProfile.members" :key="member.id" :value="member.id">
+                                        {{ member.name }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="text-sm font-semibold text-primary">
+                                {{ tAuto('Zielteam (gleicher Verein)') }}
+                                <select v-model="transferForm.target_team_id" required class="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-primary">
+                                    <option value="">{{ tAuto('Zielteam auswählen') }}</option>
+                                    <option v-for="clubTeam in teamProfile.club_teams" :key="clubTeam.id" :value="clubTeam.id">
+                                        {{ clubTeam.name }}
+                                    </option>
+                                </select>
+                            </label>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="text-sm font-semibold text-primary">
+                                    {{ tAuto('Zielrolle') }}
+                                    <select v-model="transferForm.role" class="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-primary">
+                                        <option value="Player">{{ tAuto('Spieler / Sportler') }}</option>
+                                        <option value="Trainer">{{ tAuto('Trainer') }}</option>
+                                        <option value="Co-Trainer">{{ tAuto('Co-Trainer') }}</option>
+                                        <option value="Manager">{{ tAuto('Team-Manager') }}</option>
+                                    </select>
+                                </label>
+                                <label class="text-sm font-semibold text-primary">
+                                    {{ tAuto('Wirksamkeitsdatum') }}
+                                    <input v-model="transferForm.effective_on" type="date" class="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-primary">
+                                </label>
+                            </div>
+                        </div>
+                        <button
+                            type="submit"
+                            :disabled="transferSubmitting"
+                            class="mt-4 min-h-11 w-full rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-50"
+                        >
+                            {{ transferSubmitting ? tAuto('Wird gesendet…') : tAuto('Transfer beantragen') }}
+                        </button>
+                    </form>
+
+                    <div class="rounded-lg border border-border bg-inputBg p-4">
+                        <h3 class="font-bold text-primary">{{ tAuto('Offene Transfer-Anträge') }}</h3>
+                        <div v-if="teamProfile.pending_transfer_requests && teamProfile.pending_transfer_requests.length" class="mt-3 space-y-3">
+                            <div
+                                v-for="transfer in teamProfile.pending_transfer_requests"
+                                :key="transfer.id"
+                                class="rounded-lg border border-border bg-card p-3"
+                            >
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="min-w-0">
+                                        <p class="truncate font-semibold text-primary">{{ transfer.user_name }}</p>
+                                        <p class="mt-1 text-xs text-secondary">
+                                            {{ transfer.source_team_name || '—' }} → {{ transfer.target_team_name }} · {{ transfer.role }}
+                                            <span v-if="transfer.effective_on"> · {{ tAuto('ab') }} {{ transfer.effective_on }}</span>
+                                        </p>
+                                    </div>
+                                    <div v-if="transfer.can_decide" class="flex shrink-0 gap-2">
+                                        <button
+                                            type="button"
+                                            :disabled="transferBusyId === transfer.id"
+                                            class="min-h-11 rounded-lg bg-buttonPrimary px-3.5 py-2 text-xs font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-50"
+                                            @click="decideTransferRequest(transfer.id, 'approve')"
+                                        >
+                                            {{ tAuto('Genehmigen') }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            :disabled="transferBusyId === transfer.id"
+                                            class="min-h-11 rounded-lg border border-border px-3.5 py-2 text-xs font-semibold text-secondary hover:text-readable-red disabled:opacity-50"
+                                            @click="decideTransferRequest(transfer.id, 'decline')"
+                                        >
+                                            {{ tAuto('Ablehnen') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p v-else class="mt-3 text-sm text-secondary">
+                            {{ tAuto('Aktuell liegen keine offenen Transfer-Anträge für dieses Team vor.') }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div
+            v-if="showEditModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="tAuto('Team bearbeiten')"
+            @click.self="showEditModal = false"
+        >
+            <div class="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
+                <div class="flex items-center justify-between gap-4 border-b border-border pb-3">
+                    <h2 class="text-lg font-bold text-primary">{{ tAuto('Team bearbeiten') }}</h2>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1.5 text-secondary hover:bg-inputBg hover:text-primary"
+                        :aria-label="tAuto('Schließen')"
+                        @click="showEditModal = false"
+                    >
+                        <i class="las la-times text-lg"></i>
+                    </button>
+                </div>
+
+                <form class="mt-4 space-y-4" @submit.prevent="submitEditProfile">
+                    <div>
+                        <label class="block text-sm font-medium text-primary" for="team-edit-name">{{ tAuto('Teamname') }}</label>
+                        <input
+                            id="team-edit-name"
+                            v-model="editForm.name"
+                            type="text"
+                            required
+                            maxlength="255"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        />
+                        <p v-if="editForm.errors.name" class="mt-1 text-xs text-red-500">{{ editForm.errors.name }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-primary" for="team-edit-sport">{{ tAuto('Sportart') }}</label>
+                        <select
+                            v-if="sports.length"
+                            id="team-edit-sport"
+                            v-model="editForm.sport_type"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        >
+                            <option value="">{{ tAuto('Auswählen') }}</option>
+                            <option v-for="sport in sports" :key="sport.id" :value="sport.slug || sport.name">
+                                {{ sportLabel(sport.slug || sport.name) }}
+                            </option>
+                        </select>
+                        <input
+                            v-else
+                            id="team-edit-sport"
+                            v-model="editForm.sport_type"
+                            type="text"
+                            maxlength="120"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        />
+                        <p v-if="editForm.errors.sport_type" class="mt-1 text-xs text-red-500">{{ editForm.errors.sport_type }}</p>
+                    </div>
+
+                    <div v-if="sportYearPeriods.length">
+                        <label class="block text-sm font-medium text-primary" for="team-edit-year">{{ tAuto('Sportjahr') }}</label>
+                        <select
+                            id="team-edit-year"
+                            v-model="editForm.sport_year_period_id"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        >
+                            <option value="">{{ tAuto('Kein Sportjahr') }}</option>
+                            <option v-for="period in sportYearPeriods" :key="period.id" :value="period.id">
+                                {{ period.name }}
+                            </option>
+                        </select>
+                        <p v-if="editForm.errors.sport_year_period_id" class="mt-1 text-xs text-red-500">{{ editForm.errors.sport_year_period_id }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-primary" for="team-edit-description">{{ tAuto('Beschreibung') }}</label>
+                        <textarea
+                            id="team-edit-description"
+                            v-model="editForm.description"
+                            rows="4"
+                            maxlength="2000"
+                            :placeholder="tAuto('Kurze Vorstellung des Teams, Altersklasse oder Trainingsfokus…')"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        ></textarea>
+                        <p v-if="editForm.errors.description" class="mt-1 text-xs text-red-500">{{ editForm.errors.description }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-primary" for="team-edit-visibility">{{ tAuto('Sichtbarkeit') }}</label>
+                        <select
+                            id="team-edit-visibility"
+                            v-model="editForm.visibility"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:outline-none"
+                        >
+                            <option value="club">{{ tAuto('Vereinsintern (Standard)') }}</option>
+                            <option value="public">{{ tAuto('Öffentliche Team-Visitenkarte') }}</option>
+                        </select>
+                        <p class="mt-1 text-xs text-secondary">
+                            {{ tAuto('Auch bei öffentlicher Sicht bleiben Mitgliederliste, Dateien, Trainingsbeteiligung und interne Beiträge geschützt.') }}
+                        </p>
+                        <p v-if="editForm.errors.visibility" class="mt-1 text-xs text-red-500">{{ editForm.errors.visibility }}</p>
+                    </div>
+
+                    <div class="flex justify-end gap-2 border-t border-border pt-4">
+                        <button
+                            type="button"
+                            class="rounded-lg border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-inputBg"
+                            @click="showEditModal = false"
+                        >
+                            {{ tAuto('Abbrechen') }}
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="editForm.processing"
+                            class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-60"
+                        >
+                            {{ editForm.processing ? tAuto('Speichert…') : tAuto('Speichern') }}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </AppLayout>

@@ -235,6 +235,25 @@ const formatTeamPercent = (value) => new Intl.NumberFormat(locale.value, { maxim
 const formatTeamDate = (value) => value
     ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
     : '—'
+const formatSportYearDate = (value) => {
+    if (!value) return '—'
+    const isoDateMatch = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/)
+    const parsed = isoDateMatch
+        ? new Date(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]))
+        : new Date(value)
+    if (Number.isNaN(parsed.getTime())) return String(value)
+
+    return new Intl.DateTimeFormat(locale.value, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    }).format(parsed)
+}
+const formatSportYearPeriodOption = (period) => {
+    if (!period) return ''
+    const range = [period.starts_on, period.ends_on].filter(Boolean).map(formatSportYearDate).join('–')
+    return range ? `${period.name} · ${range}` : period.name
+}
 const competitionPriorityClass = (priority) => ({
     high: 'border-error/30 bg-error/10 text-readable-red',
     medium: 'border-warning/30 bg-warning/10 text-readable-amber',
@@ -1041,7 +1060,7 @@ onMounted(() => {
                                     :key="period.id"
                                     :value="period.id"
                                 >
-                                    {{ period.name }} · {{ period.starts_on }}–{{ period.ends_on }}
+                                    {{ formatSportYearPeriodOption(period) }}
                                 </option>
                             </select>
                             <span class="text-xs font-normal text-secondary">
@@ -2281,7 +2300,7 @@ onMounted(() => {
                         :key="period.id"
                         :value="period.id"
                     >
-                        {{ period.name }} · {{ period.starts_on }}–{{ period.ends_on }}
+                        {{ formatSportYearPeriodOption(period) }}
                     </option>
                 </select>
             </label>

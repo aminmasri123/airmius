@@ -96,7 +96,7 @@ const ensureItemForm = (order) => {
     itemForms[order.id] = reactive({
         quantity: item.quantity || 1,
         size: personalization.size || '',
-        name: personalization.name || '',
+        name: personalization.name || order.viewer?.defaults?.name || '',
         number: personalization.number || '',
         open: false,
     })
@@ -373,6 +373,15 @@ onBeforeUnmount(() => {
                         <p class="rounded-lg bg-bg p-3 text-secondary">{{ copy('Dein Stückpreis', 'Your unit price') }}<br><strong class="text-primary">{{ money(order.payable_unit_price_cents, order.currency) }}</strong></p>
                         <p class="rounded-lg bg-bg p-3 text-secondary">{{ copy('Frist', 'Deadline') }}<br><strong class="text-primary">{{ dateTime(order.order_deadline_at) }}</strong></p>
                     </div>
+                    <div v-if="order.team_members_count" class="mt-3 rounded-lg bg-bg p-3">
+                        <div class="flex items-center justify-between text-xs font-semibold text-secondary">
+                            <span>{{ copy('Rückmeldungen im Team', 'Team responses') }}</span>
+                            <span>{{ order.items_count ?? 0 }} / {{ order.team_members_count }} ({{ order.completion_percent ?? 0 }}%)</span>
+                        </div>
+                        <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-border" role="progressbar" :aria-valuenow="order.completion_percent ?? 0" aria-valuemin="0" aria-valuemax="100">
+                            <div class="h-full rounded-full bg-buttonPrimary transition-all" :style="{ width: `${order.completion_percent ?? 0}%` }"></div>
+                        </div>
+                    </div>
                     <p v-if="scheduled(order)" class="mt-3 text-sm text-secondary">
                         {{ copy('Bestellstart', 'Orders open') }} {{ dateTime(order.order_window_starts_at) }}
                     </p>
@@ -398,6 +407,9 @@ onBeforeUnmount(() => {
                         <label class="min-w-0 text-sm font-semibold text-primary">{{ copy('Größe', 'Size') }}<input v-model="ensureItemForm(order).size" class="mt-1 min-w-0 w-full max-w-full rounded-lg border-border bg-inputBg text-primary"></label>
                         <label class="min-w-0 text-sm font-semibold text-primary">{{ copy('Name (optional)', 'Name (optional)') }}<input v-model="ensureItemForm(order).name" class="mt-1 min-w-0 w-full max-w-full rounded-lg border-border bg-inputBg text-primary"></label>
                         <label class="min-w-0 text-sm font-semibold text-primary">{{ copy('Nummer (optional)', 'Number (optional)') }}<input v-model="ensureItemForm(order).number" class="mt-1 min-w-0 w-full max-w-full rounded-lg border-border bg-inputBg text-primary"></label>
+                        <p v-if="ensureItemForm(order).name || ensureItemForm(order).number" class="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-readable-amber sm:col-span-2">
+                            {{ copy('Hinweis: Personalisierte Artikel (z. B. mit Name oder Nummer) sind vom regulären Widerrufsrecht ausgeschlossen. Gesetzliche Gewährleistungsrechte bei Mängeln bleiben unberührt.', 'Note: Personalized items (e.g. with name or number) are excluded from standard withdrawal rights. Statutory warranty rights for defects remain unaffected.') }}
+                        </p>
                         <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50 sm:col-span-2" :disabled="busy || !acceptedAt(order, now)" @click="saveItem(order)">{{ copy('Position speichern', 'Save line') }}</button>
                     </div>
                 </article>

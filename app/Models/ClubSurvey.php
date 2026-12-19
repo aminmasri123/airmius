@@ -17,12 +17,19 @@ class ClubSurvey extends Model
         'audience_type',
         'team_id',
         'quorum',
+        'allow_multiple',
+        'is_anonymous',
+        'results_visibility',
+        'allow_vote_change',
         'closes_at',
         'status',
     ];
 
     protected $casts = [
         'quorum' => 'integer',
+        'allow_multiple' => 'boolean',
+        'is_anonymous' => 'boolean',
+        'allow_vote_change' => 'boolean',
         'closes_at' => 'datetime',
     ];
 

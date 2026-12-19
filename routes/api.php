@@ -826,11 +826,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/clubs/{club}/funding-programs/{fundingProgram}/status', [ClubFundingProgramController::class, 'transition'])->name('clubs.funding-programs.status.update');
         Route::get('/clubs/{club}/members', [ClubController::class, 'members'])->name('clubs.members.index');
         Route::get('/clubs/{club}/announcements', [ClubAnnouncementController::class, 'index'])->name('clubs.announcements.index');
+        Route::get('/clubs/{club}/announcements/audience-preview', [ClubAnnouncementController::class, 'audiencePreview'])->name('clubs.announcements.audience-preview');
         Route::get('/clubs/{club}/announcements/{announcement}', [ClubAnnouncementController::class, 'show'])->name('clubs.announcements.show');
         Route::post('/clubs/{club}/announcements', [ClubAnnouncementController::class, 'store'])->name('clubs.announcements.store');
         Route::put('/clubs/{club}/announcements/{announcement}', [ClubAnnouncementController::class, 'update'])->name('clubs.announcements.update');
         Route::post('/clubs/{club}/announcements/{announcement}/publish', [ClubAnnouncementController::class, 'publish'])->name('clubs.announcements.publish');
         Route::post('/clubs/{club}/announcements/{announcement}/withdraw', [ClubAnnouncementController::class, 'withdraw'])->name('clubs.announcements.withdraw');
+        Route::post('/clubs/{club}/announcements/{announcement}/remind-unread', [ClubAnnouncementController::class, 'remindUnread'])->name('clubs.announcements.remind-unread');
         Route::delete('/clubs/{club}/announcements/{announcement}', [ClubAnnouncementController::class, 'destroy'])->name('clubs.announcements.destroy');
         Route::post('/clubs/{club}/announcements/{announcement}/read', [ClubAnnouncementController::class, 'acknowledge'])->name('clubs.announcements.read');
         Route::get('/clubs/{club}/newsletter/subscribers', [ClubNewsletterController::class, 'subscribers'])->name('clubs.newsletter.subscribers');
@@ -855,6 +857,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/clubs/{club}/surveys/{survey}', [ClubSurveyController::class, 'destroy'])->name('clubs.surveys.destroy');
         Route::post('/clubs/{club}/surveys/{survey}/vote', [ClubSurveyController::class, 'vote'])->name('clubs.surveys.vote');
         Route::post('/clubs/{club}/surveys/{survey}/close', [ClubSurveyController::class, 'close'])->name('clubs.surveys.close');
+        Route::get('/clubs/{club}/surveys/{survey}/export', [ClubSurveyController::class, 'export'])->name('clubs.surveys.export');
         Route::get('/clubs/{club}/inventory', [ClubInventoryController::class, 'index'])->name('clubs.inventory.index');
         Route::post('/clubs/{club}/inventory', [ClubInventoryController::class, 'store'])->name('clubs.inventory.store');
         Route::put('/clubs/{club}/inventory/{item}', [ClubInventoryController::class, 'update'])->name('clubs.inventory.update');
@@ -876,6 +879,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/inventory/{item}/damage-reports', [ClubInventoryController::class, 'reportDamage'])->name('clubs.inventory.damage-reports.store');
         Route::post('/clubs/{club}/inventory/{item}/maintenance', [ClubInventoryController::class, 'storeMaintenance'])->name('clubs.inventory.maintenance.store');
         Route::put('/clubs/{club}/inventory/maintenance/{maintenance}', [ClubInventoryController::class, 'updateMaintenance'])->name('clubs.inventory.maintenance.update');
+        Route::post('/clubs/{club}/inventory/maintenance/{maintenance}/procurement', [ClubInventoryController::class, 'createProcurementFromMaintenance'])->name('clubs.inventory.maintenance.procurement.store');
         Route::get('/commerce/team-bulk-orders', [TeamBulkOrderController::class, 'index'])->name('commerce.team-bulk-orders.index');
         Route::post('/commerce/team-bulk-orders', [TeamBulkOrderController::class, 'store'])->name('commerce.team-bulk-orders.store');
         Route::get('/commerce/team-bulk-orders/{bulkOrder}', [TeamBulkOrderController::class, 'show'])->name('commerce.team-bulk-orders.show');

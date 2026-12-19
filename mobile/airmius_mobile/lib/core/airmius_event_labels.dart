@@ -12,6 +12,16 @@ String eventVisibilityLabel(BuildContext context, String value) {
   return translated == 'events.visibility.$value' ? value : translated;
 }
 
+String effectiveEventStatus(String status, DateTime? completedAt) {
+  if (status == 'cancelled') {
+    return 'cancelled';
+  }
+  if (completedAt != null) {
+    return 'completed';
+  }
+  return status.isEmpty ? 'scheduled' : status;
+}
+
 String eventStatusLabel(BuildContext context, String value) {
   final scope = AirmiusScope.of(context);
   return switch (value) {

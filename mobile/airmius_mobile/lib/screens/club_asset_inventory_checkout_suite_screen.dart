@@ -85,6 +85,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
   bool _busy = false;
   bool _canManage = false;
   bool _canCreate = false;
+  bool _canCreateProcurement = false;
   bool _canManageMetadata = false;
 
   bool _isResource(Map<String, dynamic> item) =>
@@ -168,6 +169,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
     _borrowerOptions = const {};
     _canManage = false;
     _canCreate = false;
+    _canCreateProcurement = false;
     _canManageMetadata = false;
   }
 
@@ -188,6 +190,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
         _borrowerOptions = _map(data['borrower_options']);
         _canManage = data['can_manage'] == true;
         _canCreate = data['can_create'] == true;
+        _canCreateProcurement = data['can_create_procurement'] == true;
         _canManageMetadata = data['can_manage_metadata'] == true;
         _busy = false;
       });
@@ -819,6 +822,17 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
 
   Future<void> _completeMaintenance(Map<String, dynamic> record) async {
     await _setMaintenanceStatus(record, 'completed');
+  }
+
+  Future<void> _requestReplacementProcurement(
+    Map<String, dynamic> record,
+  ) async {
+    final clubId = _int(_club?['id']);
+    final recordId = _int(record['id']);
+    if (clubId == null || recordId == null) return;
+    await _runAction(
+      () => _client.createClubProcurementFromMaintenance(clubId, recordId),
+    );
   }
 
   Future<void> _scan() async {
@@ -1705,6 +1719,16 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                     icon: const Icon(Icons.task_alt),
                     label: Text(t('inventory.completeMaintenance')),
                   ),
+                  if (_canCreateProcurement) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _requestReplacementProcurement(record),
+                      icon: const Icon(Icons.shopping_cart_checkout_outlined),
+                      label: const Text('Ersatz beschaffen'),
+                    ),
+                  ],
                 ],
               ],
             ),

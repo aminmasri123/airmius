@@ -305,6 +305,8 @@ class TeamController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sport_type' => ['nullable', 'string', 'max:120'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'visibility' => ['sometimes', 'string', Rule::in(Team::VISIBILITIES)],
             'sport_year_period_id' => ['sometimes', 'nullable', 'integer', Rule::exists('club_year_periods', 'id')->where(fn ($query) => $query
                 ->where('club_id', $team->club_id)
                 ->where('type', 'sport'))],
@@ -313,6 +315,10 @@ class TeamController extends Controller
         $team->update([
             'name' => $data['name'],
             'sport_type' => $data['sport_type'] ?? $team->sport_type,
+            'description' => array_key_exists('description', $data)
+                ? ($data['description'] !== null ? trim($data['description']) : null)
+                : $team->description,
+            'visibility' => $data['visibility'] ?? $team->visibility ?? Team::VISIBILITY_CLUB,
             'sport_year_period_id' => array_key_exists('sport_year_period_id', $data)
                 ? $data['sport_year_period_id']
                 : $team->sport_year_period_id,
@@ -334,34 +340,48 @@ class TeamController extends Controller
 
     public function show(Request $request, Team $team)
     {
-        $this->authorize('view', $team);
+        $this->authorize('viewProfile', $team);
 
         $viewer = $request->user();
-        $isMember = $team->users()->where('users.id', $viewer->id)->exists();
-        $hasPendingJoinRequest = $team->joinRequests()
+        $hasInternalAccess = $team->hasInternalAccess($viewer);
+        $isMember = $hasInternalAccess && $team->users()->where('users.id', $viewer->id)->exists();
+        $hasPendingJoinRequest = $hasInternalAccess && $team->joinRequests()
             ->where('user_id', $viewer->id)
             ->where('status', 'pending')
             ->exists();
-        $canManage = $viewer->can('update', $team);
-        $canViewPlanning = ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::EVENTS_EDIT)
-            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_PLANS_EDIT);
+        $canManage = $hasInternalAccess && $viewer->can('update', $team);
+        $canViewPlanning = $hasInternalAccess && (
+            ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::EVENTS_EDIT)
+            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_PLANS_EDIT)
+        );
+        $canRequestJoin = $hasInternalAccess
+            && ! $isMember
+            && ! $hasPendingJoinRequest
+            && $team->club
+            && $team->club->users()->where('users.id', $viewer->id)->exists()
+            && ! ClubActiveMembership::hasPendingRemoval($team->club, $viewer->id);
 
-        $team->loadCount(['users', 'events', 'files']);
-        $team->load([
+        $team->loadCount($hasInternalAccess ? ['users', 'events', 'files'] : ['users']);
+        $relations = [
             'club:id,name,logo,cover_image',
             'sportYearPeriod',
-            'users' => fn ($query) => $query
+        ];
+        if ($hasInternalAccess) {
+            $relations['users'] = fn ($query) => $query
                 ->select('users.id', 'name', 'profile_photo_path')
-                ->orderBy('name'),
-        ]);
+                ->orderBy('name');
+        }
+        $team->load($relations);
 
         $posts = Post::query()
             ->where('team_id', $team->id)
             ->where('moderation_status', '!=', 'removed')
-            ->where(function ($query) use ($viewer, $isMember) {
-                $query->where('visibility', 'public')
-                    ->orWhere('user_id', $viewer->id)
-                    ->when($isMember, fn ($query) => $query->orWhere('visibility', 'team'));
+            ->where(function ($query) use ($viewer, $isMember, $hasInternalAccess) {
+                $query->where('visibility', 'public');
+                if ($hasInternalAccess) {
+                    $query->orWhere('user_id', $viewer->id)
+                        ->when($isMember, fn ($query) => $query->orWhere('visibility', 'team'));
+                }
             })
             ->with(['user:id,name,profile_photo_path', 'club:id,name'])
             ->withCount([
@@ -372,11 +392,74 @@ class TeamController extends Controller
             ->limit(8)
             ->get();
 
+        $sportYearPeriods = $canManage && $team->club
+            ? $team->club->yearPeriods()
+                ->where('type', 'sport')
+                ->orderByDesc('starts_on')
+                ->get(['id', 'name', 'starts_on', 'ends_on'])
+                ->map(fn ($period) => [
+                    'id' => $period->id,
+                    'name' => $period->name,
+                    'starts_on' => $period->starts_on?->toDateString(),
+                    'ends_on' => $period->ends_on?->toDateString(),
+                ])
+                ->values()
+            : [];
+
+        $sports = $canManage
+            ? Sport::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'category'])
+            : [];
+
+        $clubTeams = $hasInternalAccess && $team->club
+            ? $team->club->teams()
+                ->where('id', '!=', $team->id)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (Team $clubTeam) => [
+                    'id' => $clubTeam->id,
+                    'name' => $clubTeam->name,
+                ])
+                ->values()
+            : [];
+
+        $pendingTransferRequests = $hasInternalAccess
+            ? \App\Models\TeamTransferRequest::query()
+                ->where('status', 'pending')
+                ->where(fn ($query) => $query
+                    ->where('source_team_id', $team->id)
+                    ->orWhere('target_team_id', $team->id))
+                ->with(['user:id,name', 'sourceTeam:id,name', 'targetTeam:id,name'])
+                ->latest('id')
+                ->get()
+                ->map(fn (\App\Models\TeamTransferRequest $transfer) => [
+                    'id' => $transfer->id,
+                    'user_id' => $transfer->user_id,
+                    'user_name' => $transfer->user?->name,
+                    'source_team_id' => $transfer->source_team_id,
+                    'source_team_name' => $transfer->sourceTeam?->name,
+                    'target_team_id' => $transfer->target_team_id,
+                    'target_team_name' => $transfer->targetTeam?->name,
+                    'role' => $transfer->role,
+                    'effective_on' => $transfer->effective_on?->toDateString(),
+                    'requested_by' => $transfer->requested_by,
+                    'can_decide' => $canManage
+                        && (int) $transfer->target_team_id === (int) $team->id
+                        && (int) $transfer->requested_by !== (int) $viewer->id,
+                ])
+                ->values()
+            : [];
+
         return Inertia::render('Auth/Dashboard/Teams/Profile', [
             'teamProfile' => [
                 'id' => $team->id,
                 'name' => $team->name,
                 'sport_type' => $team->sport_type,
+                'description' => $team->description,
+                'visibility' => $team->visibility ?? Team::VISIBILITY_CLUB,
                 'sport_year_period_id' => $team->sport_year_period_id,
                 'sport_year_period' => $team->sportYearPeriod ? [
                     'id' => $team->sportYearPeriod->id,
@@ -388,12 +471,15 @@ class TeamController extends Controller
                 'cover_image' => $team->cover_image,
                 'club' => $team->club,
                 'users_count' => $team->users_count,
-                'events_count' => $team->events_count,
-                'files_count' => $team->files_count,
-                'members' => $team->users,
-                'role_offers' => app(TeamRoleOfferService::class)->visible($team, $viewer),
+                'events_count' => $hasInternalAccess ? $team->events_count : null,
+                'files_count' => $hasInternalAccess ? $team->files_count : null,
+                'members' => $hasInternalAccess ? $team->users : [],
+                'club_teams' => $clubTeams,
+                'pending_transfer_requests' => $pendingTransferRequests,
+                'blocking_dependencies' => $canManage ? $team->blockingDependencySummary() : [],
+                'role_offers' => $hasInternalAccess ? app(TeamRoleOfferService::class)->visible($team, $viewer) : [],
                 'gamification' => $this->gamification->summaryFor($team, 'team'),
-                'attendance_stats' => TeamTrainingAttendance::visibleTo($viewer, $team)
+                'attendance_stats' => $hasInternalAccess && TeamTrainingAttendance::visibleTo($viewer, $team)
                     ? TeamTrainingAttendance::summary($team)
                     : null,
                 'badges' => UserBadge::query()
@@ -407,12 +493,17 @@ class TeamController extends Controller
                     ->values(),
             ],
             'posts' => $posts,
+            'sports' => $sports,
+            'sportYearPeriods' => $sportYearPeriods,
             'viewer' => [
                 'is_member' => $isMember,
+                'has_internal_access' => $hasInternalAccess,
+                'is_public_view' => ! $hasInternalAccess,
                 'has_pending_join_request' => $hasPendingJoinRequest,
+                'can_request_join' => $canRequestJoin,
                 'can_manage' => $canManage,
                 'can_view_planning' => $canViewPlanning,
-                'can_view_finance' => ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::FINANCE_VIEW),
+                'can_view_finance' => $hasInternalAccess && ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::FINANCE_VIEW),
             ],
         ]);
     }
@@ -422,7 +513,7 @@ class TeamController extends Controller
         $this->authorize('view', $team);
         abort_unless(TeamTrainingAttendance::visibleTo($request->user(), $team), 403);
 
-        $data = $request->validate(['days' => ['sometimes', 'integer', 'in:7,30,90']]);
+        $data = $request->validate(['days' => ['sometimes', 'integer', 'in:7,30,90,365']]);
 
         return response()->json([
             'data' => TeamTrainingAttendance::summary($team, $data['days'] ?? null),

@@ -135,12 +135,41 @@ onMounted(load)
             </div>
         </div>
 
-        <section v-if="status" class="space-y-2 rounded border border-border p-4 text-sm text-secondary" aria-live="polite">
-            <h2 class="text-lg font-semibold text-primary">{{ pending ? copy('Löschung beantragt', 'Deletion requested') : copy('Prüfstatus', 'Review status') }}</h2>
+        <section v-if="status" class="space-y-4 rounded border border-border p-4 text-sm text-secondary" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-primary">{{ pending ? copy('Löschung beantragt', 'Deletion requested') : copy('Prüfstatus & Voraussetzungen', 'Review status & pre-flight checks') }}</h2>
+                <span v-if="pending && status.days_remaining !== null && status.days_remaining !== undefined" class="rounded-full bg-error/15 px-3 py-1 text-xs font-semibold text-readable-red">
+                    {{ status.days_remaining === 1 ? copy('Noch 1 Tag bis zur Löschung', '1 day until deletion') : copy(`Noch ${status.days_remaining} Tage bis zur Löschung`, `${status.days_remaining} days until deletion`) }}
+                </span>
+            </div>
             <p v-if="review">{{ review }}</p>
             <p v-if="scheduled">{{ copy('Frühester Löschtermin', 'Earliest deletion date') }} · {{ scheduled }}</p>
             <p v-else-if="pending">{{ copy('Löschtermin steht noch aus.', 'Deletion date pending.') }}</p>
-            <p v-if="status.blocker" role="status">{{ status.blocker }}</p>
+            <p v-if="status.blocker" role="status" class="rounded border border-error/40 bg-error/10 p-3 font-medium text-readable-red">{{ status.blocker }}</p>
+
+            <div v-if="Array.isArray(status.preflight_checks) && status.preflight_checks.length" class="space-y-2 pt-1">
+                <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ copy('Vorab-Prüfung (Pre-Flight)', 'Pre-flight checklist') }}</p>
+                <ul class="space-y-2">
+                    <li
+                        v-for="check in status.preflight_checks"
+                        :key="check.key"
+                        class="flex items-start gap-3 rounded border border-border/70 bg-surface/50 px-3 py-2"
+                    >
+                        <span
+                            class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                            :class="check.status === 'blocked' ? 'bg-error/15 text-readable-red' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'"
+                            aria-hidden="true"
+                        >
+                            {{ check.status === 'blocked' ? '!' : '✓' }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-semibold text-primary">{{ check.label }}</p>
+                            <p class="text-xs text-secondary">{{ check.detail }}</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
             <div class="flex flex-wrap items-center gap-4 pt-2">
                 <button v-if="pending" type="button" :disabled="busy" class="rounded border border-border px-4 py-2 font-semibold text-primary disabled:opacity-50" @click="cancelDeletion">{{ copy('Antrag zurücknehmen', 'Cancel request') }}</button>
                 <button type="button" :disabled="busy" class="font-semibold text-link hover:underline disabled:opacity-50" @click="load">{{ copy('Status aktualisieren', 'Refresh status') }}</button>

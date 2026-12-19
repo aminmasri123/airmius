@@ -51,4 +51,13 @@ class MarketplacePhase30MobileReadinessContractTest extends TestCase
         self::assertStringContainsString('String? shippingCountry', $client);
         self::assertStringContainsString("'shipping_country': shippingCountry.trim().toUpperCase()", $client);
     }
+
+    public function test_mobile_team_bulk_orders_expose_progress_and_default_name_prefill(): void
+    {
+        $screen = file_get_contents(dirname(__DIR__, 2).'/mobile/airmius_mobile/lib/screens/team_bulk_orders_screen.dart');
+
+        self::assertStringContainsString("order['team_members_count']", $screen);
+        self::assertStringContainsString("order['completion_percent']", $screen);
+        self::assertStringContainsString("viewer['defaults']", $screen);
+    }
 }

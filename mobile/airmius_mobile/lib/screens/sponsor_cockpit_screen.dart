@@ -1112,6 +1112,36 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: airmiusSurfaceSoftColor(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: airmiusBorderColor(context)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.verified_user_outlined,
+                  size: 18,
+                  color: AirmiusColors.blue,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t('sponsorCockpit.consentNotice'),
+                    style: TextStyle(
+                      color: airmiusMutedColor(context),
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           if (campaigns.isEmpty)
             _empty(
               Icons.campaign_outlined,
@@ -1119,59 +1149,172 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
               t('sponsorCockpit.noCampaignsBody'),
             )
           else
-            ...campaigns
-                .take(5)
-                .map(
-                  (campaign) => Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: airmiusSurfaceSoftColor(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: airmiusBorderColor(context)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+            ...campaigns.take(5).map((campaign) {
+              final reviewNote = _text(campaign['review_note']);
+              final targetUrl = _text(campaign['target_url']);
+              final hasSafeUrl =
+                  targetUrl.startsWith('http://') ||
+                  targetUrl.startsWith('https://');
+              final budgetCents = _int(campaign['budget_cents']);
+              final spentCents = _int(campaign['spent_cents']);
+              final dailyBudgetCents = _int(campaign['daily_budget_cents']);
+              final progress = budgetCents > 0
+                  ? (spentCents / budgetCents).clamp(0.0, 1.0)
+                  : 0.0;
+              final alertLevel = _text(campaign['budget_alert_level']);
+              final barColor = alertLevel == 'exhausted'
+                  ? AirmiusColors.red
+                  : alertLevel == 'warning'
+                  ? AirmiusColors.amber
+                  : AirmiusColors.green;
+              final youthSafe = campaign['youth_safe'] == true;
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: airmiusSurfaceSoftColor(context),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: airmiusBorderColor(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _text(
-                                  campaign['headline'],
-                                  fallback: _text(campaign['name']),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: airmiusTextColor(context),
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
+                        Expanded(
+                          child: Text(
+                            _text(
+                              campaign['headline'],
+                              fallback: _text(campaign['name']),
                             ),
-                            _status(
-                              _text(
-                                campaign['display_status'] ??
-                                    campaign['status'],
-                              ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: airmiusTextColor(context),
+                              fontWeight: FontWeight.w900,
                             ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 9),
-                        Text(
-                          '${number.format(_int(campaign['impressions']))} ${t('sponsorCockpit.impressions')}  ·  '
-                          '${number.format(_int(campaign['clicks']))} ${t('sponsorCockpit.clicks')}  ·  '
-                          '${_double(campaign['ctr']).toStringAsFixed(1)} % CTR',
-                          style: TextStyle(
-                            color: airmiusMutedColor(context),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                        _status(
+                          _text(
+                            campaign['display_status'] ?? campaign['status'],
                           ),
                         ),
                       ],
                     ),
-                  ),
+                    if (reviewNote.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: AirmiusColors.amber.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AirmiusColors.amber.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          '${t('sponsorCockpit.reviewNote')}: $reviewNote',
+                          style: TextStyle(
+                            color: airmiusTextColor(context),
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (budgetCents > 0) ...[
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${(spentCents / 100).toStringAsFixed(2)} € / ${(budgetCents / 100).toStringAsFixed(2)} €'
+                              '${dailyBudgetCents > 0 ? ' · ${(dailyBudgetCents / 100).toStringAsFixed(0)} €/d' : ''}',
+                              style: TextStyle(
+                                color: airmiusMutedColor(context),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (alertLevel == 'exhausted')
+                            Text(
+                              t('sponsorCockpit.budgetExhausted'),
+                              style: const TextStyle(
+                                color: AirmiusColors.red,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          else if (alertLevel == 'warning')
+                            Text(
+                              '${(progress * 100).round()} %',
+                              style: const TextStyle(
+                                color: AirmiusColors.amber,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: airmiusBorderColor(context),
+                          valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 9),
+                    Text(
+                      '${number.format(_int(campaign['impressions']))} ${t('sponsorCockpit.impressions')}  ·  '
+                      '${number.format(_int(campaign['clicks']))} ${t('sponsorCockpit.clicks')}  ·  '
+                      '${_double(campaign['ctr']).toStringAsFixed(1)} % CTR',
+                      style: TextStyle(
+                        color: airmiusMutedColor(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (youthSafe || hasSafeUrl) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (youthSafe)
+                            StatusPill(
+                              t('sponsorCockpit.youthSafe'),
+                              color: AirmiusColors.green,
+                            ),
+                          if (hasSafeUrl)
+                            TextButton.icon(
+                              onPressed: () =>
+                                  openAirmiusExternalUrl(context, targetUrl),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.open_in_new, size: 15),
+                              label: Text(t('sponsorCockpit.testLink')),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
+              );
+            }),
         ],
       ),
     );
@@ -1452,7 +1595,9 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
             _partnerLine(
               Icons.event_repeat_outlined,
               _sponsorTerm(context, 'renewal'),
-              _dateLabel(partner['renewal_deadline']),
+              partner['renewal_soon'] == true
+                  ? '${_dateLabel(partner['renewal_deadline'])} · ${t('sponsorCockpit.renewalSoon')}'
+                  : _dateLabel(partner['renewal_deadline']),
             ),
           if (_text(partner['response_note']).isNotEmpty)
             _partnerLine(

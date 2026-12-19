@@ -92,6 +92,41 @@ const growth = computed(() => props.workspace.growth || { stages: [], attention:
 const growthStages = computed(() => growth.value.stages || [])
 const deals = computed(() => props.workspace.deals || [])
 const assets = computed(() => props.workspace.assets || [])
+const assetFormatFilter = ref('all')
+const filteredAssets = computed(() => {
+    if (assetFormatFilter.value === 'all') return assets.value
+    return assets.value.filter(asset => String(asset.format || '').toLowerCase().includes(assetFormatFilter.value))
+})
+const isSafeHttpUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value.trim())
+const budgetBarTone = (level) => level === 'exhausted'
+    ? 'bg-red-500'
+    : level === 'warning'
+        ? 'bg-amber-500'
+        : 'bg-emerald-500'
+const exportCampaignsCsv = () => {
+    if (typeof window === 'undefined' || !campaigns.value.length) return
+    const headers = ['ID', 'Name', 'Status', 'Impressionen', 'Klicks', 'CTR (%)', 'Budget (EUR)', 'Ausgegeben (EUR)', 'Leads (28T)', 'Verkaeufe (28T)']
+    const rows = campaigns.value.map(c => [
+        c.id,
+        `"${String(c.headline || c.name || '').replace(/"/g, '""')}"`,
+        c.display_status || c.status || '',
+        c.impressions || 0,
+        c.clicks || 0,
+        c.ctr || 0,
+        ((c.budget_cents || 0) / 100).toFixed(2),
+        ((c.spent_cents || 0) / 100).toFixed(2),
+        c.leads_28d || 0,
+        c.sales_28d || 0,
+    ])
+    const csv = [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n')
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `airmius-kampagnen-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+}
 const agencyBriefs = computed(() => props.workspace.agency_briefs || [])
 const outcomeTimeline = computed(() => props.workspace.outcome_timeline || [])
 const capabilities = computed(() => props.workspace.capabilities || {})
@@ -604,10 +639,22 @@ const roleLabel = (role) => ({
             <article class="surface-card p-5">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-lg font-bold text-primary">{{ t('sponsor_workspace.creative_assets') }}</h2>
-                    <span class="rounded-full bg-inputBg px-2.5 py-1 text-xs font-bold text-secondary">{{ assets.length }}</span>
+                    <span class="rounded-full bg-inputBg px-2.5 py-1 text-xs font-bold text-secondary">{{ filteredAssets.length }}</span>
                 </div>
-                <div v-if="assets.length" class="mt-4 grid grid-cols-2 gap-3">
-                    <Link v-for="asset in assets.slice(0, 4)" :key="asset.key" :href="asset.action_url" class="group overflow-hidden rounded-lg border border-border bg-inputBg/50 hover:border-borderHover">
+                <div v-if="assets.length" class="mt-3 flex flex-wrap gap-1.5">
+                    <button
+                        v-for="fmt in [{ key: 'all', label: t('Alle') }, { key: '16:9', label: '16:9' }, { key: '1:1', label: '1:1' }, { key: '9:16', label: '9:16' }]"
+                        :key="fmt.key"
+                        type="button"
+                        class="rounded-full border px-2.5 py-1 text-xs font-bold transition"
+                        :class="assetFormatFilter === fmt.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
+                        @click="assetFormatFilter = fmt.key"
+                    >
+                        {{ fmt.label }}
+                    </button>
+                </div>
+                <div v-if="filteredAssets.length" class="mt-4 grid grid-cols-2 gap-3">
+                    <Link v-for="asset in filteredAssets.slice(0, 4)" :key="asset.key" :href="asset.action_url" class="group overflow-hidden rounded-lg border border-border bg-inputBg/50 hover:border-borderHover">
                         <div class="aspect-[4/3] overflow-hidden bg-bg">
                             <img v-if="asset.preview_url" :src="asset.preview_url" :alt="asset.name" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
                             <i v-else class="las la-photo-video flex h-full items-center justify-center text-4xl text-readable-violet"></i>
@@ -648,7 +695,36 @@ const roleLabel = (role) => ({
                         <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Performance') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Letzte Kampagnen') }}</h2>
                     </div>
-                    <Link :href="route('auth.commerce.index', { tab: 'ads', sponsor_id: currentOrganization?.id })" class="text-sm font-bold text-readable-accent">{{ t('Alle Kampagnen') }}</Link>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button
+                            v-if="campaigns.length"
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-primary hover:border-borderHover"
+                            @click="exportCampaignsCsv"
+                        >
+                            <i class="las la-file-csv text-base"></i>
+                            {{ t('CSV-Export') }}
+                        </button>
+                        <Link :href="route('auth.commerce.index', { tab: 'ads', sponsor_id: currentOrganization?.id })" class="text-sm font-bold text-readable-accent">{{ t('Alle Kampagnen') }}</Link>
+                    </div>
+                </div>
+
+                <div class="mt-4 grid gap-3 rounded-lg border border-border bg-inputBg/40 p-4 sm:grid-cols-2">
+                    <div>
+                        <div class="flex items-center justify-between text-xs font-bold text-primary">
+                            <span>{{ t('Gesamtbudget-Auslastung') }}</span>
+                            <span>{{ currencyFormat.format((summary.spent_cents || 0) / 100) }} / {{ currencyFormat.format((summary.budget_cents || 0) / 100) }} ({{ percentFormat.format(summary.budget_progress_percent || 0) }} %)</span>
+                        </div>
+                        <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-border">
+                            <div class="h-full rounded-full transition-all" :class="budgetBarTone(summary.budget_alert_level)" :style="{ width: `${Math.min(100, summary.budget_progress_percent || 0)}%` }"></div>
+                        </div>
+                        <p v-if="summary.budget_alert_level === 'exhausted'" class="mt-1.5 text-xs font-bold text-readable-red">{{ t('Budget erreicht – Ausspielung automatisch gestoppt.') }}</p>
+                        <p v-else-if="summary.budget_alert_level === 'warning'" class="mt-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">{{ t('Über 80 % des Budgets verbraucht.') }}</p>
+                    </div>
+                    <div class="flex items-start gap-2.5 text-xs leading-5 text-secondary">
+                        <i class="las la-shield-alt mt-0.5 text-lg text-readable-accent"></i>
+                        <p>{{ t('DSGVO & Jugendschutz: Conversions werden nur mit aktiver Einwilligung und dedupliziert gemessen. Kein personenbezogenes Werbetracking bei Minderjährigen.') }}</p>
+                    </div>
                 </div>
 
                 <div v-if="campaigns.length" class="mt-4 space-y-3">
@@ -664,17 +740,45 @@ const roleLabel = (role) => ({
                     <article v-for="campaign in campaigns.slice(0, 6)" :key="campaign.id" class="rounded-lg border border-border bg-inputBg/50 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="truncate font-bold text-primary">{{ campaign.headline || campaign.name }}</p>
-                                <p class="mt-1 text-xs text-secondary">{{ campaign.placement || t('Alle Platzierungen') }} · {{ formatDate(campaign.starts_at) }}</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="truncate font-bold text-primary">{{ campaign.headline || campaign.name }}</p>
+                                    <span v-if="campaign.youth_safe" class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">{{ t('Jugendschutz konform') }}</span>
+                                </div>
+                                <p class="mt-1 text-xs text-secondary">{{ campaign.placement || t('Alle Platzierungen') }} · {{ formatDate(campaign.starts_at) }}<template v-if="campaign.ends_at"> – {{ formatDate(campaign.ends_at) }}</template></p>
                             </div>
-                            <span class="rounded-full border px-2.5 py-1 text-xs font-bold" :class="statusTone(campaign.display_status || campaign.status)">
-                                {{ statusLabel(campaign.display_status || campaign.status) }}
-                            </span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a
+                                    v-if="isSafeHttpUrl(campaign.target_url)"
+                                    :href="campaign.target_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-readable-accent hover:border-borderHover"
+                                >
+                                    <i class="las la-external-link-alt"></i>
+                                    {{ t('Link testen') }}
+                                </a>
+                                <span class="rounded-full border px-2.5 py-1 text-xs font-bold" :class="statusTone(campaign.display_status || campaign.status)">
+                                    {{ statusLabel(campaign.display_status || campaign.status) }}
+                                </span>
+                            </div>
+                        </div>
+                        <p v-if="campaign.review_note" class="mt-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-primary">
+                            <span class="font-bold">{{ t('Prüfhinweis') }}:</span> {{ campaign.review_note }}
+                        </p>
+                        <div v-if="(campaign.budget_cents || 0) > 0" class="mt-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary">
+                                <span>{{ t('Budget') }}: <strong class="text-primary">{{ currencyFormat.format((campaign.spent_cents || 0) / 100) }}</strong> / {{ currencyFormat.format((campaign.budget_cents || 0) / 100) }}<template v-if="campaign.daily_budget_cents"> · {{ t('Tageslimit') }}: {{ currencyFormat.format(campaign.daily_budget_cents / 100) }}</template></span>
+                                <span v-if="campaign.budget_alert_level === 'exhausted'" class="font-bold text-readable-red">{{ t('Budget erreicht') }}</span>
+                                <span v-else-if="campaign.budget_alert_level === 'warning'" class="font-bold text-amber-600 dark:text-amber-400">{{ percentFormat.format(campaign.budget_progress_percent || 0) }} %</span>
+                            </div>
+                            <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border">
+                                <div class="h-full rounded-full" :class="budgetBarTone(campaign.budget_alert_level)" :style="{ width: `${Math.min(100, campaign.budget_progress_percent || 0)}%` }"></div>
+                            </div>
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
                             <div><p class="font-bold text-primary">{{ numberFormat.format(campaign.impressions || 0) }}</p><p class="text-xs text-secondary">{{ t('Impressionen') }}</p></div>
                             <div><p class="font-bold text-primary">{{ numberFormat.format(campaign.clicks || 0) }}</p><p class="text-xs text-secondary">{{ t('Klicks') }}</p></div>
-                            <div><p class="font-bold text-primary">{{ percentFormat.format(campaign.ctr || 0) }} %</p><p class="text-xs text-secondary">CTR</p></div>
+                            <div :title="t('CTR = Klicks geteilt durch Impressionen × 100')"><p class="font-bold text-primary">{{ percentFormat.format(campaign.ctr || 0) }} %</p><p class="text-xs text-secondary">CTR <i class="las la-info-circle"></i></p></div>
                             <div><p class="font-bold text-primary">{{ numberFormat.format((campaign.leads_28d || 0) + (campaign.sales_28d || 0)) }}</p><p class="text-xs text-secondary">{{ t('sponsor_workspace.outcomes') }}</p></div>
                             <div><p class="font-bold text-primary">{{ campaign.roas_28d == null ? '–' : `${percentFormat.format(campaign.roas_28d)}×` }}</p><p class="text-xs text-secondary">{{ t('sponsor_workspace.metric_roas') }}</p></div>
                         </div>
@@ -738,6 +842,7 @@ const roleLabel = (role) => ({
                                     <p class="truncate font-bold text-primary">{{ partner.name }}</p>
                                     <p class="truncate text-xs text-secondary">{{ t('Details und Vereinbarung öffnen') }}</p>
                                 </div>
+                                <span v-if="partner.renewal_soon" class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">{{ t('Frist bald') }}</span>
                                 <span class="rounded-full border px-2 py-1 text-[11px] font-bold" :class="statusTone(partner.status)">{{ statusLabel(partner.status) }}</span>
                                 <i class="las la-angle-down text-lg text-secondary transition group-open:rotate-180"></i>
                             </summary>

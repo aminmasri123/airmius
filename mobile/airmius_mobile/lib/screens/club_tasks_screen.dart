@@ -1292,9 +1292,41 @@ class _ClubTaskDetailsState extends State<_ClubTaskDetails> {
                 ],
                 if (checklist.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Text(
-                    widget.t('clubTasks.checklist'),
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Builder(
+                    builder: (context) {
+                      final doneCount = checklist
+                          .where((item) => item['done'] == true)
+                          .length;
+                      final percent = ((doneCount / checklist.length) * 100)
+                          .round();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${widget.t('clubTasks.checklist')} · $doneCount/${checklist.length}',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                '$percent%',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: doneCount / checklist.length,
+                              minHeight: 6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                      );
+                    },
                   ),
                   for (var index = 0; index < checklist.length; index += 1)
                     CheckboxListTile(
@@ -2412,6 +2444,17 @@ class _ClubTaskEditorState extends State<_ClubTaskEditor> {
                               itemHeight: null,
                               decoration: InputDecoration(
                                 labelText: widget.t('clubTasks.visibility'),
+                                helperText: switch (_visibility) {
+                                  'personal' => 'Nur für dich sichtbar.',
+                                  'shared' =>
+                                    'Nur für dich und zugewiesene Personen sichtbar.',
+                                  'team' =>
+                                    'Für das gewählte Team und die Vereinsleitung sichtbar.',
+                                  'club' =>
+                                    'Für alle Mitglieder dieses Vereins sichtbar.',
+                                  _ => null,
+                                },
+                                helperMaxLines: 2,
                                 prefixIcon: const Icon(
                                   Icons.visibility_outlined,
                                 ),

@@ -1,5 +1,7 @@
 ﻿<script setup>
-defineProps({
+import { ref, watch } from 'vue'
+
+const props = defineProps({
     show: {
         type: Boolean,
         default: false,
@@ -27,6 +29,16 @@ defineProps({
 })
 
 defineEmits(['close', 'submit'])
+
+const lightLogoBroken = ref(false)
+const darkLogoBroken = ref(false)
+
+watch(() => props.form.logo_light, () => {
+    lightLogoBroken.value = false
+})
+watch(() => props.form.logo_dark, () => {
+    darkLogoBroken.value = false
+})
 
 const previewUrl = (source) => {
     if (!source) return ''
@@ -124,7 +136,16 @@ const previewUrl = (source) => {
                                     <span class="text-sm font-semibold text-primary">Logo für helle Flächen</span>
                                     <input v-model="form.logo_light" class="mt-2 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="sponsors/nike-light.webp">
                                     <div class="mt-3 flex h-20 items-center justify-center rounded-lg border border-border bg-white p-3">
-                                        <img v-if="form.logo_light" :src="previewUrl(form.logo_light)" alt="Logo für helle Flächen" class="max-h-full max-w-full object-contain">
+                                        <img
+                                            v-if="form.logo_light && !lightLogoBroken"
+                                            :src="previewUrl(form.logo_light)"
+                                            alt="Logo für helle Flächen"
+                                            class="max-h-full max-w-full object-contain"
+                                            @error="lightLogoBroken = true"
+                                        >
+                                        <span v-else-if="form.logo_light && lightLogoBroken" class="text-center text-xs font-medium text-readable-red" role="alert">
+                                            Bild konnte nicht geladen werden – bitte URL/Pfad prüfen.
+                                        </span>
                                         <span v-else class="text-xs text-slate-500">Vorschau helle Fläche</span>
                                     </div>
                                 </label>
@@ -133,7 +154,16 @@ const previewUrl = (source) => {
                                     <span class="text-sm font-semibold text-primary">Logo für dunkle Flächen</span>
                                     <input v-model="form.logo_dark" class="mt-2 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="sponsors/nike-dark.webp">
                                     <div class="mt-3 flex h-20 items-center justify-center rounded-lg border border-border bg-slate-950 p-3">
-                                        <img v-if="form.logo_dark" :src="previewUrl(form.logo_dark)" alt="Logo für dunkle Flächen" class="max-h-full max-w-full object-contain">
+                                        <img
+                                            v-if="form.logo_dark && !darkLogoBroken"
+                                            :src="previewUrl(form.logo_dark)"
+                                            alt="Logo für dunkle Flächen"
+                                            class="max-h-full max-w-full object-contain"
+                                            @error="darkLogoBroken = true"
+                                        >
+                                        <span v-else-if="form.logo_dark && darkLogoBroken" class="text-center text-xs font-medium text-red-400" role="alert">
+                                            Bild konnte nicht geladen werden – bitte URL/Pfad prüfen.
+                                        </span>
                                         <span v-else class="text-xs text-slate-400">Vorschau dunkle Fläche</span>
                                     </div>
                                 </label>

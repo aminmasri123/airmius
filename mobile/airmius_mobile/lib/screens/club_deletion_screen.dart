@@ -279,6 +279,13 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
     final phrase = '${_status?['confirmation'] ?? ''}';
     final blocker = _status?['blocker'] as String?;
     final pending = _status?['requested_at'] != null || scheduled != null;
+    final daysRemaining = _status?['days_remaining'] as int?;
+    final preflightChecks =
+        (_status?['preflight_checks'] as List?)
+            ?.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList() ??
+        const <Map<String, dynamic>>[];
     final review = switch (_status?['review_status']) {
       'not_required' => t('clubDeletion.reviewNotRequired'),
       'export_required' => t('clubDeletion.reviewExportRequired'),
@@ -321,7 +328,64 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
                           )
                         else if (pending)
                           Text(t('clubDeletion.datePending')),
-                        if (blocker != null) Text(blocker),
+                        if (pending && daysRemaining != null) ...[
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Chip(
+                              backgroundColor: scheme.errorContainer,
+                              label: Text(
+                                scope.language.locale.languageCode == 'de'
+                                    ? (daysRemaining == 1
+                                          ? 'Noch 1 Tag bis zur Löschung'
+                                          : 'Noch $daysRemaining Tage bis zur Löschung')
+                                    : (daysRemaining == 1
+                                          ? '1 day until deletion'
+                                          : '$daysRemaining days until deletion'),
+                                style: TextStyle(
+                                  color: scheme.onErrorContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (blocker != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              blocker,
+                              style: TextStyle(
+                                color: scheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        if (preflightChecks.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          for (final check in preflightChecks)
+                            Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(
+                                  check['status'] == 'blocked'
+                                      ? Icons.error_outline
+                                      : Icons.check_circle_outline,
+                                  color: check['status'] == 'blocked'
+                                      ? scheme.error
+                                      : Colors.green.shade700,
+                                ),
+                                title: Text(
+                                  (check['label'] ?? '').toString(),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                subtitle: Text(
+                                  (check['detail'] ?? '').toString(),
+                                ),
+                              ),
+                            ),
+                        ],
                         if (pending)
                           OutlinedButton.icon(
                             onPressed: _busy ? null : () => _submit(true),

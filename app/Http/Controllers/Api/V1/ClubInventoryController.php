@@ -10,6 +10,7 @@ use App\Models\ClubInventoryLoan;
 use App\Models\ClubInventoryLoanComment;
 use App\Models\ClubInventoryMaintenanceRecord;
 use App\Models\ClubInventoryMovement;
+use App\Models\ClubProcurementRequest;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Services\ClubNumberRangeService;
@@ -113,6 +114,7 @@ class ClubInventoryController extends Controller
                 'can_manage' => $canManage,
                 'borrower_options' => $canManage ? $this->borrowerOptions($club, $user) : [],
                 'can_create' => ClubPermissions::allowsAnyInventoryScope($club, $user, ClubPermissions::INVENTORY_EDIT),
+                'can_create_procurement' => ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_EDIT),
                 'can_manage_metadata' => ClubPermissions::allows(
                     $club,
                     $request->user(),
@@ -934,6 +936,78 @@ class ClubInventoryController extends Controller
         return response()->json([
             'message' => __('organization.inventory.maintenance_created'),
             'data' => $record->refresh()->load(['item:id,name,sku,status,condition', 'reporter:id,name', 'responsibleUser:id,name']),
+        ], 201);
+    }
+
+    public function createProcurementFromMaintenance(Request $request, Club $club, ClubInventoryMaintenanceRecord $maintenance)
+    {
+        abort_unless((int) $maintenance->club_id === (int) $club->id, 404);
+        $item = $maintenance->item()->firstOrFail();
+        $user = $request->user();
+
+        $allowed = ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_EDIT)
+            || ($item->team_id && ClubPermissions::allowsInScope($club, $user, ClubPermissions::FINANCE_EDIT, 'team', (int) $item->team_id));
+        abort_unless($allowed, 403);
+
+        $defaultUnitPriceCents = $maintenance->estimated_cost_cents !== null
+            ? (int) $maintenance->estimated_cost_cents
+            : (int) round(((float) ($maintenance->cost ?? 0)) * 100);
+
+        $data = $request->validate([
+            'title' => ['nullable', 'string', 'max:255'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:999999'],
+            'unit_price_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'status' => ['nullable', Rule::in(['draft', 'submitted'])],
+        ]);
+
+        $quantity = (int) ($data['quantity'] ?? 1);
+        $unitPriceCents = array_key_exists('unit_price_cents', $data) && $data['unit_price_cents'] !== null
+            ? (int) $data['unit_price_cents']
+            : max(0, $defaultUnitPriceCents);
+        $status = $data['status'] ?? 'submitted';
+        $title = $data['title'] ?: Str::limit(trim($item->name.' – '.$maintenance->title), 255, '');
+
+        $procurement = DB::transaction(function () use ($club, $user, $item, $maintenance, $title, $quantity, $unitPriceCents, $status, $data): ClubProcurementRequest {
+            $procurement = ClubProcurementRequest::query()->create([
+                'club_id' => $club->id,
+                'team_id' => $item->team_id,
+                'requested_by' => $user->id,
+                'title' => $title,
+                'reference' => 'MAINT-'.$maintenance->id,
+                'notes' => $data['notes'] ?? $maintenance->description,
+                'currency' => 'EUR',
+                'estimated_total_cents' => $quantity * $unitPriceCents,
+                'ordered_total_cents' => 0,
+                'received_total_cents' => 0,
+                'status' => $status,
+                'submitted_at' => $status === 'submitted' ? now() : null,
+            ]);
+
+            $procurement->items()->create([
+                'club_inventory_item_id' => $item->id,
+                'name' => $item->name,
+                'sku' => $item->sku,
+                'quantity_requested' => $quantity,
+                'quantity_ordered' => 0,
+                'quantity_received' => 0,
+                'unit_price_cents' => $unitPriceCents,
+            ]);
+
+            ClubAuditLog::record($club, $user, 'club.procurement.requested_from_maintenance', $procurement, [
+                'maintenance_id' => $maintenance->id,
+                'inventory_item_id' => $item->id,
+                'estimated_total_cents' => $procurement->estimated_total_cents,
+            ]);
+
+            return $procurement;
+        });
+
+        return response()->json([
+            'message' => __('organization.inventory.procurement_created', [], 'de') !== 'organization.inventory.procurement_created'
+                ? __('organization.inventory.procurement_created')
+                : 'Beschaffungsantrag wurde aus dem Wartungs-/Schadensfall angelegt.',
+            'data' => $procurement->refresh()->load(['items.inventoryItem:id,name,sku', 'requester:id,name']),
         ], 201);
     }
 

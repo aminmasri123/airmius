@@ -6,6 +6,7 @@ use App\Models\Club;
 use App\Models\ClubDeletionFinancialReview;
 use App\Models\ClubGovernanceAssignment;
 use App\Models\ClubSubscription;
+use App\Models\SponsorPartnership;
 use App\Models\User;
 use App\Notifications\ClubDeletionChanged;
 use App\Support\ClubAuditLog;
@@ -25,15 +26,52 @@ class ClubDeletionService
         $hasFinancialRecords = $this->hasFinancialRecords($club);
         $currentExport = $hasFinancialRecords && $this->financialExportCurrent($club, $financial);
         $archiveConfirmed = $currentExport && $financial->archive_confirmed_at !== null;
-        $blocker = $this->subscriptionBlocker($club)
-            ?? ($hasFinancialRecords && ! $archiveConfirmed ? __('club_deletion.finance_retention') : null);
+        $subscriptionBlocker = $this->subscriptionBlocker($club);
+        $activeSponsorPartnerships = $this->activeSponsorPartnershipsCount($club);
+        $sponsorBlocker = $this->sponsorPartnershipBlocker($club, $activeSponsorPartnerships);
+        $financeBlocker = $hasFinancialRecords && ! $archiveConfirmed ? __('club_deletion.finance_retention') : null;
+        $blocker = $subscriptionBlocker ?? $sponsorBlocker ?? $financeBlocker;
         $waitingForSchedule = $club->deletion_blocked_at && $club->deletion_scheduled_at?->lt(now()->addDays(7));
+        $scheduledAt = $blocker || $waitingForSchedule ? null : $club->deletion_scheduled_at;
+        $daysRemaining = $scheduledAt && $scheduledAt->isFuture()
+            ? (int) max(1, ceil(now()->diffInSeconds($scheduledAt) / 86400))
+            : ($scheduledAt ? 0 : null);
 
         return [
             'requested_at' => $club->deletion_requested_at?->toIso8601String(),
-            'scheduled_at' => $blocker || $waitingForSchedule ? null : $club->deletion_scheduled_at?->toIso8601String(),
+            'scheduled_at' => $scheduledAt?->toIso8601String(),
+            'days_remaining' => $daysRemaining,
             'blocked' => $club->deletion_requested_at !== null && $blocker !== null,
             'blocker' => $blocker,
+            'active_sponsor_partnerships_count' => $activeSponsorPartnerships,
+            'preflight_checks' => [
+                [
+                    'key' => 'subscription',
+                    'status' => $subscriptionBlocker ? 'blocked' : 'passed',
+                    'label' => __('club_deletion.preflight.subscription_label'),
+                    'detail' => $subscriptionBlocker ?? __('club_deletion.preflight.subscription_ok'),
+                ],
+                [
+                    'key' => 'sponsor_partnerships',
+                    'status' => $sponsorBlocker ? 'blocked' : 'passed',
+                    'label' => __('club_deletion.preflight.sponsor_partnerships_label'),
+                    'detail' => $sponsorBlocker ?? __('club_deletion.preflight.sponsor_partnerships_ok'),
+                ],
+                [
+                    'key' => 'financial_archive',
+                    'status' => match (true) {
+                        ! $hasFinancialRecords => 'not_required',
+                        ! $archiveConfirmed => 'blocked',
+                        default => 'passed',
+                    },
+                    'label' => __('club_deletion.preflight.financial_archive_label'),
+                    'detail' => match (true) {
+                        ! $hasFinancialRecords => __('club_deletion.preflight.financial_archive_not_required'),
+                        ! $archiveConfirmed => $financeBlocker,
+                        default => __('club_deletion.preflight.financial_archive_ok'),
+                    },
+                ],
+            ],
             'review_status' => match (true) {
                 ! $hasFinancialRecords => 'not_required',
                 ! $currentExport => 'export_required',
@@ -216,6 +254,9 @@ class ClubDeletionService
         if ($subscription = $this->subscriptionBlocker($club)) {
             return $subscription;
         }
+        if ($sponsor = $this->sponsorPartnershipBlocker($club)) {
+            return $sponsor;
+        }
         if ($this->hasFinancialRecords($club)) {
             $review = $this->latestFinancialReview($club);
             if (! $this->financialExportCurrent($club, $review) || ! $review->archive_confirmed_at) {
@@ -224,6 +265,27 @@ class ClubDeletionService
         }
 
         return null;
+    }
+
+    private function activeSponsorPartnershipsCount(Club $club): int
+    {
+        return SponsorPartnership::query()
+            ->where('club_id', $club->id)
+            ->where('status', SponsorPartnership::STATUS_ACTIVE)
+            ->where(function ($query): void {
+                $query->whereNull('ends_at')
+                    ->orWhereDate('ends_at', '>=', now()->toDateString());
+            })
+            ->count();
+    }
+
+    private function sponsorPartnershipBlocker(Club $club, ?int $count = null): ?string
+    {
+        $activeCount = $count ?? $this->activeSponsorPartnershipsCount($club);
+
+        return $activeCount > 0
+            ? __('club_deletion.active_sponsor_partnerships', ['count' => $activeCount])
+            : null;
     }
 
     private function subscriptionBlocker(Club $club): ?string

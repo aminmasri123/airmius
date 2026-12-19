@@ -508,8 +508,25 @@ class TeamController extends Controller
     {
         $this->authorize('delete', $team);
 
-        if ($team->hasBlockingDependencies()) {
-            throw ValidationException::withMessages(['team' => __('team_workspace.linked_records')]);
+        $dependencies = $team->blockingDependencySummary();
+        if ($dependencies !== []) {
+            $labels = [
+                'inventory_items' => 'Inventar',
+                'events' => 'Termine',
+                'competitions' => 'Wettkämpfe',
+                'training_plans' => 'Trainingspläne',
+                'files' => 'Dateien',
+                'folders' => 'Ordner',
+                'fees' => 'Strafen/Gebühren',
+                'pending_transfers' => 'Offene Transfers',
+            ];
+            $details = collect($dependencies)
+                ->map(fn (int $count, string $key): string => ($labels[$key] ?? $key)." ({$count})")
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'team' => __('team_workspace.linked_records')." ({$details})",
+            ]);
         }
 
         $team->delete();
@@ -1201,7 +1218,7 @@ class TeamController extends Controller
         );
         abort_unless(TeamTrainingAttendance::visibleTo($request->user(), $team), 403);
 
-        $data = $request->validate(['days' => ['sometimes', 'integer', 'in:7,30,90']]);
+        $data = $request->validate(['days' => ['sometimes', 'integer', 'in:7,30,90,365']]);
 
         return response()->json([
             'data' => TeamTrainingAttendance::summary($team, $data['days'] ?? null),

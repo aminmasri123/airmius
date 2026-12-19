@@ -306,6 +306,24 @@ const setStatus = (status) => {
     })
 }
 
+const confirmedRosterIds = computed(() => {
+    const yesIds = new Set(
+        (event.value.participants || [])
+            .filter((participant) => participant.pivot?.status === 'yes')
+            .map((participant) => Number(participant.id))
+    )
+
+    return attendanceRoster.value
+        .filter((member) => yesIds.has(Number(member.id)))
+        .map((member) => member.id)
+})
+
+const markConfirmedPresent = () => {
+    confirmedRosterIds.value.forEach((memberId) => {
+        attendanceForm.value[memberId] = 'present'
+    })
+}
+
 const saveBulkAttendance = () => {
     if (bulkAttendanceSaving.value) return
 
@@ -821,6 +839,17 @@ onMounted(() => {
                         class="mt-4 space-y-2 border-t border-border pt-4"
                         @submit.prevent="saveBulkAttendance"
                     >
+                        <div v-if="confirmedRosterIds.length" class="flex items-center justify-between gap-2 pb-1">
+                            <button
+                                type="button"
+                                class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-xs font-semibold text-primary transition hover:border-borderHover hover:bg-muted disabled:opacity-50"
+                                :disabled="bulkAttendanceSaving"
+                                @click="markConfirmedPresent"
+                            >
+                                <i class="las la-user-check mr-1" aria-hidden="true"></i>
+                                {{ $t('Alle Zugesagten anwesend') }} ({{ confirmedRosterIds.length }})
+                            </button>
+                        </div>
                         <div
                             v-for="member in attendanceRoster"
                             :key="member.id"

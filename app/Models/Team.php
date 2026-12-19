@@ -14,8 +14,17 @@ class Team extends Model
     use CleansClubMetadata;
     use HasFactory;
 
+    public const VISIBILITY_CLUB = 'club';
+
+    public const VISIBILITY_PUBLIC = 'public';
+
+    public const VISIBILITIES = [
+        self::VISIBILITY_CLUB,
+        self::VISIBILITY_PUBLIC,
+    ];
+
     protected $fillable = [
-        'name', 'club_id', 'sport_year_period_id', 'sport_type', 'logo', 'cover_image',
+        'name', 'club_id', 'sport_year_period_id', 'sport_type', 'description', 'visibility', 'logo', 'cover_image',
         'club_department_id', 'club_location_id', 'club_training_group_id',
         'birth_year_from', 'birth_year_to', 'performance_level', 'capacity',
         'waitlist_enabled', 'valid_from', 'valid_until',
@@ -35,6 +44,20 @@ class Team extends Model
     public function clubMetadataSubjectType(): string
     {
         return 'team';
+    }
+
+    public function isPublic(): bool
+    {
+        return $this->visibility === self::VISIBILITY_PUBLIC;
+    }
+
+    public function hasInternalAccess(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return self::query()->visibleTo($user)->whereKey($this->id)->exists();
     }
 
     // The club_user row remains after termination for financial history.
@@ -119,15 +142,25 @@ class Team extends Model
 
     public function hasBlockingDependencies(): bool
     {
-        return $this->inventoryItems()->exists()
-            || $this->events()->exists()
-            || $this->competitions()->exists()
-            || $this->trainingPlans()->exists()
-            || $this->files()->exists()
-            || $this->folders()->exists()
-            || $this->fees()->exists()
-            || $this->sourceTransferRequests()->where('status', 'pending')->exists()
-            || $this->targetTransferRequests()->where('status', 'pending')->exists();
+        return array_sum($this->blockingDependencySummary()) > 0;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function blockingDependencySummary(): array
+    {
+        return array_filter([
+            'inventory_items' => $this->inventoryItems()->count(),
+            'events' => $this->events()->count(),
+            'competitions' => $this->competitions()->count(),
+            'training_plans' => $this->trainingPlans()->count(),
+            'files' => $this->files()->count(),
+            'folders' => $this->folders()->count(),
+            'fees' => $this->fees()->count(),
+            'pending_transfers' => $this->sourceTransferRequests()->where('status', 'pending')->count()
+                + $this->targetTransferRequests()->where('status', 'pending')->count(),
+        ], static fn (int $count): bool => $count > 0);
     }
 
     public function inventoryItems()

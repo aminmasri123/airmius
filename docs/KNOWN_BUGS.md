@@ -406,11 +406,15 @@ Am 12. Dezember 2026 mit synthetischem Sportlerkonto in der isolierten Browser-Q
 
 Nachtrag 12. Dezember 2026: Die oben genannten Angaben zu Zeitraum, Eventstatus, Sichtbarkeit und Teilnahme wurden lokal ergänzt und teilweise in vier Sprachen nachgeprüft. Weitere Texte, etwa Sportjahr und Rücknavigation, bleiben auf der Eventdetailseite bei Fremdsprachen teils deutsch; UI-05 bleibt daher offen. Details und Nachtestgrenzen: TEST_RESULTS.md, „Eventdetails: Sprachkorrektur“.
 
+Nachtrag 19. Dezember 2026: Alle 61 fehlenden Übersetzungsschlüssel aus `resources/js/Pages/Auth/Dashboard/Events/Show.vue` und `resources/js/Components/Events/EventListView.vue` (inkl. „Zurück zu Events“, „Sportjahr“, „Historisch unzugeordnet“, „Anwesenheit geprüft und Training abgeschlossen“, „Abgeschlossen“, „Abgesagt“ etc.) wurden in `resources/js/lang/{de,en,fr,ar}.json` ergänzt und die verbliebenen deutschen Texte in `EventListView.vue` auf `$t(...)` umgestellt. Automatisierte Schlüsselprüfung zeigt 0 fehlende Schlüssel für DE/EN/FR/AR; ein erneuter Browser-Sichtcheck in allen vier Sprachen und Flutter-Nachtest stehen noch aus.
+
 ### UI-06 – Abgeschlossenes Training zeigt zusätzlich „Geplant“
 
 Am 12. Dezember 2026 in der isolierten Browser-QA-Instanz nachgewiesen: Die Detailseite des synthetischen Testtrainings zeigt nach erfolgreichem Abschluss und Neuladen im Teilnehmerbereich „Anwesenheit geprüft und Training abgeschlossen“, im Kopf aber weiterhin „Geplant“. Ob der Kopf bewusst einen separaten Terminstatus darstellen soll, ist fachlich zu klären; die Kombination kann missverständlich sein. [Testprotokoll](TEST_RESULTS.md#12-dezember-2026--trainer-training-abschließen).
 
 Nachtrag 12. Dezember 2026: Die Webdetailansicht zeigt im lokalen Arbeitsstand bei vorhandenem Abschlussdatum „Abgeschlossen“; ein abgesagter Termin behält im Code Vorrang. Browsernachtest und Regressionstest stehen in TEST_RESULTS.md. Listenansichten, abgesagte abgeschlossene Termine und Flutter sind noch nicht nachgeprüft; daher bleibt UI-06 für diese Bereiche offen.
+
+Nachtrag 19. Dezember 2026: Die Statuslogik wurde lokal auch auf die Web-Listenansicht (`resources/js/Components/Events/EventListView.vue`) sowie die Flutter-Detailansicht (`mobile/airmius_mobile/lib/core/airmius_event_labels.dart` über `effectiveEventStatus` und `mobile/airmius_mobile/lib/screens/training_event_detail_screen.dart`) übertragen: `cancelled` hat überall Vorrang vor `completed_at`, und `completed_at` zeigt „Abgeschlossen“ statt „Geplant“. Manuelle UI-Abnahme auf echten Geräten/Browsern steht noch aus.
 
 ### UI-07 – Sichtbarkeit im mobilen Trainingsformular verborgen
 

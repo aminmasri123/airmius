@@ -59,6 +59,10 @@ class ClubSurveyController extends Controller
                 'audience_type' => $data['audience_type'],
                 'team_id' => $teamId,
                 'quorum' => $data['quorum'] ?? null,
+                'allow_multiple' => (bool) ($data['allow_multiple'] ?? false),
+                'is_anonymous' => (bool) ($data['is_anonymous'] ?? false),
+                'results_visibility' => $data['results_visibility'] ?? 'always',
+                'allow_vote_change' => array_key_exists('allow_vote_change', $data) ? (bool) $data['allow_vote_change'] : true,
                 'closes_at' => $data['closes_at'] ?? null,
             ]);
             $this->replaceOptions($survey, $data['options']);
@@ -92,6 +96,10 @@ class ClubSurveyController extends Controller
                 'audience_type' => $data['audience_type'],
                 'team_id' => $teamId,
                 'quorum' => $data['quorum'] ?? null,
+                'allow_multiple' => array_key_exists('allow_multiple', $data) ? (bool) $data['allow_multiple'] : (bool) $survey->allow_multiple,
+                'is_anonymous' => array_key_exists('is_anonymous', $data) ? (bool) $data['is_anonymous'] : (bool) $survey->is_anonymous,
+                'results_visibility' => $data['results_visibility'] ?? $survey->results_visibility ?? 'always',
+                'allow_vote_change' => array_key_exists('allow_vote_change', $data) ? (bool) $data['allow_vote_change'] : (bool) $survey->allow_vote_change,
                 'closes_at' => $data['closes_at'] ?? null,
             ]);
             $survey->options()->delete();
@@ -119,6 +127,33 @@ class ClubSurveyController extends Controller
                 throw ValidationException::withMessages(['survey' => __('organization.survey.already_closed')]);
             }
 
+            $existingVotes = $survey->votes()->where('user_id', $request->user()->id)->get();
+            if ($existingVotes->isNotEmpty() && $survey->allow_vote_change === false) {
+                throw ValidationException::withMessages(['survey' => __('organization.survey.vote_locked')]);
+            }
+
+            if ($survey->allow_multiple) {
+                $data = $request->validate([
+                    'option_ids' => ['required_without:option_id', 'array', 'min:1'],
+                    'option_ids.*' => ['integer', 'distinct', 'exists:club_survey_options,id'],
+                    'option_id' => ['required_without:option_ids', 'integer', 'exists:club_survey_options,id'],
+                ]);
+                $optionIds = collect($data['option_ids'] ?? [$data['option_id']])->map(fn ($id) => (int) $id)->unique()->values();
+                $validCount = ClubSurveyOption::query()
+                    ->where('club_survey_id', $survey->id)
+                    ->whereIn('id', $optionIds)
+                    ->count();
+                abort_unless($validCount === $optionIds->count(), 404);
+
+                $survey->votes()->where('user_id', $request->user()->id)->delete();
+                $created = $optionIds->map(fn (int $optionId) => $survey->votes()->create([
+                    'user_id' => $request->user()->id,
+                    'club_survey_option_id' => $optionId,
+                ]));
+
+                return $created->first();
+            }
+
             $data = $request->validate([
                 'option_id' => ['required', 'integer', 'exists:club_survey_options,id'],
             ]);
@@ -126,11 +161,16 @@ class ClubSurveyController extends Controller
                 ->whereKey($data['option_id'])
                 ->where('club_survey_id', $survey->id)
                 ->firstOrFail();
-            return $survey->votes()->updateOrCreate(
-                ['user_id' => $request->user()->id],
-                ['club_survey_option_id' => $option->id],
-            );
+
+            $survey->votes()->where('user_id', $request->user()->id)->delete();
+
+            return $survey->votes()->create([
+                'user_id' => $request->user()->id,
+                'club_survey_option_id' => $option->id,
+            ]);
         });
+
+        $myOptionIds = $survey->votes()->where('user_id', $request->user()->id)->pluck('club_survey_option_id')->map(fn ($id) => (int) $id)->values()->all();
 
         return response()->json([
             'message' => __('organization.survey.vote_saved'),
@@ -138,6 +178,7 @@ class ClubSurveyController extends Controller
                 'vote_id' => $vote->id,
                 'survey_id' => $survey->id,
                 'option_id' => $vote->club_survey_option_id,
+                'option_ids' => $myOptionIds,
             ],
         ]);
     }
@@ -186,6 +227,33 @@ class ClubSurveyController extends Controller
         }
     }
 
+    public function export(Request $request, Club $club, ClubSurvey $survey)
+    {
+        $this->ensureSurveyClub($club, $survey);
+        abort_unless(
+            $this->allowsForSurvey($survey, $request->user(), ClubPermissions::SURVEYS_EDIT)
+                || $this->allowsForSurvey($survey, $request->user(), ClubPermissions::SURVEYS_CLOSE),
+            403
+        );
+
+        $survey->load(['options' => fn ($query) => $query->withCount('votes'), 'team:id,name']);
+        $totalVotes = (int) $survey->options->sum('votes_count');
+        $lines = [
+            implode(';', ['Option', 'Stimmen', 'Anteil (%)']),
+        ];
+        foreach ($survey->options as $option) {
+            $count = (int) $option->votes_count;
+            $percent = $totalVotes > 0 ? number_format(($count / $totalVotes) * 100, 1, ',', '') : '0,0';
+            $label = '"' . str_replace('"', '""', $option->label) . '"';
+            $lines[] = implode(';', [$label, $count, $percent]);
+        }
+
+        return response(implode("\n", $lines) . "\n", 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="survey-' . $survey->id . '.csv"',
+        ]);
+    }
+
     private function validateSurvey(Request $request, Club $club): array
     {
         return $request->validate([
@@ -194,6 +262,10 @@ class ClubSurveyController extends Controller
             'audience_type' => ['required', Rule::in(['all_members', 'team'])],
             'team_id' => ['nullable', 'integer', Rule::exists('teams', 'id')->where('club_id', $club->id)],
             'quorum' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'allow_multiple' => ['sometimes', 'boolean'],
+            'is_anonymous' => ['sometimes', 'boolean'],
+            'results_visibility' => ['sometimes', Rule::in(['always', 'after_vote', 'after_close'])],
+            'allow_vote_change' => ['sometimes', 'boolean'],
             'closes_at' => ['nullable', 'date', 'after:now'],
             'options' => ['required', 'array', 'min:2', 'max:6'],
             'options.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
@@ -267,6 +339,13 @@ class ClubSurveyController extends Controller
         $canEdit = $this->allowsForSurvey($survey, $user, ClubPermissions::SURVEYS_EDIT);
         $canClose = $this->allowsForSurvey($survey, $user, ClubPermissions::SURVEYS_CLOSE);
         $canDelete = $this->allowsForSurvey($survey, $user, ClubPermissions::SURVEYS_DELETE);
+        $canManage = $canEdit || $canClose || $canDelete;
+        $myOptionIds = $survey->votes->pluck('club_survey_option_id')->map(fn ($id) => (int) $id)->values()->all();
+        $visibility = $survey->results_visibility ?? 'always';
+        $resultsVisible = $canManage
+            || $visibility === 'always'
+            || ($visibility === 'after_vote' && $myOptionIds !== [])
+            || ($visibility === 'after_close' && ! $survey->isOpen());
 
         return [
             'id' => $survey->id,
@@ -278,13 +357,20 @@ class ClubSurveyController extends Controller
             'team_id' => $survey->team_id,
             'team' => $survey->team ? ['id' => $survey->team->id, 'name' => $survey->team->name] : null,
             'quorum' => $survey->quorum,
+            'allow_multiple' => (bool) $survey->allow_multiple,
+            'is_anonymous' => (bool) $survey->is_anonymous,
+            'results_visibility' => $visibility,
+            'allow_vote_change' => (bool) ($survey->allow_vote_change ?? true),
+            'results_visible' => $resultsVisible,
             'eligible_voters' => $eligible,
             'quorum_reached' => $quorumReached,
             'closes_at' => $survey->closes_at?->toJSON(),
-            'can_vote' => $survey->isOpen() && $this->visibleTo($user, $survey),
-            'my_option_id' => $survey->votes->first()?->club_survey_option_id,
-            'votes' => $totalVotes,
-            'can_manage' => $canEdit || $canClose || $canDelete,
+            'can_vote' => $survey->isOpen() && $this->visibleTo($user, $survey)
+                && ($myOptionIds === [] || (bool) ($survey->allow_vote_change ?? true)),
+            'my_option_id' => $myOptionIds[0] ?? null,
+            'my_option_ids' => $myOptionIds,
+            'votes' => $resultsVisible ? $totalVotes : null,
+            'can_manage' => $canManage,
             'can_edit' => $canEdit,
             'can_close' => $canClose,
             'can_delete' => $canDelete,
@@ -292,7 +378,7 @@ class ClubSurveyController extends Controller
                 'id' => $option->id,
                 'label' => $option->label,
                 'sort_order' => (int) $option->sort_order,
-                'votes' => (int) ($option->votes_count ?? $option->votes()->count()),
+                'votes' => $resultsVisible ? (int) ($option->votes_count ?? $option->votes()->count()) : null,
             ])->values()->all(),
         ];
     }
