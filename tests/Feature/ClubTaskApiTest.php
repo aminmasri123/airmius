@@ -853,7 +853,10 @@ class ClubTaskApiTest extends TestCase
             $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
         }
         $team = Team::factory()->create(['club_id' => $club->id, 'name' => 'U19']);
-        $team->users()->attach([$trainer->id, $player->id]);
+        $team->users()->attach([
+            $trainer->id => ['role' => 'trainer'],
+            $player->id => ['role' => 'player'],
+        ]);
 
         $url = '/api/v1/clubs/'.$club->id.'/tasks';
         Sanctum::actingAs($trainer);
