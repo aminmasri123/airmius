@@ -25,7 +25,6 @@ class TeamProfileVisibilityTest extends TestCase
             'owner_id' => $owner->id,
             'sport_type' => 'football',
         ]);
-        $club->users()->attach($owner->id, ['role' => 'owner', 'membership_status' => 'active']);
         $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
 
         $team = Team::create([
@@ -65,7 +64,8 @@ class TeamProfileVisibilityTest extends TestCase
                 'description' => 'Unberechtigt',
                 'visibility' => Team::VISIBILITY_PUBLIC,
             ])
-            ->assertForbidden();
+            ->assertRedirect();
+        $this->assertSame('U19 A-Jugend', $team->fresh()->name);
 
         // Club owner updates description and enables public team card.
         $this->actingAs($owner)

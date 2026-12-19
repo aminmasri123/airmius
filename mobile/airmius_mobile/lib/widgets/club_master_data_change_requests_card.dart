@@ -278,6 +278,7 @@ class _ClubMasterDataChangeRequestsCardState
             ],
         ],
       ),
+      ),
     );
   }
 
@@ -362,8 +363,6 @@ class _ClubMasterDataChangeRequestsCardState
           ],
         ],
       ],
-      ),
-      ),
     );
   }
 }
