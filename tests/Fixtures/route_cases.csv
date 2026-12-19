@@ -1012,8 +1012,6 @@ PUT;;api/v1/events/{event}/attendance;api.v1.events.attendance.update;App\Http\C
 GET;;api/v1/events/{event}/attendance/corrections;api.v1.events.attendance.corrections.index;App\Http\Controllers\Api\V1\EventController@attendanceCorrections;T25-11
 HEAD;;api/v1/events/{event}/attendance/corrections;api.v1.events.attendance.corrections.index;App\Http\Controllers\Api\V1\EventController@attendanceCorrections;T25-11
 POST;;api/v1/events/{event}/attendance/finalize;api.v1.events.attendance.finalize;App\Http\Controllers\Api\V1\EventController@finalizeAttendance;T25-11
-GET;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
-HEAD;;api/v1/events/calendar.ics;api.v1.events.calendar.feed;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportCalendarFeed;T25-15
 GET;;api/v1/events/{event}/calendar.ics;api.v1.events.calendar;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportIcs;T25-15
 HEAD;;api/v1/events/{event}/calendar.ics;api.v1.events.calendar;App\Http\Controllers\Api\V1\EventCompetitivenessController@exportIcs;T25-15
 POST;;api/v1/events/{event}/cancel;api.v1.events.cancel;App\Http\Controllers\Api\V1\EventController@cancel;T25-07

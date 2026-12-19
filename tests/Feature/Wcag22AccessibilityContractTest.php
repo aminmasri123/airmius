@@ -348,9 +348,12 @@ class Wcag22AccessibilityContractTest extends TestCase
         $this->assertStringContainsString('role="tab"', $source);
         $this->assertStringContainsString(':aria-selected="activeClubEditTab(club) === tab.key"', $source);
         $this->assertStringContainsString('role="tabpanel"', $source);
-        $this->assertStringContainsString(":aria-label=\"`\${member.name}: \${tAuto('Teamrolle')}`\"", $source);
+        $this->assertStringContainsString('<TeamMemberRolesEditor', $source);
         $this->assertStringContainsString(":aria-label=\"`\${member.name}: \${tAuto('Vereinsrolle')}`\"", $source);
         $this->assertStringContainsString('{{ sportLabel(sport.slug || sport.name) }}', $source);
+
+        $roleEditorSource = $this->source('resources/js/Components/Teams/TeamMemberRolesEditor.vue');
+        $this->assertStringContainsString(":aria-label=\"`\${member.name}: \${tAuto('Rollen bearbeiten')}`\"", $roleEditorSource);
     }
 
     public function test_club_contribution_rule_controls_have_programmatic_names(): void
