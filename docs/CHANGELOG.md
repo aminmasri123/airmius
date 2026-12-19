@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Teams-Seite: UX-, UI- & Ergonomie-Optimierung
+
+- **Teams-Übersicht (`Teams/Index.vue`, `public/build/*`):** Die Teams-Seite wurde klarer auf Mannschaften ausgerichtet und entschlackt: Seitentitel und Beschreibung fokussieren auf **Teams**, **`+ Team erstellen`** ist nun die Primäraktion oben rechts (während *Verein registrieren* als sekundäre Aktion geführt wird), die redundante horizontale `ClubWorkspaceNav`-Leiste wurde entfernt, der Vereins-Switcher erscheint nur noch bei mehreren Vereinen, der erste sichtbare Verein wird standardmäßig direkt aufgeklappt (Teams sofort sichtbar), eine schnelle Suche inkl. **„Meine Teams“**-Filter und Trefferzähler wurde ergänzt, und sekundäre Vereinsaktionen (*Vereinsverwaltung*, *Daten bearbeiten*, *Kommunikation*, *Partnerschaftsanfragen*, *Mitgliedskarte*) wurden im Vereins-Header in ein kompaktes **„Verein“**-Menü gebündelt.
+
 ## 19.12.2026 · Vereins-Audit-Log in Vereinsverwaltung und Vereins-Cockpit integriert
 
 - **Vereinsverwaltung & Vereins-Cockpit (`ClubController.php`, `ClubCockpitController.php`, `Clubs/Administration.vue`, `ClubCockpit/Index.vue`, `ClubAuditLogPlacementTest.php`, `public/build/*`):** Das Vereins-Audit-Protokoll (`ClubAuditLog`) ist jetzt als eigener Tab **„Audit-Log“** (`?tab=audit`) direkt in der Vereinsverwaltung verfügbar — inklusive Suche nach Aktion/Akteur, Bereichsfilter (Mitglieder & Rollen, Organisation & Stammdaten, Sport/Teams/Events, Finanzen & Beiträge, Sonstige) sowie serverseitiger Rechteprüfung (`canViewAuditLogs`, Finanz-Logs nur bei Finanzrecht). Im **Vereins-Cockpit** erscheint zusätzlich eine kompakte Übersicht **„Letzte Vereinsaktivitäten“** (bis zu 8 Einträge) mit Direktlink zum vollständigen Audit-Log in der Vereinsverwaltung.

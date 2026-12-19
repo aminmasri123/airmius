@@ -2,7 +2,6 @@
 import TeamRoleOffers from '@/Components/Teams/TeamRoleOffers.vue'
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
-import ClubWorkspaceNav from "@/Components/Auth/ClubWorkspaceNav.vue"
 import ClubMetadataSubjectEditor from "@/Components/Clubs/ClubMetadataSubjectEditor.vue"
 import AppEmptyState from "@/Components/UI/AppEmptyState.vue"
 import Modal from "@/Components/Modal.vue"
@@ -185,8 +184,39 @@ const visibleClubs = computed(() => {
     const clubs = props.clubs ?? []
     return workspaceClub.value == null ? clubs : clubs.filter(club => String(club.id) === String(workspaceClub.value))
 })
-watch(() => workspaceClub.value == null ? null : visibleClubs.value[0]?.id, id => {
-    openClubId.value = id ?? null
+const primaryCreatableClub = computed(() => (
+    visibleClubs.value.find(club => club.can_edit_teams && club.subscription_capabilities?.can_create_team !== false)
+    ?? visibleClubs.value.find(club => club.can_edit_teams)
+    ?? null
+))
+
+const teamSearch = ref('')
+const onlyMyTeams = ref(false)
+const filteredClubs = computed(() => {
+    const query = teamSearch.value.trim().toLowerCase()
+    return visibleClubs.value.map(club => {
+        const clubMatches = !query || String(club.name || '').toLowerCase().includes(query)
+        const teams = (club.teams || []).filter(team => {
+            if (onlyMyTeams.value && !team.viewer_is_member && !team.can_manage) return false
+            if (!query) return true
+            return clubMatches
+                || String(team.name || '').toLowerCase().includes(query)
+                || String(team.sport_year_period?.name || '').toLowerCase().includes(query)
+        })
+        return { ...club, teams }
+    }).filter(club => !query && !onlyMyTeams.value ? true : (club.teams.length > 0 || (clubMatchesQuery(club, query) && !onlyMyTeams.value)))
+})
+const clubMatchesQuery = (club, query) => Boolean(query && String(club.name || '').toLowerCase().includes(query))
+const totalVisibleTeams = computed(() => filteredClubs.value.reduce((sum, club) => sum + (club.teams?.length || 0), 0))
+
+watch(() => visibleClubs.value[0]?.id, id => {
+    if (!id) {
+        openClubId.value = null
+        return
+    }
+    if (!visibleClubs.value.some(club => club.id === openClubId.value)) {
+        openClubId.value = id
+    }
 }, { immediate: true })
 
 const activeTeamTabs = ref({})
@@ -219,64 +249,56 @@ onMounted(() => {
 </script>
 
 <template>
-    <Head :title="tAuto('Vereine & Teams')" />
+    <Head :title="tAuto('Teams')" />
 
-    <div class="space-y-6">
+    <div class="space-y-5">
         <!-- HEADER -->
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
                 <h1 class="text-2xl font-bold text-primary">
-                    {{ tAuto('Vereine & Teams') }}
+                    {{ tAuto('Teams') }}
                 </h1>
 
                 <p class="text-sm text-secondary">
-                    {{ tAuto('Verwalte Vereinsstruktur, Teams, Rollen und Einladungen') }}
+                    {{ tAuto('Mannschaften, Kader, Rollen und Beitrittsanfragen im Überblick') }}
                 </p>
             </div>
 
-            <!-- Mobile Plus Button -->
-            <button
-                v-if="can('club.create')"
-                type="button"
-                class="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-buttonPrimary text-buttonTextPrimary shadow sm:hidden"
-                @click="openClubModal"
-                :aria-label="tAuto('Verein registrieren')"
-            >
-                <i class="las la-plus text-2xl"></i>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    v-if="can('club.create')"
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
+                    @click="openClubModal"
+                >
+                    <i class="las la-building" aria-hidden="true"></i>
+                    <span>{{ tAuto('Verein registrieren') }}</span>
+                </button>
 
-            <!-- Desktop Button -->
-            <button
-                v-if="can('club.create')"
-                type="button"
-                class="hidden rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover sm:inline-flex"
-                @click="openClubModal"
-            >
-                + {{ tAuto('Verein registrieren') }}
-            </button>
+                <button
+                    v-if="can('team.store') && primaryCreatableClub"
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="primaryCreatableClub.subscription_capabilities?.can_create_team === false"
+                    :title="primaryCreatableClub.subscription_capabilities?.can_create_team === false ? tAuto('Teamlimit des aktuellen Plans erreicht') : ''"
+                    @click="openTeamModal(primaryCreatableClub)"
+                >
+                    <i class="las la-plus" aria-hidden="true"></i>
+                    <span>{{ tAuto('Team erstellen') }}</span>
+                </button>
+            </div>
         </div>
 
-        <ClubWorkspaceNav
-            active="structure"
-            :description="tAuto('Verwalte Vereinsstruktur, Teams, Rollen und Einladungen')"
-        />
-
+        <!-- COMPACT CLUB SWITCHER (ONLY WHEN USER HAS MULTIPLE CLUBS) -->
         <section
-            v-if="props.clubs?.length"
-            class="surface-card space-y-3 p-4"
+            v-if="(props.clubs?.length || 0) > 1"
+            class="surface-card space-y-2.5 p-3.5"
             :aria-label="tAuto('Deine Vereine')"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-secondary">
-                        {{ tAuto('Deine Vereine') }} ({{ props.clubs.length }})
-                    </p>
-                    <p class="mt-0.5 text-xs text-secondary">
-                        {{ workspaceClub == null
-                            ? tAuto('Alle deine Vereine sind sichtbar. Wähle einen Verein zum Fokussieren.')
-                            : tAuto('Aktuell gefiltert auf den ausgewählten Verein. Wähle „Alle Vereine“, um alle anzuzeigen.') }}
-                    </p>
-                </div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-secondary">
+                    {{ tAuto('Verein wählen') }} ({{ props.clubs.length }})
+                </p>
             </div>
 
             <div class="flex flex-wrap gap-2">
@@ -322,6 +344,52 @@ onMounted(() => {
                     >
                         {{ clubVerificationLabel(club.verification_status) }}
                     </span>
+                </button>
+            </div>
+        </section>
+
+        <!-- QUICK SEARCH & FILTER BAR -->
+        <section
+            v-if="visibleClubs.length"
+            class="surface-card flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+            :aria-label="tAuto('Teams filtern')"
+        >
+            <div class="relative flex-1">
+                <i class="las la-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary" aria-hidden="true"></i>
+                <input
+                    v-model="teamSearch"
+                    type="search"
+                    class="w-full rounded-lg border border-border bg-inputBg py-2 pl-9 pr-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary focus:outline-none"
+                    :placeholder="tAuto('Team, Sportjahr oder Verein suchen...')"
+                    :aria-label="tAuto('Team, Sportjahr oder Verein suchen...')"
+                />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition"
+                    :class="onlyMyTeams
+                        ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
+                        : 'border-border bg-card text-primary hover:bg-muted'"
+                    :aria-pressed="onlyMyTeams"
+                    @click="onlyMyTeams = !onlyMyTeams"
+                >
+                    <i class="las la-user-check" aria-hidden="true"></i>
+                    <span>{{ tAuto('Meine Teams') }}</span>
+                </button>
+
+                <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-secondary">
+                    {{ totalVisibleTeams }} {{ tAuto('Teams') }}
+                </span>
+
+                <button
+                    v-if="teamSearch || onlyMyTeams"
+                    type="button"
+                    class="rounded-lg border border-border px-2.5 py-2 text-xs font-semibold text-secondary hover:bg-muted hover:text-primary"
+                    @click="teamSearch = ''; onlyMyTeams = false"
+                >
+                    {{ tAuto('Zurücksetzen') }}
                 </button>
             </div>
         </section>
@@ -466,11 +534,11 @@ onMounted(() => {
         </form> -->
 
         <!-- CLUBS -->
-        <p v-if="!visibleClubs.length" class="surface-card p-5 text-sm text-secondary" role="status">
+        <p v-if="!filteredClubs.length" class="surface-card p-5 text-sm text-secondary" role="status">
             {{ ({ de: 'Keine Vereine oder Teams in diesem Arbeitsbereich.', en: 'No clubs or teams in this workspace.', fr: 'Aucun club ni aucune équipe dans cet espace.', ar: 'لا توجد أندية أو فرق في مساحة العمل هذه.' })[page.props.locale] || 'No clubs or teams in this workspace.' }}
         </p>
         <div
-            v-for="club in visibleClubs"
+            v-for="club in filteredClubs"
             :key="club.id"
             class="club-team-card space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5 [overflow-wrap:anywhere]"
         >
@@ -503,60 +571,81 @@ onMounted(() => {
                 </div>
 
                 <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end [&>*]:max-w-full [overflow-wrap:anywhere]">
-                    <Link
-                        v-if="club.can_view_communication"
-                        :href="route('auth.clubs.communication', club.id)"
-                        class="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
-                        @click.stop
-                    >
-                        <i class="las la-bullhorn text-base" aria-hidden="true"></i> {{ communicationLabel(locale, 'title') }}
-                    </Link>
-                    <Link
-                        v-if="club.can_review_sponsor_partnerships"
-                        :href="route('auth.club-sponsor-partnerships.index', club.id)"
-                        class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
-                        @click.stop
-                    >{{ tAuto('Offene Partnerschaftsanfragen') }}</Link>
-                    <Link
-                        v-if="club.has_member_card"
-                        :href="`${route('auth.clubs.show', club.id)}#member-card`"
-                        class="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
-                        @click.stop
-                    >
-                        <i class="las la-id-card" aria-hidden="true"></i>
-                        {{ tAuto('Mitgliedskarte') }}
-                    </Link>
-
                     <button
-                        v-if="club.can_manage"
+                        v-if="can('team.store') && club.can_edit_teams"
                         type="button"
-                        class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-muted"
-                        @click.stop="editClub(club)"
+                        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="club.subscription_capabilities?.can_create_team === false"
+                        :title="club.subscription_capabilities?.can_create_team === false ? tAuto('Teamlimit des aktuellen Plans erreicht') : ''"
+                        @click.stop="openTeamModal(club)"
                     >
-                        {{ tAuto('Daten bearbeiten') }}
+                        <i class="las la-plus" aria-hidden="true"></i>
+                        <span>{{ tAuto('Team') }}</span>
                     </button>
 
+                    <details
+                        v-if="club.can_manage || club.can_view_communication || club.can_review_sponsor_partnerships || club.has_member_card"
+                        class="relative"
+                        @click.stop
+                    >
+                        <summary class="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-muted">
+                            <i class="las la-ellipsis-h" aria-hidden="true"></i>
+                            <span>{{ tAuto('Verein') }}</span>
+                        </summary>
+                        <div class="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+                            <Link
+                                v-if="club.can_manage"
+                                :href="route('auth.clubs.administration', club.id)"
+                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                            >
+                                <i class="las la-building text-base text-secondary" aria-hidden="true"></i>
+                                <span>{{ tAuto('Vereinsverwaltung') }}</span>
+                            </Link>
+                            <button
+                                v-if="club.can_manage"
+                                type="button"
+                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                                @click="editClub(club)"
+                            >
+                                <i class="las la-pen text-base text-secondary" aria-hidden="true"></i>
+                                <span>{{ tAuto('Daten bearbeiten') }}</span>
+                            </button>
+                            <Link
+                                v-if="club.can_view_communication"
+                                :href="route('auth.clubs.communication', club.id)"
+                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                            >
+                                <i class="las la-bullhorn text-base text-secondary" aria-hidden="true"></i>
+                                <span>{{ communicationLabel(locale, 'title') }}</span>
+                            </Link>
+                            <Link
+                                v-if="club.can_review_sponsor_partnerships"
+                                :href="route('auth.club-sponsor-partnerships.index', club.id)"
+                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                            >
+                                <i class="las la-handshake text-base text-secondary" aria-hidden="true"></i>
+                                <span>{{ tAuto('Offene Partnerschaftsanfragen') }}</span>
+                            </Link>
+                            <Link
+                                v-if="club.has_member_card"
+                                :href="`${route('auth.clubs.show', club.id)}#member-card`"
+                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                            >
+                                <i class="las la-id-card text-base text-secondary" aria-hidden="true"></i>
+                                <span>{{ tAuto('Mitgliedskarte') }}</span>
+                            </Link>
+                        </div>
+                    </details>
+
                     <button
                         type="button"
-                        class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-primary hover:bg-muted"
+                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-border text-primary hover:bg-muted"
                         :aria-expanded="openClubId === club.id"
                         :aria-label="club.name + ' · ' + tAuto('Teams')"
                         @click.stop="toggleClub(club)"
                     >
                         <i class="las text-lg" :class="openClubId === club.id ? 'la-angle-up' : 'la-angle-down'" aria-hidden="true"></i>
                     </button>
-
-                    <button
-                        v-if="can('team.store') && club.can_edit_teams"
-                        type="button"
-                        class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                        :disabled="club.subscription_capabilities?.can_create_team === false"
-                        :title="club.subscription_capabilities?.can_create_team === false ? tAuto('Teamlimit des aktuellen Plans erreicht') : ''"
-                        @click.stop="openTeamModal(club)"
-                    >
-                        + {{ tAuto('Team') }}
-                    </button>
-
                 </div>
             </div>
 

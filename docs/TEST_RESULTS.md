@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Teams-Seite: UX-, UI- & Ergonomie-Optimierung
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `public/build/*`.
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (1.274 Module, `✓ built in 19.76s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Unit/TeamLifecycleWorkspaceContractTest.php tests/Feature/TeamWorkspaceBoundaryTest.php` (`vendor/autoload.php` in dieser Sandbox-Umgebung nicht zugreifbar). Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Vereins-Audit-Log in Vereinsverwaltung und Vereins-Cockpit
 
 - Geändert / neu: `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/ClubCockpitController.php`, `resources/js/Pages/Auth/Dashboard/Clubs/Administration.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `tests/Feature/ClubAuditLogPlacementTest.php`, `public/build/*`.
