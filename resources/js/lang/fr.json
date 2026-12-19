@@ -1918,6 +1918,12 @@
         "clubs": "Clubs",
         "sponsors": "Sponsors"
       },
+      "audience_descriptions": {
+        "athletes": "Gardez vos rendez-vous, le chat d'équipe, vos présences et vos statistiques à portée de main – pour l'entraînement, les matchs et votre réseau sportif.",
+        "coaches": "Planifiez les entraînements, suivez les présences et coordonnez vos équipes au même endroit – sans listes papier ni groupes dispersés.",
+        "clubs": "Digitalisez membres, sections, cotisations, événements et sponsoring sur une seule plateforme – conforme au RGPD et bien structurée.",
+        "sponsors": "Découvrez des clubs et équipes adaptés, valorisez votre marque dans le sport et suivez vos partenariats ainsi que votre impact."
+      },
       "hero": {
         "audience_label": "Pour les sportifs, entraîneurs et clubs",
         "scroll_cue": "Défiler",

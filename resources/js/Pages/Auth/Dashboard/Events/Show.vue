@@ -5,6 +5,7 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ConfirmActionModal from '@/Components/ConfirmActionModal.vue'
 import ClubMetadataSubjectEditor from '@/Components/Clubs/ClubMetadataSubjectEditor.vue'
 import Modal from '@/Components/Modal.vue'
+import { calculatePenaltyRuleAmount } from '@/utils/penaltyCalculation'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -208,6 +209,7 @@ const attendanceRoster = computed(() => {
 const eventPenaltyParticipants = computed(() => (event.value.participants || [])
     .filter((participant) => ['yes', 'late'].includes(participant.pivot?.status)))
 const activePenaltyRules = computed(() => penaltyCatalogState.value?.rules || [])
+const selectedEventPenaltyRule = computed(() => activePenaltyRules.value.find((rule) => Number(rule.id) === Number(penaltyForm.value.penalty_rule_id)))
 const eventPenaltyFees = computed(() => penaltyCatalogState.value?.fees || [])
 const canManageEventPenalties = computed(() => Boolean(event.value.uses_penalty_catalog && event.value.team_id && (props.can.manage_penalties || penaltyCatalogState.value?.can_manage)))
 const penaltyForm = ref({
@@ -218,6 +220,13 @@ const penaltyForm = ref({
     note: '',
     due_date: '',
 })
+
+watch(
+    () => [penaltyForm.value.penalty_rule_id, penaltyForm.value.minutes],
+    () => {
+        penaltyForm.value.amount = calculatePenaltyRuleAmount(selectedEventPenaltyRule.value, penaltyForm.value.minutes)
+    },
+)
 const hasParticipantLimit = computed(() => Number(event.value.max_participants || 0) > 0)
 const isFullForYes = computed(() => hasParticipantLimit.value
     && yesCount.value >= Number(event.value.max_participants)

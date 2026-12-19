@@ -1917,6 +1917,12 @@
         "clubs": "Vereine",
         "sponsors": "Sponsoren"
       },
+      "audience_descriptions": {
+        "athletes": "Termine, Team-Chat, Zu- und Absagen sowie deine Statistiken immer griffbereit – für Training, Spiel und sportliche Vernetzung.",
+        "coaches": "Plane Trainings, verwalte Anwesenheiten und koordiniere deine Teams zentral – ohne Zettelwirtschaft und endlose Chatgruppen.",
+        "clubs": "Digitalisiere Mitglieder, Abteilungen, Beiträge, Events und Sponsoring an einem Ort – DSGVO-konform und übersichtlich.",
+        "sponsors": "Entdecke passende Vereine und Teams, platziere deine Marke gezielt im Sportumfeld und behalte Partnerschaften sowie Reichweite im Blick."
+      },
       "hero": {
         "audience_label": "Für Sportler, Trainer und Vereine",
         "scroll_cue": "Scrollen",

@@ -1,5 +1,18 @@
 # Airmius – Changelog
 
+## 19.12.2026 · Kader-Rollen für externe Mitglieder & saubere Platzierung von Rollenangeboten im Team-Profil
+
+- **Backend & Datenbank (`database/migrations/2026_12_19_180000_add_roles_to_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Http/Controllers/TeamController.php`, `routes/auth.php`, `app/Services/TeamRoleOfferService.php`):**
+  - Pivot-Tabelle `club_external_member_team` um das JSON-Feld `roles` (inkl. Backfill bestehender Einträge) erweitert und `Team::externalMembers()` auf `withPivot(['role', 'roles'])` umgestellt.
+  - Externe Kader-Mitglieder können jetzt beim Hinzufügen (`POST /teams/{team}/external-members`) und nachträglich (`PUT /teams/{team}/external-members/{externalMember}`, berechtigt über `updateMemberRole`) beliebige einzelne oder mehrere Teamrollen erhalten.
+  - `TeamController::show()` liefert `external_members` (inkl. Rollen) und die kombinierte Mitgliederzahl im Team-Profil aus.
+  - Benachrichtigungs-Link für Rollenangebote in `TeamRoleOfferService` auf `/teams/{id}#role-offers` ergänzt.
+- **Web (`resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`):**
+  - Rollen-Auswahl beim Hinzufügen externer Kader-Mitglieder freigeschaltet und `TeamMemberRolesEditor` auch für externe Mitglieder in `Teams/Index.vue` und `TeamsClubTeamGrid.vue` eingebunden.
+  - `TeamRoleOffers` im Team-Profil (`Teams/Profile.vue`) von ganz oben (über Navigation und Hero-Banner) entfernt und stattdessen als kompakte Karte (`#role-offers`) direkt über der Mitgliederliste in der rechten Spalte platziert; zusätzlich werden dort nun auch externe Mitglieder mit ihren Rollen angezeigt.
+- **Tests (`tests/Feature/TeamMemberRolesImprovementTest.php`):**
+  - Feature-Test für Rollenvergabe, Multi-Rollen-Update, Berechtigungsprüfung (403) und Anzeige externer Kader-Mitglieder im Team-Profil ergänzt.
+
 ## 19.12.2026 · Team-Alltag (`TeamDailyHomeWidget`): Vom Team-Profil in den Bereich „Vereine & Teams“ verschoben
 
 - **Web (`resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/i18n/teamLifecycleLocalization.json`):**

@@ -175,7 +175,7 @@ class TeamRoleOfferService
             'role' => AppNotification::translatedReplacement('organization.roles.team.'.strtolower($role), TeamRoles::definition($role)['label'] ?? $role),
             'member' => $offer?->recipient?->name ?? $recipient->name,
         ], [
-            'url' => '/teams/'.$team->id, 'mobile_url' => 'airmius://teams/'.$team->id,
+            'url' => '/teams/'.$team->id.'#role-offers', 'mobile_url' => 'airmius://teams/'.$team->id,
             'team_id' => $team->id, 'club_id' => $team->club_id, 'role_offer_id' => $offer?->id,
             'role' => $role, 'previous_role' => $previous,
         ]);

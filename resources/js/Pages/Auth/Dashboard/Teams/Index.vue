@@ -1366,15 +1366,19 @@ onMounted(() => {
                                     </span>
                                 </div>
 
-                                <p class="truncate text-xs text-secondary">
-                                    {{ teamRoleLabel(member.pivot?.role || 'Player') }}<template v-if="member.email"> · {{ member.email }}</template>
+                                <p v-if="member.email" class="truncate text-xs text-secondary">
+                                    {{ member.email }}
                                 </p>
                             </div>
 
                             <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
-                                <span class="rounded-full bg-muted px-2 py-1 text-xs text-secondary">
-                                    {{ teamRoleLabel(member.pivot?.role || 'Player') }}
-                                </span>
+                                <TeamMemberRolesEditor
+                                    :member="member"
+                                    :team-roles="teamRoles"
+                                    :role-label="teamRoleLabel"
+                                    :can-edit="Boolean(team.can_update_member_roles)"
+                                    @save="(roles) => updateTeamMemberRole(team, member, roles, true)"
+                                />
 
                                 <button
                                     v-if="team.can_remove_members"
@@ -1533,9 +1537,8 @@ onMounted(() => {
 
                             <select
                                 v-model="teamMemberFormFor(team).role"
-                                :disabled="teamMemberFormFor(team).member_type === 'external'"
                                 :aria-label="tAuto('Teamrolle')"
-                                class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60"
+                                class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             >
                                 <option
                                     v-for="role in (team.can_update_member_roles ? teamRoles : ['Player'])"

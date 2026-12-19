@@ -117,10 +117,10 @@ const pageSchema = computed(() => {
 const contactSubmitRoute = computed(() => safeRoute('contact.store', safeRoute('kontakt.store', '/kontakt-und-melden')))
 
 const tabs = [
-    { key: 'sportler', labelKey: 'guest.welcome.audiences.athletes' },
-    { key: 'trainer', labelKey: 'guest.welcome.audiences.coaches' },
-    { key: 'vereine', labelKey: 'guest.welcome.audiences.clubs' },
-    { key: 'sponsoren', labelKey: 'guest.welcome.audiences.sponsors' },
+    { key: 'sportler', labelKey: 'guest.welcome.audiences.athletes', descriptionKey: 'guest.welcome.audience_descriptions.athletes' },
+    { key: 'trainer', labelKey: 'guest.welcome.audiences.coaches', descriptionKey: 'guest.welcome.audience_descriptions.coaches' },
+    { key: 'vereine', labelKey: 'guest.welcome.audiences.clubs', descriptionKey: 'guest.welcome.audience_descriptions.clubs' },
+    { key: 'sponsoren', labelKey: 'guest.welcome.audiences.sponsors', descriptionKey: 'guest.welcome.audience_descriptions.sponsors' },
 ]
 
 const audienceMedia = {
@@ -746,7 +746,7 @@ const onBannerSecondaryCtaClick = () => {
                                     {{ t(activeTabMeta.labelKey) }}
                                 </span>
                                 <p class="mt-3 max-w-xl text-sm sm:text-base font-medium text-white/95 drop-shadow-sm">
-                                    {{ t('guest.welcome.benefits.subtitle') }}
+                                    {{ activeTabMeta.descriptionKey ? t(activeTabMeta.descriptionKey) : t('guest.welcome.benefits.subtitle') }}
                                 </p>
                             </div>
                         </div>

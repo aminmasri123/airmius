@@ -537,6 +537,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/teams/{team}/external-members', [TeamController::class, 'storeExternalMember'])
         ->middleware(EnsureApiCorsHeaders::class)
         ->name('auth.teams.external-members.store');
+    Route::put('/teams/{team}/external-members/{externalMember}', [TeamController::class, 'updateExternalMember'])
+        ->middleware(EnsureApiCorsHeaders::class)
+        ->name('auth.teams.external-members.update');
     Route::post('/teams/{team}/external-members/{externalMember}/invite', [TeamController::class, 'inviteExternalMember'])
         ->middleware(EnsureApiCorsHeaders::class)
         ->name('auth.teams.external-members.invite');

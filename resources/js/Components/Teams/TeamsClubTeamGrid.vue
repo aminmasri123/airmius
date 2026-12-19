@@ -418,7 +418,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                 <div
                     v-for="member in (team.external_members || [])"
                     :key="`external-${member.id}`"
-                    class="flex items-center gap-3 rounded-lg p-2 hover:bg-muted"
+                    class="roster-person grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
                 >
                     <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                         {{ initials(member.name) }}
@@ -440,36 +440,39 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                             </span>
                         </div>
 
-                        <p class="truncate text-xs text-secondary">
-                            {{ teamRoleLabel(member.pivot?.role || 'Player') }}<template v-if="member.email"> · {{ member.email }}</template>
+                        <p v-if="member.email" class="truncate text-xs text-secondary">
+                            {{ member.email }}
                         </p>
                     </div>
 
-                    <button
-                        v-if="team.can_manage_members && member.email"
-                        type="button"
-                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-card disabled:opacity-50"
-                        :disabled="externalInviting[`${team.id}:${member.id}`]"
-                        @click="inviteExternalRosterMember(team, member)"
-                    >
-                        {{ member.invitation_status === 'pending' ? labels.reinvite : labels.invite }}
-                    </button>
+                    <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
+                        <TeamMemberRolesEditor
+                            :member="member"
+                            :team-roles="teamRoles"
+                            :role-label="teamRoleLabel"
+                            :can-edit="Boolean(team.can_update_member_roles)"
+                            @save="(roles) => updateTeamMemberRole(team, member, roles, true)"
+                        />
 
-                    <span
-                        v-else
-                        class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
-                    >
-                        {{ teamRoleLabel(member.pivot?.role || 'Player') }}
-                    </span>
+                        <button
+                            v-if="team.can_manage_members && member.email"
+                            type="button"
+                            class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-card disabled:opacity-50"
+                            :disabled="externalInviting[`${team.id}:${member.id}`]"
+                            @click="inviteExternalRosterMember(team, member)"
+                        >
+                            {{ member.invitation_status === 'pending' ? labels.reinvite : labels.invite }}
+                        </button>
 
-                    <button
-                        v-if="team.can_remove_members"
-                        type="button"
-                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
-                        @click="removeTeamMember(team, member, true)"
-                    >
-                        {{ $t('teams_workspace.ui.remove_member') }}
-                    </button>
+                        <button
+                            v-if="team.can_remove_members"
+                            type="button"
+                            class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
+                            @click="removeTeamMember(team, member, true)"
+                        >
+                            {{ $t('teams_workspace.ui.remove_member') }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -531,8 +534,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
 
                     <select
                         v-model="teamMemberFormFor(team).role"
-                        :disabled="teamMemberFormFor(team).member_type === 'external'"
-                        class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60"
+                        class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                     >
                         <option
                             v-for="role in teamRoles"

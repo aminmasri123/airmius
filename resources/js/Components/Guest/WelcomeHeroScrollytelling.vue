@@ -213,6 +213,11 @@ const currentTabLabel = computed(() => {
     return found ? t(found.labelKey) : ''
 })
 
+const currentTabDescription = computed(() => {
+    const found = props.tabs.find((item) => item.key === props.activeTab)
+    return found?.descriptionKey ? t(found.descriptionKey) : props.heroCopy.subtitle
+})
+
 const handleTabClick = (key) => {
     emit('select-tab', key)
 }
@@ -509,7 +514,7 @@ const handleExploreRole = () => {
                                     {{ currentTabLabel }}
                                 </h3>
                                 <p class="mt-2 text-sm sm:text-base text-slate-300 leading-relaxed">
-                                    {{ heroCopy.subtitle }}
+                                    {{ currentTabDescription }}
                                 </p>
                                 <div class="mt-5 flex flex-col sm:flex-row md:flex-col gap-2.5">
                                     <a

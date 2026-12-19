@@ -603,6 +603,7 @@ const addTeamMember = (team) => {
     const payload = isExternal
         ? {
             club_external_member_id: targetId,
+            role: form.role,
             send_invitation: Boolean(form.send_invitation),
         }
         : {
@@ -868,7 +869,7 @@ const deleteSponsor = (club, sponsor) => {
 
 const sponsorLogoUrl = (sponsor) => sponsor.logo_light_url || sponsor.logo_url || sponsor.logo_light || sponsor.logo
 
-const updateTeamMemberRole = (team, member, roleOrRoles = member.pivot.role) => {
+const updateTeamMemberRole = (team, member, roleOrRoles = member.pivot.role, isExternal = false) => {
     actionNotice.value = null
 
     const isArray = Array.isArray(roleOrRoles)
@@ -880,9 +881,12 @@ const updateTeamMemberRole = (team, member, roleOrRoles = member.pivot.role) => 
             ? (() => { try { return JSON.parse(currentRaw) } catch { return [member?.pivot?.role || 'Player'] } })()
             : [member?.pivot?.role || 'Player'])
     const targetRoles = isArray ? roleOrRoles : [roleOrRoles]
-    const hasNewElevated = targetRoles.some((r) => r !== 'Player' && !currentRoles.includes(r))
+    const hasNewElevated = !isExternal && targetRoles.some((r) => r !== 'Player' && !currentRoles.includes(r))
+    const targetRoute = isExternal
+        ? route('auth.teams.external-members.update', [team.id, member.id])
+        : route('auth.teams.members.update', [team.id, member.id])
 
-    router.put(route('auth.teams.members.update', [team.id, member.id]), payload, {
+    router.put(targetRoute, payload, {
         preserveScroll: true,
         onSuccess: () => setActionNotice('success', hasNewElevated ? roleText.value.sent : roleText.value.done),
         onError: () => setActionNotice('error', tx('messages.team_role_error', 'Teamrolle konnte nicht gespeichert werden.')),

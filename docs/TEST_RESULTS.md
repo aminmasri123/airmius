@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 19.12.2026 · Kader-Rollen für externe Mitglieder & Platzierung von Rollenangeboten im Team-Profil
+
+- Geändert: `database/migrations/2026_12_19_180000_add_roles_to_club_external_member_team_table.php`, `app/Models/Team.php`, `app/Http/Controllers/TeamController.php`, `app/Services/TeamRoleOfferService.php`, `routes/auth.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Components/Teams/TeamsClubTeamGrid.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Components/Teams/TeamRoleOffers.vue`, `tests/Feature/TeamMemberRolesImprovementTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.
+- `C:\Users\pcc\Documents\Codex\airmius-tools\php84\php.exe -d memory_limit=1024M vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/TeamMemberRolesImprovementTest.php tests/Feature/TeamRoleOfferTest.php` (Windows lokal, PHP 8.4.27): **bestanden** (`12 tests, 128 assertions`).
+- `npm.cmd run build` (Windows, Vite 7.3.6): **bestanden** (`1282 modules transformed`, `✓ built in 19.89s`).
+- Kein produktiver Datenbankzugriff, kein Deployment, kein Git-Push.
+
 ## 19.12.2026 · Team-Alltag (`TeamDailyHomeWidget`): Vom Team-Profil in „Vereine & Teams“ verschoben
 
 - Geändert: `resources/js/Pages/Auth/Dashboard/Teams/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/i18n/teamLifecycleLocalization.json`, `tests/Feature/TeamDailyLifeApiTest.php`, `tests/Unit/TeamLifecycleWorkspaceContractTest.php`, `public/build/*`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`.

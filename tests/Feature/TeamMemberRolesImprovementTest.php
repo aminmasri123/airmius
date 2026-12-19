@@ -165,4 +165,72 @@ class TeamMemberRolesImprovementTest extends TestCase
         );
         $this->assertFalse(TeamRoles::hasAnyRole($team, $member, [TeamRoles::TREASURER]));
     }
+
+    public function test_external_squad_members_can_receive_and_update_multiple_roles_and_appear_on_team_profile(): void
+    {
+        $owner = User::factory()->create();
+        $outsider = User::factory()->create();
+
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->syncWithoutDetaching([$owner->id => ['role' => 'owner', 'roles' => json_encode(['owner'])]]);
+        $club->users()->attach($outsider->id, ['role' => 'member', 'roles' => json_encode(['member'])]);
+
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $team->users()->attach($outsider->id, [
+            'role' => TeamRoles::PLAYER,
+            'roles' => json_encode([TeamRoles::PLAYER]),
+        ]);
+
+        $external = \App\Models\ClubExternalMember::create([
+            'club_id' => $club->id,
+            'name' => 'Max Extern',
+            'email' => 'max.extern@example.test',
+            'membership_status' => 'active',
+        ]);
+
+        // Owner adds external member with initial role Captain
+        $this->actingAs($owner)
+            ->post(route('auth.teams.external-members.store', $team), [
+                'club_external_member_id' => $external->id,
+                'role' => TeamRoles::CAPTAIN,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $pivotAfterAdd = $team->externalMembers()->whereKey($external->id)->firstOrFail()->pivot;
+        $this->assertSame(TeamRoles::CAPTAIN, $pivotAfterAdd->role);
+        $this->assertSame([TeamRoles::CAPTAIN], TeamRoles::memberRoles($pivotAfterAdd));
+
+        // Unauthorized member cannot update external member roles
+        $this->actingAs($outsider)
+            ->putJson(route('auth.teams.external-members.update', [$team, $external]), [
+                'roles' => [TeamRoles::PLAYER, TeamRoles::TREASURER],
+            ])
+            ->assertForbidden();
+
+        // Owner updates external member to Player + Captain + Treasurer
+        $this->actingAs($owner)
+            ->put(route('auth.teams.external-members.update', [$team, $external]), [
+                'roles' => [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $pivotAfterUpdate = $team->externalMembers()->whereKey($external->id)->firstOrFail()->pivot;
+        $this->assertSame(TeamRoles::CAPTAIN, $pivotAfterUpdate->role);
+        $this->assertEqualsCanonicalizing(
+            [TeamRoles::PLAYER, TeamRoles::CAPTAIN, TeamRoles::TREASURER],
+            TeamRoles::memberRoles($pivotAfterUpdate)
+        );
+
+        // External member and roles are exposed on the Team Profile for internal viewers
+        $this->actingAs($outsider)
+            ->get(route('auth.teams.show', $team))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('teamProfile.external_members', 1)
+                ->where('teamProfile.external_members.0.name', 'Max Extern')
+                ->where('teamProfile.external_members.0.pivot.role', TeamRoles::CAPTAIN)
+            );
+    }
 }

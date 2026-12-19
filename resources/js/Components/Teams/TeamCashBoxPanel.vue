@@ -1,5 +1,6 @@
 <script setup>
 import { confirmDialog } from '@/services/dialogService'
+import { calculatePenaltyRuleAmount } from '@/utils/penaltyCalculation'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -399,6 +400,14 @@ watch(() => ruleForm.value.calculation_type, (type) => {
         ruleForm.value.threshold_minutes = ''
     }
 })
+
+watch(
+    () => [feeForm.value.category, feeForm.value.penalty_rule_id, feeForm.value.minutes],
+    ([category]) => {
+        if (category !== 'penalty') return
+        feeForm.value.amount = calculatePenaltyRuleAmount(selectedPenaltyRule.value, feeForm.value.minutes)
+    },
+)
 
 watch(() => [props.teamId, props.enabled], ([teamId, enabled], [prevTeamId, prevEnabled] = []) => {
     if (enabled && teamId && (teamId !== prevTeamId || !prevEnabled)) {

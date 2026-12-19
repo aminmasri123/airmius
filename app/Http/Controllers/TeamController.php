@@ -383,7 +383,7 @@ class TeamController extends Controller
             && $team->club->users()->where('users.id', $viewer->id)->exists()
             && ! ClubActiveMembership::hasPendingRemoval($team->club, $viewer->id);
 
-        $team->loadCount($hasInternalAccess ? ['users', 'events', 'files'] : ['users']);
+        $team->loadCount($hasInternalAccess ? ['users', 'externalMembers', 'events', 'files'] : ['users', 'externalMembers']);
         $relations = [
             'club:id,name,logo,cover_image',
             'sportYearPeriod',
@@ -391,6 +391,9 @@ class TeamController extends Controller
         if ($hasInternalAccess) {
             $relations['users'] = fn ($query) => $query
                 ->select('users.id', 'name', 'profile_photo_path')
+                ->orderBy('name');
+            $relations['externalMembers'] = fn ($query) => $query
+                ->select('club_external_members.id', 'club_id', 'name', 'email', 'membership_status', 'invitation_status')
                 ->orderBy('name');
         }
         $team->load($relations);
@@ -495,10 +498,11 @@ class TeamController extends Controller
                 'logo' => $team->logo,
                 'cover_image' => $team->cover_image,
                 'club' => $team->club,
-                'users_count' => $team->users_count,
+                'users_count' => (int) $team->users_count + (int) ($team->external_members_count ?? 0),
                 'events_count' => $hasInternalAccess ? $team->events_count : null,
                 'files_count' => $hasInternalAccess ? $team->files_count : null,
                 'members' => $hasInternalAccess ? $team->users : [],
+                'external_members' => $hasInternalAccess ? $team->externalMembers : [],
                 'club_teams' => $clubTeams,
                 'pending_transfer_requests' => $pendingTransferRequests,
                 'blocking_dependencies' => $canManage ? $team->blockingDependencySummary() : [],
@@ -1132,8 +1136,16 @@ class TeamController extends Controller
 
         $data = $request->validate([
             'club_external_member_id' => ['required', 'integer', 'exists:club_external_members,id'],
+            'role' => ['sometimes', 'nullable', Rule::in(Team::ROLES)],
+            'roles' => ['sometimes', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in(Team::ROLES)],
             'send_invitation' => ['sometimes', 'boolean'],
         ]);
+
+        $targetRoles = isset($data['roles'])
+            ? TeamRoles::normalize($data['role'] ?? null, $data['roles'])
+            : TeamRoles::normalize($data['role'] ?? TeamRoles::PLAYER, []);
+        $primaryRole = TeamRoles::primary($targetRoles);
 
         $externalMember = ClubExternalMember::query()->findOrFail($data['club_external_member_id']);
 
@@ -1162,7 +1174,10 @@ class TeamController extends Controller
         }
 
         $team->externalMembers()->syncWithoutDetaching([
-            $externalMember->id => ['role' => TeamRoles::PLAYER],
+            $externalMember->id => [
+                'role' => $primaryRole,
+                'roles' => json_encode($targetRoles),
+            ],
         ]);
 
         if ($sendInvitation) {
@@ -1175,7 +1190,7 @@ class TeamController extends Controller
                     'inviter_id' => $request->user()->id,
                     'recipient_id' => null,
                     'token' => Str::random(64),
-                    'role' => TeamRoles::PLAYER,
+                    'role' => $primaryRole,
                     'status' => 'pending',
                     'invited_at' => null,
                     'responded_at' => null,
@@ -1209,6 +1224,36 @@ class TeamController extends Controller
         }
 
         return back()->with('success', $sendInvitation ? __('organization.team.email_invitation_sent') : __('organization.team.member_added'));
+    }
+
+    public function updateExternalMember(Request $request, Team $team, ClubExternalMember $externalMember)
+    {
+        $this->authorize('updateMemberRole', $team);
+
+        abort_unless((int) $externalMember->club_id === (int) $team->club_id, 404);
+        abort_unless($team->externalMembers()->where('club_external_members.id', $externalMember->id)->exists(), 404);
+
+        $data = $request->validate([
+            'role' => ['required_without:roles', 'nullable', Rule::in(Team::ROLES)],
+            'roles' => ['sometimes', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in(Team::ROLES)],
+        ]);
+
+        $targetRoles = isset($data['roles'])
+            ? TeamRoles::normalize($data['role'] ?? null, $data['roles'])
+            : TeamRoles::normalize($data['role'], []);
+        $primaryRole = TeamRoles::primary($targetRoles);
+
+        $team->externalMembers()->updateExistingPivot($externalMember->id, [
+            'role' => $primaryRole,
+            'roles' => json_encode($targetRoles),
+        ]);
+
+        if ($request->expectsJson()) {
+            return new TeamResource($team->fresh()->load(['club.users', 'users', 'externalMembers', 'joinRequests.user'])->loadCount(['users', 'externalMembers', 'events']));
+        }
+
+        return back()->with('success', __('team_role_offers.updated_title'));
     }
 
     public function removeExternalMember(Request $request, Team $team, ClubExternalMember $externalMember)

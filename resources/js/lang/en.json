@@ -1918,6 +1918,12 @@
         "clubs": "Clubs",
         "sponsors": "Sponsors"
       },
+      "audience_descriptions": {
+        "athletes": "Keep schedules, team chat, RSVPs and your personal stats at your fingertips – for training, match days and sports networking.",
+        "coaches": "Plan training sessions, track attendance and coordinate your teams in one place – without spreadsheets or scattered group chats.",
+        "clubs": "Digitize members, departments, fees, events and sponsoring in one central platform – GDPR-compliant and clearly structured.",
+        "sponsors": "Discover matching clubs and teams, position your brand in the right sports environment and track partnerships and reach."
+      },
       "hero": {
         "audience_label": "For athletes, coaches and clubs",
         "scroll_cue": "Scroll",

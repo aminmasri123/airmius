@@ -241,7 +241,6 @@ const confirmLogoCrop = ({ file }) => {
         <Head :title="teamProfile.name" />
 
         <div class="mx-auto max-w-5xl space-y-6">
-            <TeamRoleOffers v-if="!isPublicView" :offers="teamProfile.role_offers || []" />
             <ClubWorkspaceNav
                 v-if="!isPublicView"
                 active="structure"
@@ -497,28 +496,53 @@ const confirmLogoCrop = ({ file }) => {
                     </div>
                 </section>
 
-                <aside v-if="!isPublicView" id="team-members" class="scroll-mt-24 rounded-lg border border-border bg-card p-4">
-                    <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Mitglieder') }}</h2>
-                    <div class="mt-4 space-y-3">
-                        <Link v-for="member in teamProfile.members" :key="member.id" :href="route('auth.users.show', member.id)" class="flex min-w-0 items-center gap-3 rounded-lg p-2 hover:bg-inputBg focus-visible:ring-2">
-                            <img :src="member.profile_photo_url" :alt="member.name" width="36" height="36" loading="lazy" decoding="async" class="h-9 w-9 rounded-full object-cover">
-                            <div class="min-w-0">
-                                <p class="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">{{ member.name }}</p>
-                                <p class="text-xs text-secondary">{{ (Array.isArray(member.pivot?.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot?.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot?.role || 'Mitglied'])).map((r) => tAuto(r)).join(' · ') }}</p>
+                <div v-if="!isPublicView" class="space-y-4">
+                    <TeamRoleOffers
+                        v-if="(teamProfile.role_offers || []).length"
+                        id="role-offers"
+                        :offers="teamProfile.role_offers || []"
+                        class="scroll-mt-24"
+                    />
+
+                    <aside id="team-members" class="scroll-mt-24 rounded-lg border border-border bg-card p-4">
+                        <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Mitglieder') }}</h2>
+                        <div class="mt-4 space-y-3">
+                            <Link v-for="member in teamProfile.members" :key="member.id" :href="route('auth.users.show', member.id)" class="flex min-w-0 items-center gap-3 rounded-lg p-2 hover:bg-inputBg focus-visible:ring-2">
+                                <img :src="member.profile_photo_url" :alt="member.name" width="36" height="36" loading="lazy" decoding="async" class="h-9 w-9 rounded-full object-cover">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">{{ member.name }}</p>
+                                    <p class="text-xs text-secondary">{{ (Array.isArray(member.pivot?.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot?.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot?.role || 'Mitglied'])).map((r) => tAuto(r)).join(' · ') }}</p>
+                                </div>
+                            </Link>
+                            <div
+                                v-for="member in (teamProfile.external_members || [])"
+                                :key="`external-${member.id}`"
+                                class="flex min-w-0 items-center gap-3 rounded-lg p-2"
+                            >
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-inputBg text-xs font-semibold text-primary">
+                                    {{ initials(member.name) }}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <p class="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">{{ member.name }}</p>
+                                        <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-secondary">{{ tAuto('Ohne Konto') }}</span>
+                                    </div>
+                                    <p class="text-xs text-secondary">{{ (Array.isArray(member.pivot?.roles) && member.pivot.roles.length ? member.pivot.roles : (typeof member.pivot?.roles === 'string' && member.pivot.roles.startsWith('[') ? JSON.parse(member.pivot.roles) : [member.pivot?.role || 'Player'])).map((r) => tAuto(r)).join(' · ') }}</p>
+                                </div>
                             </div>
-                        </Link>
-                        <AppEmptyState
-                            v-if="!teamProfile.members.length"
-                            :title="tAuto('Noch keine Mitglieder')"
-                            :description="tAuto('Teammitglieder erscheinen hier, sobald sie dem Team zugeordnet wurden.')"
-                            compact
-                        >
-                            <template #icon>
-                                <i class="las la-user-friends text-xl" aria-hidden="true"></i>
-                            </template>
-                        </AppEmptyState>
-                    </div>
-                </aside>
+                            <AppEmptyState
+                                v-if="!(teamProfile.members.length || (teamProfile.external_members || []).length)"
+                                :title="tAuto('Noch keine Mitglieder')"
+                                :description="tAuto('Teammitglieder erscheinen hier, sobald sie dem Team zugeordnet wurden.')"
+                                compact
+                            >
+                                <template #icon>
+                                    <i class="las la-user-friends text-xl" aria-hidden="true"></i>
+                                </template>
+                            </AppEmptyState>
+                        </div>
+                    </aside>
+                </div>
             </div>
 
             <section
