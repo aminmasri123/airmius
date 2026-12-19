@@ -302,7 +302,7 @@ const selectTeamTab = (team, tab) => {
     if (tab === 'competition' && !teamInsights.value[team.id]) loadTeamInsights(team)
 }
 const teamTabItems = (team) => [
-    { key: 'roster', label: tl('tabs.roster'), count: team.users?.length || 0 },
+    { key: 'roster', label: tl('tabs.roster'), count: (team.users?.length || 0) + (team.external_members?.length || 0) },
     { key: 'invitations', label: tl('tabs.invitations'), count: team.pending_join_requests?.length || 0 },
     ...(team.viewer_is_member || team.can_manage ? [{ key: 'appointments', label: tl('tabs.appointments') }] : []),
     ...(team.can_view_competition_insights ? [{ key: 'competition', label: tl('tabs.competition'), count: teamInsights.value[team.id]?.events?.upcoming ?? null }] : []),
@@ -1095,7 +1095,7 @@ onMounted(() => {
                                 </Link>
 
                                 <p class="text-xs text-secondary">
-                                    {{ team.users?.length || 0 }} {{ tAuto('Mitglieder') }}
+                                    {{ (team.users?.length || 0) + (team.external_members?.length || 0) }} {{ tAuto('Mitglieder') }}
                                 </p>
                                 <p class="text-xs text-secondary">
                                     {{ tAuto('Sportjahr') }}: {{ team.sport_year_period?.name || tAuto('Historisch unzugeordnet') }}
@@ -1320,8 +1320,55 @@ onMounted(() => {
                                 </div>
                         </div>
 
+                        <div
+                            v-for="member in team.external_members || []"
+                            :key="`external-${member.id}`"
+                            class="roster-person grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
+                        >
+                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+                                {{ initials(member.name) }}
+                            </div>
+
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="break-words text-sm font-medium text-primary">
+                                        {{ member.name }}
+                                    </p>
+                                    <span class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary">
+                                        {{ tAuto('Ohne Konto') }}
+                                    </span>
+                                    <span
+                                        v-if="member.invitation_status === 'pending'"
+                                        class="shrink-0 rounded-full bg-buttonPrimary/15 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                    >
+                                        {{ tAuto('Eingeladen') }}
+                                    </span>
+                                </div>
+
+                                <p class="truncate text-xs text-secondary">
+                                    {{ teamRoleLabel(member.pivot?.role || 'Player') }}<template v-if="member.email"> · {{ member.email }}</template>
+                                </p>
+                            </div>
+
+                            <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
+                                <span class="rounded-full bg-muted px-2 py-1 text-xs text-secondary">
+                                    {{ teamRoleLabel(member.pivot?.role || 'Player') }}
+                                </span>
+
+                                <button
+                                    v-if="team.can_remove_members"
+                                    type="button"
+                                    class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
+                                    :aria-label="`${member.name}: ${tAuto('Entfernen')}`"
+                                    @click="removeTeamMember(team, member, true)"
+                                >
+                                    {{ tAuto('Entfernen') }}
+                                </button>
+                            </div>
+                        </div>
+
                         <AppEmptyState
-                            v-if="!team.users?.length"
+                            v-if="!(team.users?.length || team.external_members?.length)"
                             :title="tAuto('Noch keine Teammitglieder')"
                             :description="tAuto('Sobald Mitglieder eingeladen wurden oder dem Team beitreten, erscheinen sie hier.')"
                             compact
@@ -1409,45 +1456,83 @@ onMounted(() => {
 
                     <form
                         v-if="team.can_manage_members"
-                        class="grid gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
+                        class="space-y-3 border-t border-border pt-3"
                         @submit.prevent="addTeamMember(team)"
                     >
-                        <select
-                            v-model="teamMemberFormFor(team).user_id"
-                            :aria-label="tAuto('Vereinsmitglied wählen')"
-                            class="min-w-0 rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        >
-                            <option value="">{{ tAuto('Vereinsmitglied wählen') }}</option>
-                            <option
-                                v-for="member in availableTeamMemberOptions(team)"
-                                :key="member.id"
-                                :value="member.id"
-                            >
-                                {{ member.name }} · {{ member.email }}
-                            </option>
-                        </select>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-border bg-inputBg p-0.5 text-xs">
+                                <button
+                                    type="button"
+                                    class="rounded-md px-2.5 py-1 font-semibold transition"
+                                    :class="teamMemberFormFor(team).member_type !== 'external'
+                                        ? 'bg-buttonPrimary text-buttonTextPrimary'
+                                        : 'text-secondary hover:text-primary'"
+                                    @click="teamMemberFormFor(team).member_type = 'internal'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).invitation_channel = 'internal'"
+                                >
+                                    {{ tAuto('Intern (mit Konto)') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-md px-2.5 py-1 font-semibold transition"
+                                    :class="teamMemberFormFor(team).member_type === 'external'
+                                        ? 'bg-buttonPrimary text-buttonTextPrimary'
+                                        : 'text-secondary hover:text-primary'"
+                                    @click="teamMemberFormFor(team).member_type = 'external'; teamMemberFormFor(team).user_id = ''; teamMemberFormFor(team).role = 'Player'; teamMemberFormFor(team).invitation_channel = 'email'"
+                                >
+                                    {{ tAuto('Extern (ohne Konto)') }}
+                                </button>
+                            </div>
 
-                        <select
-                            v-model="teamMemberFormFor(team).role"
-                            :aria-label="tAuto('Teamrolle')"
-                            class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                        >
-                            <option
-                                v-for="role in (team.can_update_member_roles ? teamRoles : ['Player'])"
-                                :key="role"
-                                :value="role"
+                            <input
+                                v-model="teamMemberFormFor(team).search"
+                                type="search"
+                                :placeholder="tAuto('Mitglied suchen...')"
+                                :aria-label="tAuto('Mitglied suchen...')"
+                                class="min-w-[12rem] flex-1 rounded border border-border bg-inputBg px-3 py-1.5 text-xs text-primary placeholder:text-secondary"
                             >
-                                {{ teamRoleLabel(role) }}
-                            </option>
-                        </select>
+                        </div>
 
-                        <button
-                            type="submit"
-                            class="rounded bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
-                            :disabled="!teamMemberFormFor(team).user_id"
-                        >
-                            {{ tAuto('Hinzufügen') }}
-                        </button>
+                        <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+                            <select
+                                v-model="teamMemberFormFor(team).user_id"
+                                :aria-label="teamMemberFormFor(team).member_type === 'external' ? tAuto('Externes Vereinsmitglied wählen') : tAuto('Vereinsmitglied wählen')"
+                                class="min-w-0 rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                            >
+                                <option value="">
+                                    {{ teamMemberFormFor(team).member_type === 'external' ? tAuto('Externes Vereinsmitglied wählen') : tAuto('Vereinsmitglied wählen') }}
+                                </option>
+                                <option
+                                    v-for="member in availableTeamMemberOptions(team)"
+                                    :key="member.key"
+                                    :value="member.key"
+                                >
+                                    {{ member.name }}<template v-if="member.email"> · {{ member.email }}</template><template v-if="member.type === 'external'"> ({{ tAuto('Ohne Konto') }})</template>
+                                </option>
+                            </select>
+
+                            <select
+                                v-model="teamMemberFormFor(team).role"
+                                :disabled="teamMemberFormFor(team).member_type === 'external'"
+                                :aria-label="tAuto('Teamrolle')"
+                                class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60"
+                            >
+                                <option
+                                    v-for="role in (team.can_update_member_roles ? teamRoles : ['Player'])"
+                                    :key="role"
+                                    :value="role"
+                                >
+                                    {{ teamRoleLabel(role) }}
+                                </option>
+                            </select>
+
+                            <button
+                                type="submit"
+                                class="rounded bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
+                                :disabled="!teamMemberFormFor(team).user_id"
+                            >
+                                {{ tAuto('Hinzufügen') }}
+                            </button>
+                        </div>
                     </form>
                     </section>
 

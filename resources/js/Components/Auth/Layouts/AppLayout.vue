@@ -67,7 +67,7 @@ const componentTitles = {
     'Auth/Dashboard/Blogs/Index': 'Blogs',
     'Auth/Dashboard/Blogs/Categories': 'Blog-Kategorien',
     'Auth/Dashboard/ClubMemberships/Index': 'Mitglieder & Finanzen',
-    'Auth/Dashboard/Teams/Index': 'Vereine & Teams',
+    'Auth/Dashboard/Teams/Index': 'Teams',
     'Auth/Dashboard/Users/Index': 'Nutzerverwaltung',
     'Auth/Dashboard/Users/Create': 'Neuen Nutzer erstellen',
     'Auth/Dashboard/Users/Edit': 'Nutzer bearbeiten',
