@@ -2312,6 +2312,7 @@ GET;;teams/{team}/attendance-stats;auth.teams.attendance-stats;App\Http\Controll
 HEAD;;teams/{team}/attendance-stats;auth.teams.attendance-stats;App\Http\Controllers\TeamController@attendanceStats;T23-08
 POST;;teams/{team}/broadcast-mail;auth.teams.broadcast-mail.store;App\Http\Controllers\TeamController@sendTeamBroadcastMail;T23-04
 POST;;teams/{team}/external-members;auth.teams.external-members.store;App\Http\Controllers\TeamController@storeExternalMember;T23-03
+PUT;;teams/{team}/external-members/{externalMember};auth.teams.external-members.update;App\Http\Controllers\TeamController@updateExternalMember;T23-05
 DELETE;;teams/{team}/external-members/{externalMember};auth.teams.external-members.destroy;App\Http\Controllers\TeamController@removeExternalMember;T23-07
 POST;;teams/{team}/external-members/{externalMember}/invite;auth.teams.external-members.invite;App\Http\Controllers\TeamController@inviteExternalMember;T23-04
 POST;;teams/{team}/images;auth.teams.images.update;App\Http\Controllers\TeamController@updateImages;T23-02
